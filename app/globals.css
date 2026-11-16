@@ -180,23 +180,23 @@
 .flowItem small{font:11px Inter,system-ui,sans-serif;color:#9aa49e}
 @media(max-width:640px){.viewSettingsPanel{position:fixed;left:12px;right:12px;top:72px;width:auto;max-height:calc(100dvh - 90px);overflow:auto}}
 /* ===== Карточка слова (клик по слову: статьи, сплошной текст, PDF) ===== */
-.wordCard{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:min(60vh,420px);overflow:auto;padding:12px 14px;border:1px solid #c9cdc2;border-radius:10px;background:#fbfaf6;box-shadow:0 12px 34px rgba(23,52,46,.22);font:13px/1.45 Inter,system-ui,sans-serif;color:#17342e}
+.wordCard{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:min(60vh,420px);overflow:auto;padding:12px 14px;border:1px solid #b6cfe6;border-radius:10px;background:#f1f7fc;box-shadow:0 12px 34px rgba(28,66,104,.24);font:13px/1.45 Inter,system-ui,sans-serif;color:#17324a}
 .wordCardHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wordCardWord{font:600 26px/1.3 'Frank Ruhl Libre','Times New Roman',serif}
-.wordCardClose{border:0;background:transparent;font-size:22px;line-height:1;color:#6b7d73;cursor:pointer}
-.wordCardVocal{font-weight:400;font-size:20px;color:#315f51}
-.wordCardEmpty{margin:8px 0;color:#6b7d73}
-.wordEntry{margin:8px 0;padding-top:8px;border-top:1px solid #e3e0d5}
-.wordPos{margin:0 0 4px;font-size:12px;color:#7d8c84}
-.wordPos b{font:600 15px/1.3 'Frank Ruhl Libre','Times New Roman',serif;color:#17342e}
+.wordCardClose{border:0;background:transparent;font-size:22px;line-height:1;color:#6a87a3;cursor:pointer}
+.wordCardVocal{font-weight:400;font-size:20px;color:#2f6a9a}
+.wordCardEmpty{margin:8px 0;color:#5f7b96}
+.wordEntry{margin:8px 0;padding-top:8px;border-top:1px solid #d1e2f1}
+.wordPos{margin:0 0 4px;font-size:12px;color:#5f7b96}
+.wordPos b{font:600 15px/1.3 'Frank Ruhl Libre','Times New Roman',serif;color:#17324a}
 .wordMain{margin:2px 0 4px;font-weight:700;font-size:14px}
 .wordMore{margin:3px 0}
 .wordCard b[lang="he"]{font:700 15px/1.4 'Frank Ruhl Libre','Times New Roman',serif}
 .wordCard i{font-style:italic}
-.wordHere{margin:6px 0 2px;padding:5px 8px;border-radius:6px;background:#f3e3b6}
-.wordHere small{color:#8a6a24}
-.wordNote{margin:4px 0 0;font-size:12px;color:#5e6d67}
-.wordCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #e3e0d5}
+.wordHere{margin:6px 0 2px;padding:5px 8px;border-radius:6px;background:#dcebf8}
+.wordHere small{color:#2f6a9a}
+.wordNote{margin:4px 0 0;font-size:12px;color:#4f6c88}
+.wordCardFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #d1e2f1}
 .wordCardFoot button{padding:5px 10px;border:1px solid #c6cec8;border-radius:6px;background:transparent;color:#315f51;font:12px Inter,system-ui,sans-serif;cursor:pointer}
 .wordCardFoot button:disabled{opacity:.55;cursor:default}
 .wordCardFoot small{color:#9aa49e;font-size:11px;text-align:right}

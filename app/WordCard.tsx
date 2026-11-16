@@ -25,7 +25,6 @@ export type WordCardData = {
 
 type Props = {
   card: WordCardData;
-  status: string;
   loading: boolean;
   saved: boolean;
   /** Без обработчика кнопка «В мою коллекцию» не показывается (личный словарь пока выключен). */
@@ -34,7 +33,7 @@ type Props = {
 };
 
 /** Карточка слова: словарная статья по клику, рядом со словом (на телефоне — внизу). */
-export default function WordCard({ card, status, loading, saved, onSave, onClose }: Props) {
+export default function WordCard({ card, loading, saved, onSave, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
@@ -83,9 +82,6 @@ export default function WordCard({ card, status, loading, saved, onSave, onClose
           {entry.note && <p className="wordNote"><Rich text={entry.note} /></p>}
         </section>;
       })}
-    <div className="wordCardFoot">
-      {onSave && <button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button>}
-      <small>{status}</small>
-    </div>
+    {onSave && <div className="wordCardFoot"><button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button></div>}
   </div>;
 }

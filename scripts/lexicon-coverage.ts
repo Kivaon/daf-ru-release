@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { buildIndex, lookupWord, mergeLexicons, type Lexicon } from "../app/lexicon.ts";
 
-const files = process.argv.slice(2).length ? process.argv.slice(2) : ["public/lexicon/core-001.json", "public/lexicon/core-002.json", "public/lexicon/core-003.json", "public/lexicon/core-004.json", "public/lexicon/test.json"];
+const files = process.argv.slice(2).length ? process.argv.slice(2) : ["public/lexicon/core-001.json", "public/lexicon/core-002.json", "public/lexicon/core-003.json", "public/lexicon/core-004.json", "public/lexicon/core-005.json", "public/lexicon/test.json"];
 const lexicon = mergeLexicons(files.map((file) => JSON.parse(readFileSync(file, "utf8")) as Lexicon));
 const index = buildIndex(lexicon);
 const rows = readFileSync("analysis/frequency/top-forms.csv", "utf8").split("\n").slice(1).filter(Boolean);

@@ -79,7 +79,7 @@ test('vocalized forms of a word are listed from the reply first and without punc
   for (const form of vocalFormsFor(side, letters('בערבין'))) assert.ok(!/[.,:()]/.test(form));
 });
 
-const coreFiles = ['core-001.json', 'core-002.json', 'core-003.json', 'core-004.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
+const coreFiles = ['core-001.json', 'core-002.json', 'core-003.json', 'core-004.json', 'core-005.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
 const core = mergeLexicons(coreFiles);
 
 test('the core dictionary (by frequency) is well formed: forms without niqqud, senses and contexts in the right format', () => {
