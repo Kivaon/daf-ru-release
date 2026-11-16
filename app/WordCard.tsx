@@ -65,7 +65,7 @@ export default function WordCard({ card, status, loading, saved, onSave, onClose
   const vocal = [...new Set([card.word, ...card.vocalForms].filter((form) => form !== plain && form !== ""))];
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
     <div className="wordCardHead">
-      <span className="wordCardWord" lang="he" dir="rtl">{plain}{vocal.length > 0 && <span className="wordCardVocal"> ({vocal.join(" · ")})</span>}</span>
+      <span className="wordCardWord"><span lang="he" dir="rtl">{plain}</span>{vocal.length > 0 && <span className="wordCardVocal"> (<span lang="he" dir="rtl">{vocal.join(" · ")}</span>)</span>}</span>
       <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     </div>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
