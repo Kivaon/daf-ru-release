@@ -3,6 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { LexHit } from "./lexicon";
 import { senseAt } from "./lexicon";
 import type { WordBox } from "./wordAtPoint";
+import { richParts, withoutNiqqud } from "./richText";
+
+/** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
+function Rich({ text }: { text: string }) {
+  return <>{richParts(text).map((part, index) => part.kind === "he" ? <b key={index} lang="he" dir="rtl">{part.text}</b> : part.kind === "tr" ? <i key={index}>{part.text}</i> : <span key={index}>{part.text}</span>)}</>;
+}
 
 export type WordCardData = {
   /** Слово как оно показано (с огласовками, если они были) или как прочитано с PDF. */
@@ -54,22 +60,27 @@ export default function WordCard({ card, status, loading, saved, onSave, onClose
     return () => { window.removeEventListener("keydown", escape); window.clearTimeout(timer); window.removeEventListener("pointerdown", outside); };
   }, [onClose, card]);
   const { hit } = card;
-  const shownVocal = card.vocalForms.filter((form) => form !== card.word);
-  return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${card.word}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
+  // Слово без огласовок, а огласовка — в скобках сразу после него (из текста, по которому кликнули, и из Dicta).
+  const plain = withoutNiqqud(card.word);
+  const vocal = [...new Set([card.word, ...card.vocalForms].filter((form) => form !== plain && form !== ""))];
+  return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
     <div className="wordCardHead">
-      <span className="wordCardWord" lang="he" dir="rtl">{card.word}</span>
+      <span className="wordCardWord" lang="he" dir="rtl">{plain}{vocal.length > 0 && <span className="wordCardVocal"> ({vocal.join(" · ")})</span>}</span>
       <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     </div>
-    {shownVocal.length > 0 && <p className="wordCardForms"><small>Огласовка (Dicta):</small> <span lang="he" dir="rtl">{shownVocal.join(" · ")}</span></p>}
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 ? <p className="wordCardEmpty">В тестовом словаре этого слова пока нет.</p>
       : hit.entries.map((entry) => {
         const here = senseAt(entry, card.tractate, card.ref);
+        const [main, ...more] = entry.ru;
+        // слово не повторяем: основа показывается, только если она не совпадает с кликнутым словом
+        const showLemma = !hit.via && withoutNiqqud(entry.lemma) !== plain;
         return <section key={entry.id} className="wordEntry">
-          <div className="wordEntryHead"><b lang="he" dir="rtl">{entry.lemma}</b>{entry.pos && <small>{entry.pos}</small>}{hit.via && <small>разбор: {hit.via}</small>}</div>
-          {here && <p className="wordHere"><small>В этом месте:</small> {here}</p>}
-          <ul>{entry.ru.map((meaning) => <li key={meaning}>{meaning}</li>)}</ul>
-          {entry.note && <p className="wordNote">{entry.note}</p>}
+          <p className="wordPos">{[entry.pos, entry.root && `корень ${entry.root}`, hit.via && `разбор: ${hit.via}`].filter(Boolean).join(" · ")}{showLemma && <>{entry.pos || entry.root ? " · " : ""}основа <b lang="he" dir="rtl">{entry.lemma}</b></>}</p>
+          {main && <p className="wordMain">{main}</p>}
+          {more.map((meaning) => <p key={meaning} className="wordMore"><Rich text={meaning} /></p>)}
+          {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} /></p>}
+          {entry.note && <p className="wordNote"><Rich text={entry.note} /></p>}
         </section>;
       })}
     <div className="wordCardFoot">
