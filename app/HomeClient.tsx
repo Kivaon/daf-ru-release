@@ -20,7 +20,7 @@ import { DEFAULT_VIEW, loadView, saveView, originalText, type ViewSettings } fro
 import { buildPageFlow, type FlowArticle } from "./pageFlowModel";
 import { alignFromFile, loadWordsFile, type WordsFile } from "./vocalAlign";
 import { isVocalSide, letters, vocalAvailable, vocalFormsFor, vocalizedSegment, type VocalSide } from "./vocalized";
-import { buildIndex, isLexicon, lookupWord, type LexIndex } from "./lexicon";
+import { buildIndex, isLexicon, lookupWord, mergeLexicons, LEXICON_FILES, type LexIndex, type Lexicon } from "./lexicon";
 import { wordAtPoint, type WordBox } from "./wordAtPoint";
 import WordCard from "./WordCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -358,10 +358,8 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   useEffect(() => {
     if(!wordCard || lexIndex || lexRequested.current) return;
     lexRequested.current=true;
-    fetch("/lexicon/test.json")
-      .then((response)=>response.ok?response.json():null)
-      .catch(()=>null)
-      .then((data)=>{if(isLexicon(data)){setLexIndex(buildIndex(data));setLexStatus(data.status);}else{setLexIndex(new Map());setLexStatus("словарь не загружен");}});
+    Promise.all(LEXICON_FILES.map((path)=>fetch(path).then((response)=>response.ok?response.json():null).catch(()=>null)))
+      .then((files)=>{const ok=files.filter(isLexicon) as Lexicon[];if(ok.length){const merged=mergeLexicons(ok);setLexIndex(buildIndex(merged));setLexStatus(merged.status);}else{setLexIndex(new Map());setLexStatus("словарь не загружен");}});
   },[wordCard,lexIndex]);
   const openWordCard=useCallback((word:string,box:WordBox,ref:string|undefined,source:"text"|"pdf")=>setWordCard({word,box,ref,source}),[]);
   const closeWordCard=useCallback(()=>setWordCard(null),[]);

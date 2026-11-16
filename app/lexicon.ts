@@ -18,6 +18,8 @@ export type LexEntry = {
   /** Значение в конкретном месте: at = «Трактат ref», например «Berakhot 2a:5». */
   ctx?: LexSense[];
 };
+/** Файлы словаря по порядку важности: основной (по частоте) раньше пробного. */
+export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/test.json"];
 export type Lexicon = { v: 1; status: string; entries: LexEntry[] };
 export type LexIndex = Map<string, LexEntry[]>;
 export type LexHit = { letters: string; entries: LexEntry[]; via: string | null };
@@ -29,6 +31,14 @@ export function isLexicon(value: unknown): value is Lexicon {
     && lexicon.entries.every((entry) => !!entry && typeof entry.id === "string" && typeof entry.lemma === "string"
       && Array.isArray(entry.forms) && entry.forms.every((form) => typeof form === "string")
       && Array.isArray(entry.ru) && entry.ru.every((text) => typeof text === "string"));
+}
+
+/** Несколько файлов словаря как один: при повторе id побеждает файл, стоящий раньше в списке. */
+export function mergeLexicons(files: Lexicon[]): Lexicon {
+  const seen = new Set<string>();
+  const entries: LexEntry[] = [];
+  for (const file of files) for (const entry of file.entries) if (!seen.has(entry.id)) { seen.add(entry.id); entries.push(entry); }
+  return { v: 1, status: files.map((file) => file.status).filter(Boolean).join(" · "), entries };
 }
 
 export function buildIndex(lexicon: Lexicon): LexIndex {

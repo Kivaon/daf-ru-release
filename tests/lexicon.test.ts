@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildIndex, isLexicon, lookupWord, senseAt, type Lexicon } from '../app/lexicon.ts';
+import { buildIndex, isLexicon, lookupWord, mergeLexicons, senseAt, type Lexicon } from '../app/lexicon.ts';
 import { isVocalSide, letters, vocalFormsFor, type VocalSide } from '../app/vocalized.ts';
 import { wordBounds } from '../app/wordAtPoint.ts';
 
@@ -17,7 +17,7 @@ test('the test dictionary file is well formed and its entries are unique and non
     assert.ok(entry.ru.length > 0 && entry.ru.every((text) => text.trim()), entry.id);
     assert.ok(entry.forms.length > 0, entry.id);
     for (const form of entry.forms) assert.equal(form, letters(form), `${entry.id}: форма «${form}» должна быть без огласовок и знаков`);
-    for (const sense of entry.ctx ?? []) assert.match(sense.at, /^[A-Za-z]+ \d+[ab]:\d+$/, `${entry.id}: ${sense.at}`);
+    for (const sense of entry.ctx ?? []) assert.match(sense.at, /^[A-Za-z ]+ \d+[ab]:\d+$/, `${entry.id}: ${sense.at}`);
   }
 });
 
@@ -77,4 +77,28 @@ test('vocalized forms of a word are listed from the reply first and without punc
   assert.deepEqual(vocalFormsFor(null, letters('אקרא')), []);
   assert.deepEqual(vocalFormsFor({ ...side, use: 'plain' }, letters('אקרא')), []);
   for (const form of vocalFormsFor(side, letters('בערבין'))) assert.ok(!/[.,:()]/.test(form));
+});
+
+const core = JSON.parse(readFileSync(new URL('../public/lexicon/core-001.json', import.meta.url), 'utf8')) as Lexicon;
+
+test('the core dictionary (by frequency) is well formed: forms without niqqud, senses and contexts in the right format', () => {
+  assert.ok(isLexicon(core));
+  const ids = new Set<string>();
+  for (const entry of core.entries) {
+    assert.ok(!ids.has(entry.id), `повтор id ${entry.id}`);
+    ids.add(entry.id);
+    assert.ok(entry.ru.length > 0 && entry.ru.every((text) => text.trim()), entry.id);
+    assert.ok(entry.forms.length > 0 && entry.forms.every((form) => form === letters(form) && form.length > 0), entry.id);
+    for (const sense of entry.ctx ?? []) assert.match(sense.at, /^[A-Za-z ]+ \d+[ab]:\d+$/, `${entry.id}: ${sense.at}`);
+  }
+});
+
+test('merged dictionaries keep the first entry of a repeated id and look words up in both', () => {
+  const merged = mergeLexicons([core, lexicon]);
+  assert.ok(merged.entries.length > core.entries.length);
+  assert.equal(new Set(merged.entries.map((entry) => entry.id)).size, merged.entries.length);
+  const idx = buildIndex(merged);
+  assert.ok(lookupWord(idx, 'דאמר').entries.some((entry) => entry.id === 'amar'));
+  assert.ok(lookupWord(idx, 'ולא').entries.some((entry) => entry.id === 'lo'), 'приставка ו снимается');
+  assert.ok(lookupWord(idx, 'חלבים').entries.length > 0, 'слова пробного словаря сохраняются');
 });
