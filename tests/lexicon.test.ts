@@ -79,11 +79,13 @@ test('vocalized forms of a word are listed from the reply first and without punc
   for (const form of vocalFormsFor(side, letters('בערבין'))) assert.ok(!/[.,:()]/.test(form));
 });
 
-const core = JSON.parse(readFileSync(new URL('../public/lexicon/core-001.json', import.meta.url), 'utf8')) as Lexicon;
+const coreFiles = ['core-001.json', 'core-002.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
+const core = mergeLexicons(coreFiles);
 
 test('the core dictionary (by frequency) is well formed: forms without niqqud, senses and contexts in the right format', () => {
-  assert.ok(isLexicon(core));
   const ids = new Set<string>();
+  for (const file of coreFiles) assert.ok(isLexicon(file));
+  assert.equal(core.entries.length, coreFiles.reduce((sum, file) => sum + file.entries.length, 0), 'id в файлах основного словаря не повторяются');
   for (const entry of core.entries) {
     assert.ok(!ids.has(entry.id), `повтор id ${entry.id}`);
     ids.add(entry.id);
@@ -96,6 +98,7 @@ test('the core dictionary (by frequency) is well formed: forms without niqqud, s
 test('merged dictionaries keep the first entry of a repeated id and look words up in both', () => {
   const merged = mergeLexicons([core, lexicon]);
   assert.ok(merged.entries.length > core.entries.length);
+  assert.ok(merged.entries.some((entry) => entry.id === 'amar') && merged.entries.some((entry) => entry.id === 'taama'));
   assert.equal(new Set(merged.entries.map((entry) => entry.id)).size, merged.entries.length);
   const idx = buildIndex(merged);
   assert.ok(lookupWord(idx, 'דאמר').entries.some((entry) => entry.id === 'amar'));
