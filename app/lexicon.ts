@@ -21,7 +21,7 @@ export type LexEntry = {
   ctx?: LexSense[];
 };
 /** Файлы словаря по порядку важности: основной (по частоте) раньше пробного. */
-export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/test.json"];
+export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/core-007.json", "/lexicon/test.json"];
 export type Lexicon = { v: 1; status: string; entries: LexEntry[] };
 export type LexIndex = Map<string, LexEntry[]>;
 export type LexHit = { letters: string; entries: LexEntry[]; via: string | null };
