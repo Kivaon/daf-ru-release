@@ -1,191 +1,100 @@
 #!/usr/bin/env python3
 """
-Заголовки терминов из справочника Штейнзальца («Терминология Талмуда», часть 1: א–ב), присланные пользователем.
-Хранятся только названия терминов (без определений и объяснений, которые защищены авторским правом).
+Заголовки справочника Штейнзальца «Терминология Талмуда» (א–ת, 719 заголовков), присланные пользователем:
+analysis/terms/source/steinsaltz-headings.md. Хранятся только названия терминов, без определений и объяснений
+(они защищены авторским правом).
 
-  python3 scripts/term-steinsaltz.py
-Читает analysis/terms/terms-list.csv, добавляет столбец «Штейнзальц» и новые термины, пишет
-analysis/terms/steinsaltz-headings.csv (все заголовки с числом встреч в корпусе) и обновляет terms-list.csv / TERMS.md.
-Подстановки: «{שם}» — любое слово-титул (רב, רבי, שמואל, רבא…); «…» — части одного сочетания в одной реплике, не подряд.
+  python3 scripts/term-list.py && python3 scripts/term-steinsaltz.py
+
+Что делает: по каждому заголовку строит шаблон поиска, считает встречи в корпусе (public/text), сопоставляет с уже
+имеющимися терминами (analysis/terms/terms-list.csv), добавляет недостающие (группа определяется по ключевым словам,
+автоматически) и пересобирает terms-list.csv, steinsaltz-headings.csv и TERMS.md.
+Подстановки: «{שם}» — любое имя или титул мудреца (из «ר׳ פלוני»); «…» — части одного сочетания в одной реплике, не подряд;
+слова с апострофом (сокращения, «א׳», «ר׳») в поиске не участвуют.
 """
 import csv, glob, json, os, re
+from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOURCE = os.path.join(ROOT, "analysis", "terms", "source", "steinsaltz-headings.md")
 NIQQUD = re.compile(r"[֑-ׇ]")
 NOT_LETTERS = re.compile(r"[^א-ת]")
-def letters(word): return NOT_LETTERS.sub("", NIQQUD.sub("", word))
+CYR = re.compile(r"[Ѐ-ӿ]")
+PREFIX = "דוכלבמשה"
 TITLES = {"רב", "רבי", "רבא", "רבה", "שמואל", "אביי", "ריש", "רבינא", "רבן", "רבין", "אבא", "אמי", "אסי", "יוחנן", "יהודה", "שמעון", "מאיר", "יוסי", "אליעזר", "עקיבא", "הונא", "נחמן", "חסדא", "פפא", "אשי", "זירא"}
+def letters(word): return NOT_LETTERS.sub("", NIQQUD.sub("", word))
 
-# (ключ для поиска в корпусе, как печатается заголовок)
-YER = {"אית", "אתא", "בעון", "בעיא"}
-HEADINGS_1 = """
-אבל|אבל
-אגב אורחא|אגב אורחא קא משמע לן
-אדמיפלגי|אדמיפלגי ב… ליפלוג ב…
-אדרבא|אדרבא
-אהייא|אהייא
-ואומר|ואומר
-או דילמא|או דילמא
-אוקימתא|אוקימתא
-אורחא דמילתא קתני|אורחא דמילתא קתני
-אזדו לטעמייהו|אזדא לטעמיה (אזדו לטעמייהו)
-אטו|אטו
-אטו תנא כי רוכלא ליחשיב וליזיל|אטו תנא כי רוכלא ליחשיב וליזיל
-אי איתמר הכי איתמר|(אלא) אי איתמר הכי איתמר
-אי אמרת|(ד)אי אמרת
-אי אמרת בשלמא|אי אמרת בשלמא
-אי הכי|אי הכי
-אי הכי אדתני|אי הכי אדתני… ליפלוג ולתני בדידה
-אי הכי אפילו… נמי|אי הכי אפילו… נמי
-אי הכי היינו דקתני|אי הכי היינו דקתני
-אי הכי מאי איריא… אפילו… נמי|אי הכי מאי איריא… אפילו… נמי
-אי לא תימא הכי|(ד)אי לא תימא הכי
-אי מכללא מאי|אי מכללא מאי
-אי ממתניתין הוה אמינא… קא משמע לן|(ו)אי ממתניתין הוה אמינא… קא משמע לן
-אי משום הא לא איריא|אי משום הא לא איריא
-אי נמי|אי נמי
-אי סלקא דעתך|(ו)אי סלקא דעתך
-אי קשיא הא קשיא|אי קשיא הא קשיא
-אי תניא תניא|אי תניא תניא
-איבעיא להו|איבעיא להו
-איבעית אימא|(ואי בעית אימא) (איבעית אימא)
-איבעית אימא קרא איבעית אימא סברא|איבעית אימא קרא איבעית אימא סברא
-איהו דעבד|איהו דעבד (אינהו דעבדו) כר׳
-איידי|איידי
-איידי דאתיא|איידי דאתיא מדרשא חביבא ליה
-איכא בינייהו|איכא בינייהו
-איכא דאמרי|איכא דאמרי
-איכא דבעי לה מיבעיא|איכא דבעי לה מיבעיא
-איכא דמפרשי הכי|איכא דמפרשי הכי
-איכא דרמי להו מירמא|איכא דרמי להו מירמא
-איכא למפרך|איכא למפרך
-אילימא|אילימא
-אימא|אימא
-אימא איפכא|אימא איפכא
-אימא סיפא|אימא סיפא
-אימא רישא|אימא רישא
-אימתי|אימתי
-אין… לא|…אין, …לא
-אין הכי נמי|אין הכי נמי
-אין לי אלא… מנין תלמוד לומר|…אין לי אלא א׳, ב׳ מנין? תלמוד לומר
-אין צריך לומר|אין צריך לומר
-אינו דין|…אינו דין ש
-איני|איני
-איפוך|איפוך
-איצטריך סלקא דעתך אמינא|…איצטריך, סלקא דעתך אמינא
-איצטריך קרא|איצטריך קרא לאשמועינן
-איצטריכא ליה|איצטריכא ליה
-אישתיק|אישתיק
-אישתמיטתיה|…אישתמיטתיה הא ד
-אית ליה|אית ליה
-אית תנאי תני|אית תנאי תני
-איתיביה|איתיביה
-ואיתימא|(ו)איתימא
-איתמר|איתמר
-איתמר נמי|איתמר נמי
-איתמר עלה|איתמר עלה
-אל תקרי… אלא|…אל תקרי… אלא
-אלא אחד זה ואחד זה|…אלא אחד זה ואחד זה
-אלא אימא|…אלא אימא
-אלא אמר {שם}|אלא אמר ר׳ פלוני
-אלא הכי קאמר|אלא הכי קאמר
-אלא לאו|…אלא לאו
-אלא לאו שמע מינה|…אלא לאו שמע מיניה
-ואלא מאי|(ו)אלא מאי
-אלא מחוורתא כדשנינן מעיקרא|אלא מחוורתא כדשנינן מעיקרא
-אלא מעתה|אלא מעתה
-אליבא|אליבא ד…
-אליבא דחד תנא|אליבא דחד תנא
-אליבא… כולי עלמא|אליבא דכולי עלמא
-אליבא… כולי עלמא לא פליגי|אליבא דר׳ פלוני כולי עלמא לא פליגי
-אליבא… תיבעי לך|אליבא דר׳ פלוני לא תיבעי לך, כי תיבעי לך, אליבא דר׳ אלמוני
-אלמא|אלמא
-אלמה|אלמה
-אמאי והא|…אמאי (והא)
-ואם איתא|(ו)אם איתא
-ואם נפשך לומר|ואם נפשך לומר
-ואם תאמר|ואם תאמר
-ואם תמצא לומר|ואם תמצא (תימצי) לומר
-אמורא|אמורא
-אמוראי נינהו|אמוראי נינהו ואליבא דר׳ פלוני
-אמר לך|אמר לך
-אמר מר|אמר מר
-אמר קרא|אמר קרא
-אמר {שם}|אמר ר׳ פלוני
-אמר {שם} אמר {שם}|אמר ר׳ פלוני אמר ר׳ אלמוני
-אמר {שם} משמיה|אמר ר׳ פלוני משמיה (משום) דר׳ אלמוני
-אמר {שם} ותני כן|אמר ר׳ פלוני ותני כן
-אמרו דבר אחד|אמרו דבר אחד
-אמרי|אמרי
-אמרי אינשי|אמרי אינשי
-אמרי במערבא|אמרי במערבא
-אמרי לא|אמרי לא
-ואמרי לה|ואמרי לה
-אמרי לה כדי|אמרי לה כדי
-אמרי לה להאי גיסא ואמרי לה להאי גיסא|אמרי לה להאי גיסא ואמרי לה להאי גיסא
-אמרי תרוייהו|(ד)אמרי תרוייהו
-אמרינן|(ד)אמרינן
-אנן… סבירא לן|אנן כר׳ פלוני סבירא לן
-אנן סהדי|אנן סהדי
-אסמכתא בעלמא|אסמכתא בעלמא
-אף אנן נמי תנינא|אף אנן נמי תנינא
-אפילו לכתחילה|אפילו לכתחילה
-אפילו תימא {שם}|אפילו תימא ר׳ פלוני
-אשכחן… מנלן|אשכחן א׳ ב׳ מנלן
-ואת לא תסברא|ואת לא תסברא
-אתא חמי|אתא חמי
-אתא לקמיה|אתא לקמיה דרב פלוני
-אתאן|אתאן לר׳ פלוני
-אתאן לתנא קמא|אתאן לתנא קמא
-אתה אומר… או אינו אלא|אתה אומר א׳, או אינו אלא ב׳
-אתקפתא|אתקפתא
-בא מן הדין|בא מן הדין
-באמת אמרו|באמת אמרו
-באנו למחלוקת|באנו למחלוקת (פלוני ופלוני)
-בבא דרישא|בבא דרישא, בבא דסיפא
-בדותא|בדותא
-בדין הוא|…בדין הוא ש
-בדיעבד|בדיעבד
-בדיק לן|בדיק לן ר׳ פלוני
-קמיפלגי|בדר׳ פלוני קמיפלגי
-בהדיא קתני לה|בהדיא קתני לה
-בורכא|בורכא
-במאי עסקינן|במאי עסקינן
-במאי קמיפלגי|במאי קמיפלגי
-במה דברים אמורים|במה דברים אמורים
-במערבא אמרי|במערבא אמרי
-במתניתא תנא|במתניתא תנא
-בעון מימר|בעון מימר
-בעי|בעי
-בעיא|בעיא
-בעיא דא מילתא|בעיא דא מילתא
-בעלמא|בעלמא
-בפלוגתא|בפלוגתא
-בפלוגתא דהני תנאי|בפלוגתא דהני תנאי
-בר מינה דההיא|בר מינה דההיא
-בר מיניה|בר מיניה דר׳ פלוני
-בריבי|בריבי
-ברייתא|ברייתא
-ברייתא לא שמיע ליה|ברייתא לא שמיע ליה
-בשלמא|בשלמא
-שנו|…ב… שנו
-בתר דבעי|בתר דבעי הדר פשטה
-"""
+GROUPS = [  # (группа, ключевые слова) — порядок важен, первая подошедшая выигрывает
+ ("Вопросы", ["מאי", "מנא", "מהו", "למה", "אמאי", "הכי", "היכי", "היכא", "מנין", "אלמה", "איבעיא", "בעי", "בעיא", "מנלן", "אהייא", "אימתי", "כיצד", "לאפוקי", "לאתויי", "למעוטי", "ממאי", "מהיכא"]),
+ ("Возражения и доводы", ["אי", "אלא", "והא", "מיתיבי", "איתיביה", "קשיא", "תיובתא", "אתקפתא", "פירכא", "מפרך", "רמי", "ורמינהו", "פריך", "בורכא", "אטו", "אדרבא", "מתקיף", "תיקו", "פשיטא", "לימא", "נימא", "אילימא"]),
+ ("Выводы и приёмы толкования", ["תלמוד", "יכול", "אין לי אלא", "קל", "הצד", "נאמר", "אל תקרי", "לרבות", "למעט", "מלמד", "שומע", "גזירה", "היקש", "אסמכתא", "מנין", "דרש", "קרא", "כתיב", "כתוב", "בנין", "דון", "ריבוי", "מיעוט", "גלי", "גמרינן"]),
+ ("Разведение случаев и мнений", ["פליגי", "קמיפלגי", "פלוגתא", "אליבא", "סבר", "סבירא", "קסבר", "תנאי", "כולי עלמא", "חד אמר", "לישנא", "מחלוקת", "איכא בינייהו", "מאי בינייהו", "כאן", "הא ", "בדר׳", "כי פליגי", "לא פליגי", "פלוג"]),
+ ("Введение речи и источники", ["אמר", "אמרי", "אמרינן", "תנא", "תני", "תניא", "תנן", "מתניתין", "מתניתא", "ברייתא", "בריתא", "מתני", "איתמר", "משמיה", "משום", "משמא", "שמעתא", "גמרא", "גמירי", "אתא לקמיה", "בדיק", "שלחו", "שמעתי", "שאל", "תנאי", "קתני", "דבי", "רבנן", "רבי", "רב", "חכמים", "מר", "אמורא", "מערבא"]),
+ ("Галахические и храмовые обороты", ["הלכה", "הלכתא", "דאורייתא", "לכתחילה", "בדיעבד", "דיעבד", "גזירה", "דין", "דבר תורה", "חיישינן", "קיימא לן", "נקטינן", "מעשה", "עובדא", "קי״ל", "קיום"]),
+]
+def classify(tokens_text):
+    for name, keys in GROUPS:
+        for key in keys:
+            if key in tokens_text or any(key == w for w in tokens_text.split()):
+                return name
+    return "Логические переходы и пояснения"
 
-def toks(pattern):
-    parts = [p.strip() for p in pattern.split("…") if p.strip()]
-    return [[("{שם}" if w == "{שם}" else letters(w)) for w in p.split() if w == "{שם}" or letters(w)] for p in parts]
+def parse_headings():
+    heads = []
+    for line in open(SOURCE, encoding="utf-8"):
+        m = re.match(r"^\d+\.\s+(.*\S)\s*$", line)
+        if m:
+            heads.append(m.group(1))
+    return heads
+
+def build_patterns(raw):
+    """Список вариантов шаблона: основной и варианты из скобок (напр. «אזדא לטעמיה (אזדו לטעמייהו)»)."""
+    text = NIQQUD.sub("", CYR.sub("", raw)).replace("...", "…")
+    text = re.sub(r"\(\s*\)", "", text)
+    inner = re.findall(r"\(([^)]*)\)", text)
+    main = re.sub(r"\([^)]*\)", " ", text)
+    variants = []
+    if letters(main):
+        variants.append(main)
+    for group in inner:
+        if len(letters(group)) > 2 and "'" not in group and "״" not in group and '"' not in group and "׳" not in group:
+            if not letters(main):
+                variants.append(group)
+            else:
+                # вариант в скобках заменяет основной целиком только если выглядит как отдельное выражение (≥ 2 слов или ≥ 5 букв)
+                if len(group.split()) >= 2 or len(letters(group)) >= 5:
+                    variants.append(group)
+    out = []
+    for variant in variants or [text]:
+        variant = variant.split(",")[0]
+        variant = re.sub(r"[?!:;]", " ", variant)
+        variant = re.sub(r"(ר׳|רב|ר')\s+(פלוני|אלמוני)", " {שם} ", variant)
+        variant = re.sub(r"(פלוני|אלמוני)", " {שם} ", variant)
+        parts = []
+        for chunk in variant.split("…"):
+            seq = []
+            for word in chunk.split():
+                if word == "{שם}":
+                    if not seq or seq[-1] != "{שם}": seq.append("{שם}")
+                    continue
+                if "׳" in word or "'" in word or '"' in word or "״" in word:
+                    continue
+                w = letters(word)
+                if len(w) >= 2: seq.append(w)   # одиночные буквы — это приставки-заглушки («ב…», «ד…»)
+            if seq: parts.append(seq)
+        if parts and parts not in out:
+            out.append(parts)
+    return out or [[]]
 
 def eq(word, token):
     if token == "{שם}":
-        return word in TITLES or (len(word) > 2 and word[0] in "דוכלבמשה" and word[1:] in TITLES)
-    return word == token or (len(word) > 2 and word[0] in "דוכלבמשה" and word[1:] == token)
+        return word in TITLES or (len(word) > 2 and word[0] in PREFIX and word[1:] in TITLES)
+    return word == token or (len(word) > 2 and word[0] in PREFIX and word[1:] == token)
 
-def key_of(display):
-    return " ".join(w for w in (letters(x) for x in re.sub(r"\([^)]*\)", " ", display).replace("…", " ").split()) if w)
+def key_of(parts): return " ".join(" ".join(p) for p in parts)
 
 def main():
-    segments = []
+    segments, index = [], defaultdict(set)
     for path in sorted(glob.glob(os.path.join(ROOT, "public", "text", "*", "*.json"))):
         tractate = os.path.basename(os.path.dirname(path)).replace("_", " ")
         side = os.path.basename(path)[:-5]
@@ -193,41 +102,61 @@ def main():
         for number, text in enumerate(data["segs"], 1):
             words = [w for w in (letters(x) for x in text.split()) if w]
             if words:
+                n = len(segments)
                 segments.append((tractate, f"{side}:{number}", words, text))
+                for w in set(words):
+                    index[w].add(n)
+                    if len(w) > 2 and w[0] in PREFIX: index[w[1:]].add(n)
     terms_path = os.path.join(ROOT, "analysis", "terms", "terms-list.csv")
     existing = list(csv.DictReader(open(terms_path, encoding="utf-8")))
-    existing_keys = {key_of(r["термин"]): r for r in existing}
-    heads, new_rows = [], []
-    for line in HEADINGS_1.strip().splitlines():
-        pattern, display = line.split("|")
-        sequences = [[t for t in seq] for seq in toks(pattern)]
-        count, tracts, example = 0, set(), None
-        for tractate, ref, words, text in segments:
-            start, ok = 0, True
-            for seq in sequences:
-                hit = None
-                for i in range(start, len(words) - len(seq) + 1):
-                    if all(eq(words[i + j], seq[j]) for j in range(len(seq))):
-                        hit = i; break
-                if hit is None:
-                    ok = False; break
-                start = hit + len(seq)
-            if ok:
-                count += 1; tracts.add(tractate)
-                if example is None or (25 < len(text) < len(example[2])):
-                    example = (tractate, ref, text)
-        k = key_of(pattern.replace("{שם}", "")) if "{שם}" not in pattern else key_of(pattern)
-        known = k in existing_keys
-        note = "Иерусалимский Талмуд (в нашем корпусе только Вавилонский)" if display.split()[0] in YER else ""
-        heads.append({"заголовок (как у Штейнзальца)": display, "для поиска": pattern, "реплик": count, "трактатов": len(tracts),
-                      "был в списке": "да" if known else "нет", "примечание": note, "пример": f"{example[0]} {example[1]}" if example else ""})
+    ex_keys = {}
+    for r in existing:
+        parts = [[letters(w) for w in p.split() if letters(w)] for p in re.sub(r"\([^)]*\)", " ", r["термин"]).split("…") if p.strip()]
+        ex_keys[key_of(parts)] = r
+        r.setdefault("штейнзальц", "")
+    heads, new_rows, seen_new = [], [], set()
+    for raw in parse_headings():
+        variants = [v for v in build_patterns(raw) if v] or [[]]
+        parts = variants[0]
+        count, tracts, example, found = 0, set(), None, set()
+        for variant in variants:
+            words = [t for seq in variant for t in seq if t != "{שם}"]
+            if not words:
+                continue
+            rare = min(words, key=lambda w: len(index.get(w, ())))
+            for n in sorted(index.get(rare, ())):
+                if n in found:
+                    continue
+                tractate, ref, ws, text = segments[n]
+                start, ok = 0, True
+                for seq in variant:
+                    hit = None
+                    for i in range(start, len(ws) - len(seq) + 1):
+                        if all(eq(ws[i + j], seq[j]) for j in range(len(seq))):
+                            hit = i; break
+                    if hit is None:
+                        ok = False; break
+                    start = hit + len(seq)
+                if ok:
+                    found.add(n); count += 1; tracts.add(tractate)
+                    if example is None or (25 < len(text) < len(example[2])):
+                        example = (tractate, ref, text)
+        words = [t for seq in parts for t in seq if t != "{שם}"]
+        k = key_of(parts)
+        known = k in ex_keys
+        shown = NIQQUD.sub("", raw)
+        shown = CYR.sub("", shown).strip()
+        heads.append({"№": len(heads) + 1, "заголовок": raw, "шаблон поиска": k, "реплик": count, "трактатов": len(tracts),
+                      "был в списке": "да" if known else "нет",
+                      "примечание": "" if count else ("нет в корпусе Вавилонского Талмуда (иерусалимская или редкая форма)" if words else "шаблон без слов"),
+                      "пример": f"{example[0]} {example[1]}" if example else ""})
         if known:
-            existing_keys[k]["штейнзальц"] = "ч.1"
-        else:
-            new_rows.append({"тип": "Справочник Штейнзальца, часть 1 (א–ב): заголовки, которых не было в списке", "термин": re.sub(r"\([^)]*\)", "", display).replace("{שם}", "ר׳ פלוני").strip(" ,"),
-                             "значение (рабочее)": "", "реплик": count, "трактатов": len(tracts),
-                             "пример": f"{example[0]} {example[1]}" if example else "", "текст примера": example[2][:150] if example else "", "штейнзальц": "ч.1"})
-    for r in existing: r.setdefault("штейнзальц", "")
+            ex_keys[k]["штейнзальц"] = "да"
+        elif k and k not in seen_new:
+            seen_new.add(k)
+            new_rows.append({"тип": classify(shown.replace("…", " ")) + " (из справочника Штейнзальца, группа определена автоматически)", "термин": shown, "значение (рабочее)": "",
+                             "реплик": count, "трактатов": len(tracts), "штейнзальц": "да",
+                             "пример": f"{example[0]} {example[1]}" if example else "", "текст примера": example[2][:150] if example else ""})
     fields = ["тип", "термин", "значение (рабочее)", "реплик", "трактатов", "штейнзальц", "пример", "текст примера"]
     with open(terms_path, "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
@@ -235,26 +164,27 @@ def main():
     with open(os.path.join(ROOT, "analysis", "terms", "steinsaltz-headings.csv"), "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(heads[0].keys()))
         writer.writeheader(); writer.writerows(heads)
-    # TERMS.md — человекочитаемый список по группам
     groups = {}
     for r in existing + new_rows:
         groups.setdefault(r["тип"], []).append(r)
     total = len(existing) + len(new_rows)
     lines = ["# Список терминов и формул Талмуда (рабочий)", "",
-             f"Всего терминов: {total}. «Реплик» — число реплик Гемары в снимке (81 тыс.), где термин встречается; «Штейнзальц» — заголовок есть в его "
-             "справочнике «Терминология Талмуда» (присланные части; сами определения в проект не заносятся, они защищены авторским правом).", ""]
+             f"Всего терминов: {total}. «Реплик» — число реплик Гемары в снимке (81 тыс.), где термин встречается; «Штейнзальц» — заголовок есть в справочнике "
+             "«Терминология Талмуда» (719 заголовков; определения в проект не заносятся, они защищены авторским правом). Группы терминов из справочника определены автоматически и требуют просмотра.", ""]
     for kind, items in groups.items():
         lines += [f"## {kind} ({len(items)})", "", "| Термин | Значение (рабочее) | Реплик | Трактатов | Штейнзальц |", "|---|---|---:|---:|:-:|"]
         for r in sorted(items, key=lambda x: -int(x["реплик"])):
             lines.append(f'| {r["термин"]} | {r.get("значение (рабочее)", "")} | {r["реплик"]} | {r["трактатов"]} | {r.get("штейнзальц", "")} |')
         lines.append("")
     lines += ["## Что дальше", "",
-              "1. Присланы части справочника Штейнзальца: ч.1 (א–ב). Остальные заголовки добавлять по мере поступления (`scripts/term-steinsaltz.py`, словарик `HEADINGS_*`).",
-              "2. Сверить список с терминологическими разделами свободных источников (Бахер, Мильцинер, Хаес, Еврейская энциклопедия Брокгауза и Ефрона).",
+              "1. Просмотреть автоматическое распределение по группам и нулевые строки (иерусалимские и редкие формы).",
+              "2. Сверить с терминологическими разделами свободных источников (Бахер, Мильцинер, Хаес, Еврейская энциклопедия Брокгауза и Ефрона).",
               "3. Для каждого термина написать русское объяснение (определение, когда встречается, пример из нашего текста) своими словами; чужие объяснения не копируются.",
               "4. Формат статьи формулы: фраза, перевод, объяснение, варианты написания, примеры (`public/lexicon/formulas-*.json`).", ""]
     open(os.path.join(ROOT, "analysis", "terms", "TERMS.md"), "w", encoding="utf-8").write("\n".join(lines))
-    print(f"заголовков: {len(heads)}; уже были в списке: {sum(1 for h in heads if h['был в списке']=='да')}; новых: {len(new_rows)}")
-    print("не найдены в корпусе (0 реплик):", [h["заголовок (как у Штейнзальца)"] for h in heads if h["реплик"] == 0])
+    zero = [h for h in heads if h["реплик"] == 0]
+    print(f"заголовков: {len(heads)}; уже были: {sum(1 for h in heads if h['был в списке']=='да')}; добавлено новых строк: {len(new_rows)}; нулевых: {len(zero)}")
+    print("всего терминов в списке:", total)
+    for kind, items in groups.items(): print(f"  {kind[:60]}: {len(items)}")
 
 main()
