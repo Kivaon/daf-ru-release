@@ -201,4 +201,12 @@
 .wordCardFoot button:disabled{opacity:.55;cursor:default}
 .wordCardFoot small{color:#9aa49e;font-size:11px;text-align:right}
 .studyPane [lang="he"]:not(button){cursor:text}
+.formulaBlock{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #c9dcee}
+.formulaEntry{margin:0 0 6px}
+.formulaHead,.formulaMeaning,.formulaRole,.formulaScheme,.formulaExample,.formulaContrast,.formulaReview{margin:4px 0}
+.formulaTag{display:inline-block;padding:0 6px;border-radius:8px;background:#2f6a9a;color:#fff;font-size:11px}
+.formulaDetails summary,.formulaMore summary{cursor:pointer;margin:2px 0}
+.formulaMeaning{font-weight:600}
+.formulaExample{padding:4px 8px;border-radius:6px;background:#e4eef8}
+.formulaBlock small{color:#2f6a9a}
 @media(max-width:640px){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}

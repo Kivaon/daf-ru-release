@@ -1,0 +1,84 @@
+/**
+ * Статьи-формулы («מאי טעמא», «אי הכי»…): устойчивые сочетания, у которых своё значение в рассуждении.
+ * Файлы public/lexicon/formulas-*.json. Формула находится по клику на слово: в строке, где стоит слово,
+ * ищутся формы формул, и берутся те, в которые кликнутое слово входит.
+ */
+import { letters } from "./vocalized.ts";
+
+export type FormulaExample = { at: string; he: string; ru: string };
+export type Formula = {
+  id: string;
+  phrase: string;
+  forms: string[];
+  group: string;
+  short: string;
+  meaning: string;
+  role: string;
+  scheme: string;
+  examples: FormulaExample[];
+  contrast: string;
+  see: string[];
+  review: string;
+  sources: string[];
+};
+export type FormulaFile = { v: 1; status: string; entries: Formula[] };
+
+export const FORMULA_FILES = ["/lexicon/formulas-pilot.json"];
+
+export function isFormulaFile(value: unknown): value is FormulaFile {
+  if (!value || typeof value !== "object") return false;
+  const file = value as { v?: unknown; entries?: unknown };
+  return file.v === 1 && Array.isArray(file.entries) && file.entries.every((entry) => {
+    const item = entry as Partial<Formula> | null;
+    return !!item && typeof item.id === "string" && typeof item.phrase === "string" && Array.isArray(item.forms) && typeof item.meaning === "string";
+  });
+}
+
+export function mergeFormulas(files: FormulaFile[]): Formula[] {
+  const seen = new Set<string>();
+  const out: Formula[] = [];
+  for (const file of files) for (const entry of file.entries) if (!seen.has(entry.id)) { seen.add(entry.id); out.push(entry); }
+  return out;
+}
+
+/** Слова строки без огласовок и знаков препинания. */
+export function lineTokens(text: string): string[] {
+  return text.split(/[\s־]+/).map(letters).filter(Boolean);
+}
+
+/** Однобуквенные приставки, допустимые у первого слова формы («ואמר רב», «דאמר רב»). */
+const FIRST_PREFIXES = ["ו", "ד", "ה", "ש", "ל", "ב", "כ", "מ", "וד", "וש"];
+
+function sameToken(token: string, form: string, first: boolean): boolean {
+  if (token === form) return true;
+  if (!first) return false;
+  return FIRST_PREFIXES.some((prefix) => token === prefix + form);
+}
+
+export type FormulaMatch = { formula: Formula; form: string; start: number; length: number };
+
+/**
+ * Формулы строки, в чьи слова входит кликнутое слово. Самая длинная форма идёт первой;
+ * при равенстве — по порядку в файле.
+ */
+export function formulasAround(line: string, clicked: string, formulas: Formula[]): FormulaMatch[] {
+  const tokens = lineTokens(line);
+  const target = letters(clicked);
+  if (!target || tokens.length === 0) return [];
+  const found: FormulaMatch[] = [];
+  const seen = new Set<string>();
+  for (const formula of formulas) {
+    for (const form of formula.forms) {
+      const parts = form.split(/\s+/).map(letters).filter(Boolean);
+      if (parts.length === 0) continue;
+      for (let start = 0; start + parts.length <= tokens.length; start++) {
+        if (!parts.every((part, offset) => sameToken(tokens[start + offset], part, offset === 0))) continue;
+        const covers = tokens.slice(start, start + parts.length).some((token) => token === target || FIRST_PREFIXES.some((prefix) => prefix + target === token || token === prefix + target));
+        if (!covers || seen.has(formula.id)) continue;
+        seen.add(formula.id);
+        found.push({ formula, form, start, length: parts.length });
+      }
+    }
+  }
+  return found.sort((a, b) => b.length - a.length);
+}

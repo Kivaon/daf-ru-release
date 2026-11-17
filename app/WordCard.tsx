@@ -4,10 +4,27 @@ import type { LexHit } from "./lexicon";
 import { senseAt } from "./lexicon";
 import type { WordBox } from "./wordAtPoint";
 import { richParts, withoutNiqqud } from "./richText";
+import type { Formula, FormulaMatch } from "./formulas";
 
 /** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
 function Rich({ text }: { text: string }) {
   return <>{richParts(text).map((part, index) => part.kind === "he" ? <b key={index} lang="he" dir="rtl">{part.text}</b> : part.kind === "tr" ? <i key={index}>{part.text}</i> : <span key={index}>{part.text}</span>)}</>;
+}
+
+
+/** Статья-формула: значение, роль в рассуждении, схема и два примера. */
+function FormulaBody({ formula }: { formula: Formula }) {
+  return <>
+    <p className="formulaMeaning"><Rich text={formula.meaning} /></p>
+    <details className="formulaDetails">
+      <summary>Подробнее: роль в рассуждении, схема, примеры</summary>
+      {formula.role && <p className="formulaRole"><Rich text={formula.role} /></p>}
+      {formula.scheme && <p className="formulaScheme"><small>Схема:</small> <Rich text={formula.scheme} /></p>}
+      {formula.examples.slice(0, 2).map((example) => <p key={example.at} className="formulaExample"><b lang="he" dir="rtl">{example.he}</b><br /><i>{example.ru}</i> <small>{example.at}</small></p>)}
+      {formula.contrast && <p className="formulaContrast"><small>Чем отличается:</small> <Rich text={formula.contrast} /></p>}
+    </details>
+    {formula.review !== "" && <p className="formulaReview"><small>Статус: {formula.review}</small></p>}
+  </>;
 }
 
 export type WordCardData = {
@@ -17,6 +34,8 @@ export type WordCardData = {
   hit: LexHit;
   /** Огласованные формы слова из Dicta (если известны). */
   vocalForms: string[];
+  /** Формулы строки, в которые входит кликнутое слово (самая длинная первой). */
+  formulas?: FormulaMatch[];
   tractate: string;
   ref?: string;
   /** Откуда клик: подпись в карточке. */
@@ -67,6 +86,17 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
       <span className="wordCardWord"><span lang="he" dir="rtl">{plain}</span>{vocal.length > 0 && <span className="wordCardVocal"> (<span lang="he" dir="rtl">{vocal.join(" · ")}</span>)</span>}</span>
       <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     </div>
+    {card.formulas && card.formulas.length > 0 && <div className="formulaBlock">
+      {card.formulas.map((match, index) => index === 0
+        ? <section key={match.formula.id} className="formulaEntry">
+            <p className="formulaHead"><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short}</p>
+            <FormulaBody formula={match.formula} />
+          </section>
+        : <details key={match.formula.id} className="formulaEntry formulaMore">
+            <summary><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short}</summary>
+            <FormulaBody formula={match.formula} />
+          </details>)}
+    </div>}
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 ? <p className="wordCardEmpty">В тестовом словаре этого слова пока нет.</p>
       : hit.entries.map((entry) => {
