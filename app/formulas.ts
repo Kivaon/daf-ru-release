@@ -23,7 +23,7 @@ export type Formula = {
 };
 export type FormulaFile = { v: 1; status: string; entries: Formula[] };
 
-export const FORMULA_FILES = ["/lexicon/formulas-pilot.json"];
+export const FORMULA_FILES = ["/lexicon/formulas-pilot.json", "/lexicon/formulas-002.json"];
 
 export function isFormulaFile(value: unknown): value is FormulaFile {
   if (!value || typeof value !== "object") return false;

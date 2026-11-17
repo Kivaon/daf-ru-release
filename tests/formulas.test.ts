@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 type Example = { at: string; he: string; ru: string };
 type Formula = { id: string; phrase: string; forms: string[]; group: string; short: string; meaning: string; role: string; scheme: string; examples: Example[]; contrast: string; see: string[]; review: string; sources: string[] };
 type Formulas = { v: number; status: string; entries: Formula[] };
 
-const file = JSON.parse(readFileSync(new URL('../public/lexicon/formulas-pilot.json', import.meta.url), 'utf8')) as Formulas;
+const names = readdirSync(new URL('../public/lexicon/', import.meta.url)).filter((name) => /^formulas-.*\.json$/.test(name)).sort();
+const files = names.map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Formulas);
+const file: Formulas = { v: 1, status: '', entries: files.flatMap((item) => item.entries) };
 const letters = (value: string) => value.replace(/[֑-ׇ]/g, '').replace(/[^א-ת]/g, '');
 
 function segmentAt(at: string): string {
@@ -17,7 +19,7 @@ function segmentAt(at: string): string {
 }
 
 test('пилотные статьи-формулы заполнены полностью, id не повторяются', () => {
-  assert.equal(file.v, 1);
+  assert.ok(files.length >= 1 && files.every((item) => item.v === 1));
   const ids = new Set<string>();
   for (const entry of file.entries) {
     assert.ok(!ids.has(entry.id), `повтор id ${entry.id}`);
