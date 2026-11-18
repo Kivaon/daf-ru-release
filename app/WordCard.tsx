@@ -12,19 +12,32 @@ function Rich({ text }: { text: string }) {
 }
 
 
-/** Статья-термин: заголовок — оборот целиком; значение сразу, роль, схема и примеры — под «Подробнее». */
+/** Допсведения короче этого порога показываются сразу, без ссылки «ещё». */
+const SHORT_EXTRA = 90;
+
+/** Ссылка «▸ ещё» / «▴ свернуть»: связана с последним словом строки неразрывным пробелом и не остаётся одна на строке. */
+function MoreLink({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return <>{"\u00A0"}<span role="button" tabIndex={0} className="moreLink" onClick={onToggle} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); } }} aria-expanded={open}>{open ? "▴\u00A0свернуть" : "▸\u00A0ещё"}</span></>;
+}
+
+/** Статья-термин: значение сразу, роль, схема и примеры — под ссылкой «ещё» в конце последней строки. */
 function TermBody({ formula }: { formula: Formula }) {
-  const more = formula.role || formula.scheme || formula.examples.length > 0 || formula.contrast;
+  const [open, setOpen] = useState(false);
+  const extraLength = (formula.role?.length ?? 0) + (formula.scheme?.length ?? 0) + (formula.contrast?.length ?? 0);
+  const hasExtra = Boolean(formula.role || formula.scheme || formula.examples.length > 0 || formula.contrast);
+  const direct = hasExtra && formula.examples.length === 0 && extraLength < SHORT_EXTRA;
+  const shown = open || direct;
+  const link = hasExtra && !direct ? <MoreLink open={open} onToggle={() => setOpen(!open)} /> : null;
+  const hasMeaning = Boolean(formula.meaning && formula.meaning !== formula.short);
   return <>
-    <p className="wordMain"><Rich text={formula.short} /></p>
-    {formula.meaning && formula.meaning !== formula.short && <p className="wordMore"><Rich text={formula.meaning} /></p>}
-    {more && <details className="formulaDetails">
-      <summary>Подробнее</summary>
+    <p className="wordMain"><Rich text={formula.short} />{!hasMeaning && link}</p>
+    {hasMeaning && <p className="wordMore"><Rich text={formula.meaning} />{link}</p>}
+    {shown && <div className="moreBox">
       {formula.role && <p className="formulaRole"><Rich text={formula.role} /></p>}
       {formula.scheme && <p className="formulaScheme"><small>Схема:</small> <Rich text={formula.scheme} /></p>}
       {formula.examples.slice(0, 2).map((example) => <p key={example.at} className="formulaExample"><b lang="he" dir="rtl">{example.he}</b><br /><i>{example.ru}</i> <small>{example.at}</small></p>)}
       {formula.contrast && <p className="formulaContrast"><small>Чем отличается:</small> <Rich text={formula.contrast} /></p>}
-    </details>}
+    </div>}
   </>;
 }
 
@@ -33,6 +46,37 @@ function TermHead({ formula }: { formula: Formula }) {
     <b className="entryWord entryTerm" lang="he" dir="rtl">{formula.phrase}</b>
     {isDraftReview(formula.review) && <span className="entryDraft">черновик</span>}
   </>;
+}
+
+type WordEntryData = LexHit["entries"][number];
+
+/** Статья слова: значение жирным, примеры списком, примечание под ссылкой «ещё» (короткое — сразу), омографы строкой ниже. */
+function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: WordEntryData; others: WordEntryData[]; hit: LexHit; card: WordCardData; plain: string; headForm: string }) {
+  const [open, setOpen] = useState(false);
+  const here = senseAt(entry, card.tractate, card.ref);
+  const [main, ...more] = entry.ru;
+  // основа показывается только при настоящем изменении формы (не при одной приставке) и не в заголовке
+  const inflected = !hit.via && withoutNiqqud(entry.lemma) !== plain;
+  const parsed = hit.via ? hit.via.split(" + ") : null;
+  const note = entry.note ?? "";
+  const direct = note.length > 0 && note.length < SHORT_EXTRA;
+  const link = note && !direct ? <MoreLink open={open} onToggle={() => setOpen(!open)} /> : null;
+  // ссылка — в конце последней видимой строки: «в этом месте», иначе последний пример, иначе перевод
+  const onHere = Boolean(here), onList = !onHere && more.length > 0, onMain = !onHere && !onList;
+  return <section className="wordEntry">
+    <p className="entryHeadLine">
+      <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
+      {entry.pos && <i className="entryPos">{entry.pos}</i>}
+      {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
+    </p>
+    {parsed && <p className="entryParse"><span lang="he" dir="rtl">{parsed[0]}</span> + <span lang="he" dir="rtl">{parsed.slice(1).join(" + ")}</span></p>}
+    {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
+    {main && <p className="wordMain">{main}{onMain && link}</p>}
+    {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
+    {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} />{onHere && link}</p>}
+    {note && (open || direct) && <p className="wordNote"><Rich text={note} /></p>}
+    {others.length > 0 && <div className="omoList">{others.map((other) => <p key={other.id} className="omoLine"><b lang="he" dir="rtl">{other.lemma}</b>{other.pos && <i> {other.pos}</i>}{other.ru[0] && <> — {other.ru[0]}</>}</p>)}</div>}
+  </section>;
 }
 
 export type WordCardData = {
@@ -95,32 +139,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — в тестовом словаре этого слова пока нет.</p>
-      : hit.entries.length > 0 && <>
-        {(() => {
-          const [entry, ...others] = hit.entries;
-          const here = senseAt(entry, card.tractate, card.ref);
-          const [main, ...more] = entry.ru;
-          // основа показывается только при настоящем изменении формы (не при одной приставке) и не в заголовке
-          const inflected = !hit.via && withoutNiqqud(entry.lemma) !== plain;
-          const parsed = hit.via ? hit.via.split(" + ") : null;
-          return <>
-            <section key={entry.id} className="wordEntry">
-              <p className="entryHeadLine">
-                <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
-                {entry.pos && <i className="entryPos">{entry.pos}</i>}
-                {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
-              </p>
-              {parsed && <p className="entryParse"><span lang="he" dir="rtl">{parsed[0]}</span> + <span lang="he" dir="rtl">{parsed.slice(1).join(" + ")}</span></p>}
-              {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
-              {main && <p className="wordMain">{main}</p>}
-              {more.length > 0 && <ul className="exList">{more.map((meaning) => <li key={meaning}><Rich text={meaning} /></li>)}</ul>}
-              {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} /></p>}
-              {entry.note && <details className="formulaDetails"><summary>Подробнее</summary><p className="wordNote"><Rich text={entry.note} /></p></details>}
-              {others.length > 0 && <div className="omoList">{others.map((other) => <p key={other.id} className="omoLine"><b lang="he" dir="rtl">{other.lemma}</b>{other.pos && <i> {other.pos}</i>}{other.ru[0] && <> — {other.ru[0]}</>}</p>)}</div>}
-            </section>
-          </>;
-        })()}
-      </>}
+      : hit.entries.length > 0 && <WordArticle entry={hit.entries[0]} others={hit.entries.slice(1)} hit={hit} card={card} plain={plain} headForm={headForm} />}
     {!loading && terms.map((match, index) => index === 0
       ? <section key={match.formula.id} className="wordEntry termEntry">
           <p className="entryHeadLine"><TermHead formula={match.formula} /></p>
