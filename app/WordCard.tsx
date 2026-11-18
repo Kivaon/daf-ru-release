@@ -146,21 +146,23 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   const vocal = [...new Set([card.word, ...card.vocalForms].filter((form) => form !== plain && form !== ""))];
   const terms = card.formulas ?? [];
   const entries = orderedEntries(hit.entries, card.word);
+  // сокращение, которое уже показано как главная статья, второй раз под термином не повторяем
+  const view: WordCardData = { ...card, abbrFor: (text: string) => (card.abbrFor?.(text) ?? []).filter((abbr) => !entries.some((entry) => entry.id === abbr.id)) };
   const headForm = vocal[0] ?? plain;
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>
-      : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={card} plain={plain} headForm={headForm} />}
-    {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={card} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} />)}
+      : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={view} plain={plain} headForm={headForm} />}
+    {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={view} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} />)}
     {!loading && terms.map((match, index) => index === 0
       ? <section key={match.formula.id} className="wordEntry termEntry">
           <p className="entryHeadLine"><TermHead formula={match.formula} /></p>
-          <TermBody formula={match.formula} abbrs={card.abbrFor?.(match.formula.phrase) ?? []} />
+          <TermBody formula={match.formula} abbrs={view.abbrFor?.(match.formula.phrase) ?? []} />
         </section>
       : <details key={match.formula.id} className="wordEntry termEntry formulaMore">
           <summary className="entryHeadLine"><TermHead formula={match.formula} /><span className="entryShort">{match.formula.short}</span></summary>
-          <TermBody formula={match.formula} abbrs={card.abbrFor?.(match.formula.phrase) ?? []} />
+          <TermBody formula={match.formula} abbrs={view.abbrFor?.(match.formula.phrase) ?? []} />
         </details>)}
     {onSave && <div className="wordCardFoot"><button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button></div>}
   </div>;
