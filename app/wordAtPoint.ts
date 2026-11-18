@@ -49,3 +49,13 @@ export function wordAtPoint(x: number, y: number, doc: CaretDocument = document)
   if (x < rect.left - 2 || x > rect.right + 2 || y < rect.top - 2 || y > rect.bottom + 2) return null;
   return { word: (node.textContent ?? "").slice(bounds.start, bounds.end), box: { left: rect.left, top: rect.top, width: rect.width, height: rect.height } };
 }
+
+/**
+ * Слово без знаков препинания: «מעריכין.» → «מעריכין», «עלי:» → «עלי», «נדר)נ» (слово + отсылка к примечанию) → «נדר».
+ * Кавычки внутри сокращений («אע"פ») сохраняются.
+ */
+export function cleanWord(raw: string): string {
+  const parts = raw.split(/[()\[\]{}<>]+/).filter((part) => /[\u05D0-\u05EA]/.test(part));
+  const first = parts[0] ?? raw;
+  return first.replace(/^[^\u05D0-\u05EA\u0591-\u05C7]+/, "").replace(/[^\u05D0-\u05EA\u0591-\u05C7]+$/, "");
+}

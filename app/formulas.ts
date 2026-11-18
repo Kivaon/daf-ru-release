@@ -107,27 +107,3 @@ function safeStorage(): { getItem(key: string): string | null } | undefined {
 export function publishedFormulas(formulas: Formula[], showDraft: boolean): Formula[] {
   return showDraft ? formulas : formulas.filter((formula) => !isDraftReview(formula.review));
 }
-
-/**
- * Границы самой длинной формулы вокруг слова №index в списке слов (например, слов блока на листе PDF).
- * Возвращает номера слов [start, end] включительно; слова без букв не считаются.
- */
-export function formulaSpanAt(words: string[], index: number, formulas: Formula[]): { start: number; end: number; formula: Formula } | null {
-  const positions: number[] = [];
-  const tokens: string[] = [];
-  words.forEach((word, wordIndex) => { const token = letters(word); if (token) { positions.push(wordIndex); tokens.push(token); } });
-  const clicked = positions.indexOf(index);
-  if (clicked < 0) return null;
-  let best: { start: number; end: number; formula: Formula } | null = null;
-  for (const formula of formulas) {
-    for (const form of formula.forms) {
-      const parts = form.split(/\s+/).map(letters).filter(Boolean);
-      if (parts.length === 0) continue;
-      for (let start = Math.max(0, clicked - parts.length + 1); start <= clicked && start + parts.length <= tokens.length; start++) {
-        if (!parts.every((part, offset) => sameToken(tokens[start + offset], part, offset === 0))) continue;
-        if (!best || parts.length > best.end - best.start + 1) best = { start: positions[start], end: positions[start + parts.length - 1], formula };
-      }
-    }
-  }
-  return best;
-}

@@ -5,7 +5,6 @@ import { CommentaryLink } from "./bekhorot2aCommentary";
 import { tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
-import { formulaSpanAt, type Formula } from "./formulas";
 import { beginningPlace, sheetLabel } from "./pdfJump";
 import { centerScroll } from "./pdfScroll";
 import { neighbourPdfs } from "./pdfNeighbours";
@@ -206,10 +205,9 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
   return result;
 }
 
-export type PdfWordMarks = { word: TextRect; phrase?: TextRect[] };
-export type PdfWordHit = { word: string; blockId?: string; box: TextRect; phrase?: TextRect[]; marks?: PdfWordMarks };
+export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, formulas, marks }: {
+export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -221,8 +219,6 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   onFocus?: (box: TextRect) => void;
   // a click on a word of the selected reply (or of a comment linked to it), or an Alt/Option-click on any word, asks for its dictionary entry
   onWordClick?: (hit: PdfWordHit) => void;
-  formulas?: Formula[];
-  marks?: PdfWordMarks;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -412,14 +408,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     const stage = stageRef.current;
     if (!stage || !onWordClick) return;
     const box = stage.getBoundingClientRect(), scale = box.width / (stage.offsetWidth || box.width) || 1;
-    const toScreen = (item: TextRect): TextRect => ({ left: box.left + item.left * scale, top: box.top + item.top * scale, width: item.width * scale, height: item.height * scale });
-    // оборот: подряд идущие слова блока, из которых складывается формула, в которую входит кликнутое слово
-    const blockWords = blockId ? blocks[blockId]?.words ?? [] : pageWords;
-    const at = blockWords.indexOf(rect);
-    const span = at >= 0 && formulas && formulas.length > 0 ? formulaSpanAt(blockWords.map((item) => item.word), at, formulas) : null;
-    const phrase = span && span.end > span.start ? blockWords.slice(span.start, span.end + 1).map(toScreen) : span ? [toScreen(rect)] : undefined;
-    const stage2: PdfWordMarks = { word: rect, phrase: span && span.end > span.start ? blockWords.slice(span.start, span.end + 1) : span ? [rect] : undefined };
-    onWordClick({ word: rect.word, blockId, box: toScreen(rect), phrase, marks: stage2 });
+    onWordClick({ word: rect.word, blockId, box: { left: box.left + rect.left * scale, top: box.top + rect.top * scale, width: rect.width * scale, height: rect.height * scale } });
   };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
@@ -497,8 +486,6 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           <div className="jumpActions"><button className="jumpGo" onClick={() => { setJump(null); onOpenPage?.(pageKey, comment.base); }}>Перейти к {sheet}</button><button className="jumpStay" onClick={() => setJump(null)}>Остаться</button></div>
         </div>;
       })()}
-      {marks?.phrase?.map((item, index) => <span key={`mp${index}`} className="stagePhrase" style={{ left: item.left, top: item.top, width: item.width, height: item.height }} />)}
-      {marks && <span className="stageWord" style={{ left: marks.word.left, top: marks.word.top, width: marks.word.width, height: marks.word.height }} />}
       {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { if (onWordClick && (blockId === selectedBlock || event.altKey)) { openWord(rect, blockId); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
     </div>}
   </div>;

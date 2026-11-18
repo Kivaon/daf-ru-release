@@ -210,11 +210,6 @@
 .formulaExample{padding:4px 8px;border-radius:6px;background:#e4eef8}
 .formulaBlock small{color:#2f6a9a}
 @media(max-width:640px){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
-/* метки на странице: оборот (голубой) и кликнутое слово (янтарный) */
-.wordMarks{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:40}
-.markPhrase,.markWord{position:fixed;border-radius:3px;mix-blend-mode:multiply}
-.markPhrase{background:rgba(47,106,154,.20);border-bottom:2px solid rgba(47,106,154,.55)}
-.markWord{background:rgba(236,160,40,.42);outline:1.5px solid rgba(214,128,10,.85)}
 /* карточка: зоны «Термин» и «Слово» */
 .zoneTitle{margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .zoneTerm{color:#2f6a9a}
@@ -224,7 +219,4 @@
 .formulaState{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;vertical-align:1px}
 .formulaDraft{background:#ece9e1;color:#6b6a63}
 .formulaChecked{background:#dcefe2;color:#1f6b3f}
-@media (prefers-color-scheme: dark){.formulaBlock{background:rgba(120,170,215,.10)}.formulaDraft{background:#3a3a36;color:#b9b6ab}.formulaChecked{background:#1f3a2b;color:#8fd1a8}.markPhrase{mix-blend-mode:screen;background:rgba(120,170,215,.28)}.markWord{mix-blend-mode:screen;background:rgba(236,160,40,.35)}.zoneTerm{color:#8cb8e0}.zoneWord{color:#e0a85a}}
-.stagePhrase,.stageWord{position:absolute;pointer-events:none;border-radius:3px;mix-blend-mode:multiply;z-index:1}
-.stagePhrase{background:rgba(47,106,154,.20);border-bottom:2px solid rgba(47,106,154,.55)}
-.stageWord{background:rgba(236,160,40,.42);outline:1.5px solid rgba(214,128,10,.85)}
+@media (prefers-color-scheme: dark){.formulaBlock{background:rgba(120,170,215,.10)}.formulaDraft{background:#3a3a36;color:#b9b6ab}.formulaChecked{background:#1f3a2b;color:#8fd1a8}.zoneTerm{color:#8cb8e0}.zoneWord{color:#e0a85a}}

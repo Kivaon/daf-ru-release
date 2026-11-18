@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftTermsVisible, formulaSpanAt, isDraftReview, publishedFormulas, type Formula } from '../app/formulas.ts';
+import { draftTermsVisible, isDraftReview, publishedFormulas, type Formula } from '../app/formulas.ts';
 
 const make = (id: string, forms: string[], review: string): Formula => ({ id, phrase: forms[0], forms, group: 'g', short: 's', meaning: 'm', role: '', scheme: '', examples: [], contrast: '', see: [], review, sources: [] });
 
@@ -15,11 +15,13 @@ test('черновики видны только на тестовом адре�
   assert.equal(draftTermsVisible({ hostname: 'daf-ru.kivaon.workers.dev', search: '', storage: { getItem: () => '1' } }), true);
 });
 
-test('границы оборота в списке слов блока: слово внутри, самая длинная форма, другие слова не задеты', () => {
-  const formulas = [make('x', ['קא משמע לן'], 'черновик'), make('y', ['משמע'], 'черновик')];
-  const words = ['הא', 'קא', 'משמע', 'לן', 'דאפילו'];
-  const span = formulaSpanAt(words, 2, formulas);
-  assert.deepEqual(span && [span.start, span.end, span.formula.id], [1, 3, 'x']);
-  assert.equal(formulaSpanAt(words, 4, formulas), null);
-  assert.equal(formulaSpanAt(words, 0, formulas), null);
+import { cleanWord } from '../app/wordAtPoint.ts';
+
+test('знаки препинания у кликнутого слова отбрасываются', () => {
+  assert.equal(cleanWord('מעריכין.'), 'מעריכין');
+  assert.equal(cleanWord('עלי:'), 'עלי');
+  assert.equal(cleanWord('נדר)נ'), 'נדר');
+  assert.equal(cleanWord('(ו)נדר,'), 'ו');
+  assert.equal(cleanWord('אע"פ'), 'אע"פ');
+  assert.equal(cleanWord('נֶ֫דֶר:'), 'נֶ֫דֶר');
 });
