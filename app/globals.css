@@ -207,7 +207,7 @@
 .termEntry small{color:#2f6a9a}
 @media(max-width:640px){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
 /* карточка: зоны «Термин» и «Слово» */
-.entryParts{display:flow-root;direction:ltr}.entryParts>span{float:left}.entryParts .entryPlus{font:400 12px Inter,system-ui,sans-serif;color:#5f7b96;padding:0 2px}.entryParse{margin:0 0 2px;font-size:12px;color:#5f7b96}.entryParse span[lang=he]{font:600 14px 'Frank Ruhl Libre',serif;color:#17324a}
+.entryParts{display:flow-root;direction:ltr;width:max-content;max-width:100%}.entryParts>span{float:right}.entryParts .entryPlus{font:400 12px Inter,system-ui,sans-serif;color:#5f7b96;padding:0 2px}.entryParse{margin:0 0 2px;font-size:12px;color:#5f7b96}.entryParse span[lang=he]{font:600 14px 'Frank Ruhl Libre',serif;color:#17324a}
 .wordMain{font-weight:700}
 .exList{margin:3px 0 2px;padding:0 0 0 14px;list-style:none;font-size:12.5px;color:#4f6c88}.exList li{margin:1px 0}
 .omoList{margin:6px 0 0;padding-top:5px;border-top:1px solid #d1e2f1}.omoLine{margin:1px 0;font-size:12.5px;color:#4f6c88}.omoLine b[lang=he]{font:600 15px 'Frank Ruhl Libre',serif;color:#17324a}.omoLine i{font-size:12px}
