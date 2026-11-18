@@ -150,3 +150,14 @@ test('сокращение связано со своей расшифровко
   assert.equal(formulasEqual('סלקא דעתך אמינא', [term]).length, 1);
   assert.equal(formulasEqual('אמר מר', [term]).length, 0);
 });
+
+test('знак сокращения не отбрасывается: неизвестное сокращение не превращается в обычное слово', () => {
+  const small = buildIndex({ v: 1, status: 't', entries: [
+    { id: 'et', lemma: 'את', pos: 'частица', forms: ['את'], ru: ['знак прямого дополнения'] },
+    { id: 'ab', lemma: 'ר"ת', pos: 'сокращение', forms: ['רת'], expand: 'רבינו תם', ru: ['рабейну Там'] },
+  ] });
+  assert.equal(lookupWord(small, 'וא"ת').entries.length, 0, 'не «ו» + «את»');
+  assert.equal(lookupWord(small, 'ואת').entries[0].id, 'et', 'без знака приставка снимается как раньше');
+  assert.equal(lookupWord(small, 'ור"ת').via, 'ו + רת');
+  assert.equal(lookupWord(small, "ר'").entries.length, 0);
+});

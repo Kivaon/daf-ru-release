@@ -149,7 +149,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
-      : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — в тестовом словаре этого слова пока нет.</p>
+      : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>
       : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={card} plain={plain} headForm={headForm} />}
     {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={card} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} />)}
     {!loading && terms.map((match, index) => index === 0

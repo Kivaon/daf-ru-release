@@ -78,6 +78,8 @@ export function lookupWord(index: LexIndex, word: string): LexHit {
       const found = index.get(rest)?.filter((entry) => entry.pos === "сокращение");
       if (found && found.length > 0) return { letters: key, entries: found, via: `${prefix} + ${rest}` };
     }
+    // знак сокращения нельзя отбрасывать: «וא"ת» — не «ו» + «את». Нет такого сокращения — значит, статьи нет.
+    return { letters: key, entries: [], via: null };
   }
   const exact = index.get(key);
   if (exact) return { letters: key, entries: exact, via: null };
