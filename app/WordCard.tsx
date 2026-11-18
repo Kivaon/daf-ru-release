@@ -9,7 +9,8 @@ import { isDraftReview, type Formula, type FormulaMatch } from "./formulas";
 
 /** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
 function Rich({ text }: { text: string }) {
-  return <>{richParts(text).map((part, index) => part.kind === "he" ? <b key={index} lang="he" dir="rtl">{part.text}</b> : part.kind === "tr" ? <i key={index}>{part.text}</i> : <span key={index}>{part.text}</span>)}</>;
+  // точка в конце строки не нужна (многоточие остаётся)
+  return <>{richParts(text.replace(/(?<![.…])\.\s*$/, "")).map((part, index) => part.kind === "he" ? <b key={index} lang="he" dir="rtl">{part.text}</b> : part.kind === "tr" ? <i key={index}>{part.text}</i> : <span key={index}>{part.text}</span>)}</>;
 }
 
 
