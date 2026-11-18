@@ -112,3 +112,12 @@ export const fetchAccessKeys: FetchKeys = async (url) => {
   cachedKeys = { url, keys, expires: now + 60 * 60 * 1000 };
   return keys;
 };
+
+/**
+ * Заголовки oai-authenticated-user-* подставляет только платформа Sites. Когда сайт работает за Cloudflare Access
+ * (заданы CF_ACCESS_TEAM_DOMAIN и CF_ACCESS_AUD), любой посетитель мог бы прислать такие заголовки сам и выдать себя
+ * за любого пользователя, поэтому им верить нельзя: личность берётся только из подписанного JWT Access.
+ */
+export function trustsPlatformHeaders(vars: Record<string, unknown>): boolean {
+  return !(String(vars.CF_ACCESS_TEAM_DOMAIN || "") && String(vars.CF_ACCESS_AUD || ""));
+}

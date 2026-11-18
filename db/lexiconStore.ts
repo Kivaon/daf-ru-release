@@ -19,7 +19,7 @@ export async function readLexicon(db: D1Database, includeDrafts: boolean): Promi
   let latest = '';
   for (const row of rows) {
     const payload = JSON.parse(row.payload_json) as Record<string, unknown>;
-    const entry = row.status === 'draft' ? { ...payload, draft: true, provider: row.provider } : payload;
+    const entry = row.status === 'draft' ? { ...payload, kind: row.kind, draft: true, provider: row.provider } : { ...payload, kind: row.kind };
     (row.kind === 'term' ? terms : words).push(entry);
     if (row.updated_at > latest) latest = row.updated_at;
   }

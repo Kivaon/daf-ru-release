@@ -1,11 +1,24 @@
 "use client";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import LexiconEditor from "./LexiconEditor";
 import type { LexHit } from "./lexicon";
 import { hasAbbreviationMark, orderedEntries, senseAt } from "./lexicon";
 import type { WordBox } from "./wordAtPoint";
 import { richParts, withoutNiqqud } from "./richText";
 import { letters } from "./vocalized";
 import { isDraftReview, type Formula, type FormulaMatch } from "./formulas";
+
+/** Карандашик админа: правка словарной статьи в большом окне поверх страницы. */
+type AdminTools = { onSaved: () => void };
+function EditPencil({ entry, kind, admin }: { entry: unknown; kind: "word" | "abbr" | "term" | undefined; admin?: AdminTools }) {
+  const [open, setOpen] = useState(false);
+  if (!admin || !kind || !entry || typeof (entry as { id?: unknown }).id !== "string") return null;
+  return <>
+    <button type="button" className="entryEdit" aria-label="Править статью" title="Править статью" onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(true); }}>✎</button>
+    {open && createPortal(<LexiconEditor entry={entry as { id: string }} kind={kind} onClose={() => setOpen(false)} onSaved={admin.onSaved} />, document.body)}
+  </>;
+}
 
 /** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
 function Rich({ text }: { text: string }) {
@@ -44,17 +57,18 @@ function TermBody({ formula, abbrs = [] }: { formula: Formula; abbrs?: WordEntry
   </>;
 }
 
-function TermHead({ formula }: { formula: Formula }) {
+function TermHead({ formula, admin }: { formula: Formula; admin?: AdminTools }) {
   return <>
     <b className="entryWord entryTerm" lang="he" dir="rtl">{formula.phrase}</b>
     {isDraftReview(formula.review) && <span className="entryDraft">черновик</span>}
+    <EditPencil entry={formula} kind={(formula as { id?: string }).id ? "term" : undefined} admin={admin} />
   </>;
 }
 
 type WordEntryData = LexHit["entries"][number];
 
 /** Статья слова: значение жирным, примеры списком, примечание под ссылкой «ещё» (короткое — сразу), омографы строкой ниже. */
-function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: WordEntryData; others: WordEntryData[]; hit: LexHit; card: WordCardData; plain: string; headForm: string }) {
+function WordArticle({ entry, others, hit, card, plain, headForm, admin }: { entry: WordEntryData; others: WordEntryData[]; hit: LexHit; card: WordCardData; plain: string; headForm: string; admin?: AdminTools }) {
   const abbrs = entry.pos === "сокращение" ? [] : card.abbrFor?.(entry.lemma) ?? [];
   const [open, setOpen] = useState(false);
   const here = senseAt(entry, card.tractate, card.ref);
@@ -78,6 +92,7 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
       {abbreviation && entry.expand && <span className={expandShown.length > 20 ? "entryEq entryEqLong" : "entryEq"}>= {/^\d/.test(entry.expand) ? <span className="entryNum">{entry.expand}</span> : <span lang="he" dir="rtl">{expandShown}</span>}</span>}
       {!abbreviation && entry.pos && <i className="entryPos">{entry.pos}</i>}
       {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
+      <EditPencil entry={entry} kind={(entry as { kind?: "word" | "abbr" }).kind} admin={admin} />
     </p>
     {parsed && <p className="entryParse entryParts" dir="ltr">{parsed.map((part, index) => <Fragment key={index}>{index > 0 && <span className="entryPlus">-</span>}<span lang="he" dir="rtl">{part}</span></Fragment>)}</p>}
     {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
@@ -116,13 +131,15 @@ type Props = {
   /** Без обработчика кнопка «В мою коллекцию» не показывается (личный словарь пока выключен). */
   onSave?: (word: string) => void;
   onClose: () => void;
+  /** Для админа: карандашик у статей (правка словаря); onSaved перечитывает словарь. */
+  admin?: AdminTools;
 };
 
 // Куда пользователь в последний раз перетащил карточку: следующие карточки открываются там же
 let draggedTo: { left: number; top: number } | null = null;
 
 /** Карточка слова: словарная статья по клику, рядом со словом (на телефоне — внизу). */
-export default function WordCard({ card, loading, saved, onSave, onClose }: Props) {
+export default function WordCard({ card, loading, saved, onSave, onClose, admin }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // Карточку можно перетащить за заголовок статьи; новое слово открывается там, куда её сдвинули в последний раз
@@ -134,7 +151,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   const dragStart = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !place) return;
     const target = event.target as HTMLElement;
-    if (!target.closest(".entryHeadLine") || target.closest(".wordCardClose")) return;
+    if (!target.closest(".entryHeadLine") || target.closest(".wordCardClose") || target.closest(".entryEdit")) return;
     drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y, moved: false };
     root.current?.setPointerCapture(event.pointerId);
   };
@@ -176,6 +193,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     const outside = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
+      if (target?.closest(".lexEditor")) return;
       if (!root.current?.contains(target as Node)) onClose();
     };
     window.addEventListener("keydown", escape);
@@ -196,15 +214,15 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>
-      : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={view} plain={plain} headForm={headForm} />}
-    {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={view} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} />)}
+      : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={view} plain={plain} headForm={headForm} admin={admin} />}
+    {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={view} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} admin={admin} />)}
     {!loading && terms.map((match, index) => index === 0
       ? <section key={match.formula.id} className="wordEntry termEntry">
-          <p className="entryHeadLine"><TermHead formula={match.formula} /></p>
+          <p className="entryHeadLine"><TermHead formula={match.formula} admin={admin} /></p>
           <TermBody formula={match.formula} abbrs={view.abbrFor?.(match.formula.phrase) ?? []} />
         </section>
       : <details key={match.formula.id} className="wordEntry termEntry formulaMore">
-          <summary className="entryHeadLine"><TermHead formula={match.formula} /><span className="entryShort">{match.formula.short}</span></summary>
+          <summary className="entryHeadLine"><TermHead formula={match.formula} admin={admin} /><span className="entryShort">{match.formula.short}</span></summary>
           <TermBody formula={match.formula} abbrs={view.abbrFor?.(match.formula.phrase) ?? []} />
         </details>)}
     {onSave && <div className="wordCardFoot"><button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button></div>}

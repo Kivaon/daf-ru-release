@@ -59,7 +59,9 @@ export async function POST(request: Request) {
     const ids = Array.isArray(input.ids) ? input.ids.filter((id): id is string => typeof id === 'string').slice(0, 1000) : [];
     if (action === 'add') return Response.json({ added: await addDraftEntries(env.DB, kind, checkEntries(kind, input.entries)) }, { headers: noStore });
     if (action === 'update') {
-      const [entry] = checkEntries(kind, [input.entry]);
+      const { kind: _kind, draft: _draft, provider: _provider, ...clean } = (input.entry && typeof input.entry === 'object' ? input.entry : {}) as Record<string, unknown>;
+      void _kind; void _draft; void _provider;
+      const [entry] = checkEntries(kind, [clean]);
       if (!(await updateLexiconEntry(env.DB, kind, String(entry.id), entry))) throw new BatchError('Статья не найдена', 404);
       return Response.json({ ok: true }, { headers: noStore });
     }

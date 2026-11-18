@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "cloudflare:workers";
-import { fetchAccessKeys, readCookie, verifyAccessJwt } from "./cfAccess";
+import { fetchAccessKeys, readCookie, trustsPlatformHeaders, verifyAccessJwt } from "./cfAccess";
 
 export type ChatGPTUser = {
   userId: string;
@@ -24,7 +24,8 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
-  if (!userId || !email) return getCloudflareAccessUser(requestHeaders);
+  // за Cloudflare Access заголовки платформы подделываются клиентом: только JWT
+  if (!trustsPlatformHeaders(env as unknown as Record<string, unknown>) || !userId || !email) return getCloudflareAccessUser(requestHeaders);
 
   const encodedFullName = requestHeaders.get(USER_FULL_NAME_HEADER);
   const fullName =

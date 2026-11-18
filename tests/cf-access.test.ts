@@ -44,3 +44,10 @@ test('cookie и домен команды',()=>{
  assert.equal(readCookie(null,'x'),null);
  assert.equal(normalizeTeamDomain('https://Daf.cloudflareaccess.com/'),TEAM);
 });
+
+test('заголовкам платформы верят только вне Cloudflare Access', async () => {
+  const { trustsPlatformHeaders } = await import('../app/cfAccess.ts');
+  assert.equal(trustsPlatformHeaders({}), true);
+  assert.equal(trustsPlatformHeaders({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com' }), true);
+  assert.equal(trustsPlatformHeaders({ CF_ACCESS_TEAM_DOMAIN: 'team.cloudflareaccess.com', CF_ACCESS_AUD: 'aud' }), false);
+});

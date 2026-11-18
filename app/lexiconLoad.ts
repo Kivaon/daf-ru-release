@@ -5,6 +5,9 @@ import { isLexicon, type Lexicon } from "./lexicon";
 export type LexiconBundle = { lexicon: Lexicon; formulas: Formula[] };
 const cache = new Map<boolean, Promise<LexiconBundle | null>>();
 
+/** Забыть загруженное (после правки словаря админом). */
+export function resetLexiconCache() { cache.clear(); }
+
 export function loadLexiconBundle(drafts: boolean): Promise<LexiconBundle | null> {
   const cached = cache.get(drafts);
   if (cached) return cached;
