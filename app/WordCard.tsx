@@ -78,7 +78,7 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
       {!abbreviation && entry.pos && <i className="entryPos">{entry.pos}</i>}
       {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
     </p>
-    {parsed && <p className="entryParse entryParts" dir="ltr">{parsed.map((part, index) => <Fragment key={index}>{index > 0 && <span className="entryPlus">+</span>}<span lang="he" dir="rtl">{part}</span></Fragment>)}</p>}
+    {parsed && <p className="entryParse entryParts" dir="ltr">{parsed.map((part, index) => <Fragment key={index}>{index > 0 && <span className="entryPlus">-</span>}<span lang="he" dir="rtl">{part}</span></Fragment>)}</p>}
     {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
     {main && <p className="wordMain">{main}{onMain && link}</p>}
     {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
