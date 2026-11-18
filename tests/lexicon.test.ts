@@ -161,3 +161,14 @@ test('знак сокращения не отбрасывается: неизв�
   assert.equal(lookupWord(small, 'ור"ת').via, 'ו + רת');
   assert.equal(lookupWord(small, "ר'").entries.length, 0);
 });
+
+test('сокращения-цифры: в расшифровке гематрия, в значении число и пропись', () => {
+  const all = [...abbrFiles.flatMap((file) => file.entries)];
+  const twelve = all.find((entry) => entry.lemma === 'י"ב')!;
+  assert.equal(twelve.expand, '10 + 2');
+  assert.equal(twelve.ru[0], '12 (двенадцать)');
+  const big = all.find((entry) => entry.lemma === 'תכ"ד')!;
+  assert.equal(big.expand, '400 + 20 + 4');
+  assert.equal(big.ru[0], '424 (четыреста двадцать четыре)');
+  assert.ok(all.filter((entry) => /^\d/.test(entry.expand ?? '')).every((entry) => /^\d+ \([а-я ]+\)$/.test(entry.ru[0])));
+});
