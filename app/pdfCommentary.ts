@@ -5,7 +5,9 @@ export const glyphs: Record<string, string> = {
   "Î":"כ", "Í":"ך", "Ï":"ל", "Ó":"מ", "Ì":"ם", "\u0005":"נ", "\b":"נ", "\u0010":"נ", "\u0011":"נ", "\u0012":"נ", "\u0014":"נ", "\u0017":"נ", "Ô":"ן", "Ò":"ס", "Ú":"ע", "Ù":"פ",
   "Û":"ף", "ˆ":"צ", "ı":"ץ", "˜":"ק", "¯":"ר", "˘":"ש", "˙":"ת",
 };
-export const decodeWord = (raw: string) => /[א-ת]/.test(raw)?raw:Array.from(raw).map((char) => glyphs[char] ?? (char.charCodeAt(0)>=0xe0&&char.charCodeAt(0)<=0xfa?String.fromCharCode(0x5d0+char.charCodeAt(0)-0xe0):char==='\u0004'?'נ':char)).reverse().join("").replace("'", "׳");
+// В шрифтах PDF буква «נ» закодирована управляющим символом, и номер у него разный на разных страницах (\u0004, \u0005, \b, \u000e, \u0010…). Любой такой символ внутри слова — это «נ».
+const isFontNun = (char: string) => { const code = char.charCodeAt(0); return code > 0 && code < 32 && code !== 9 && code !== 10 && code !== 13; };
+export const decodeWord = (raw: string) => /[א-ת]/.test(raw)?raw:Array.from(raw).map((char) => glyphs[char] ?? (char.charCodeAt(0)>=0xe0&&char.charCodeAt(0)<=0xfa?String.fromCharCode(0x5d0+char.charCodeAt(0)-0xe0):isFontNun(char)?'נ':char)).reverse().join("").replace("'", "׳");
 export const normalizeHebrew = (text: string) => text.normalize("NFD").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EA]/g, "");
 
 export function editionWords(text: string) {
