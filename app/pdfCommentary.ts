@@ -8,6 +8,29 @@ export const glyphs: Record<string, string> = {
 // В шрифтах PDF буква «נ» закодирована управляющим символом, и номер у него разный на разных страницах (\u0004, \u0005, \b, \u000e, \u0010…). Любой такой символ внутри слова — это «נ».
 const isFontNun = (char: string) => { const code = char.charCodeAt(0); return code > 0 && code < 32 && code !== 9 && code !== 10 && code !== 13; };
 export const decodeWord = (raw: string) => /[א-ת]/.test(raw)?raw:Array.from(raw).map((char) => glyphs[char] ?? (char.charCodeAt(0)>=0xe0&&char.charCodeAt(0)<=0xfa?String.fromCharCode(0x5d0+char.charCodeAt(0)-0xe0):isFontNun(char)?'נ':char)).reverse().join("").replace("'", "׳");
+// В некоторых шрифтах (жирные слова-начала дибуров) «נ» закодирована кодом 10 (перевод строки), и текстовый слой pdf.js его теряет:
+// из «נשים» остаётся «שים». Буква видна в потоке команд страницы, поэтому по ней строки текстового слоя восстанавливаются.
+// ops — строки команд showText (в порядке потока) со шрифтом; item.fontName совпадает с font команды.
+export function restoreDroppedNuns(items: Array<{ str: string; fontName: string }>, ops: Array<{ font: string; text: string }>) {
+  const from = new Map<number, number>();
+  let start = 0;
+  for (const op of ops) {
+    if (!op.text.includes("\n")) continue;
+    const plain = op.text.replace(/\n/g, "");
+    if (!plain) continue;
+    for (let step = 0; step < items.length; step++) {
+      const index = (start + step) % items.length, item = items[index];
+      if (item.fontName !== op.font) continue;
+      const at = item.str.indexOf(plain, from.get(index) ?? 0);
+      if (at < 0) continue;
+      const fixed = op.text.replace(/\n/g, "\u0011");
+      item.str = item.str.slice(0, at) + fixed + item.str.slice(at + plain.length);
+      from.set(index, at + fixed.length);
+      start = index;
+      break;
+    }
+  }
+}
 export const normalizeHebrew = (text: string) => text.normalize("NFD").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EA]/g, "");
 
 export function editionWords(text: string) {

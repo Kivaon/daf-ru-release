@@ -114,11 +114,14 @@ type Props = {
   onClose: () => void;
 };
 
+// Куда пользователь в последний раз перетащил карточку: следующие карточки открываются там же
+let draggedTo: { left: number; top: number } | null = null;
+
 /** Карточка слова: словарная статья по клику, рядом со словом (на телефоне — внизу). */
 export default function WordCard({ card, loading, saved, onSave, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  // Карточку можно перетащить за заголовок статьи; для нового слова она снова встаёт на своё автоматическое место
+  // Карточку можно перетащить за заголовок статьи; новое слово открывается там, куда её сдвинули в последний раз
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -141,6 +144,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     const left = Math.max(margin, Math.min(place.left + state.ox + dx, window.innerWidth - node.offsetWidth - margin));
     const top = Math.max(margin, Math.min(place.top + state.oy + dy, window.innerHeight - node.offsetHeight - margin));
     setOffset({ x: left - place.left, y: top - place.top });
+    draggedTo = { left, top };
   };
   const dragEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     const state = drag.current;
@@ -157,6 +161,11 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     left = Math.max(margin, Math.min(left, wide - width - margin));
     let top = card.box.top + card.box.height + 8;
     if (top + height > window.innerHeight - margin) top = Math.max(margin, card.box.top - height - 8);
+    if (draggedTo) {
+      // новая статья встаёт туда, куда сдвинули прошлую (в пределах окна)
+      left = Math.max(4, Math.min(draggedTo.left, wide - width - 4));
+      top = Math.max(4, Math.min(draggedTo.top, window.innerHeight - height - 4));
+    }
     setPlace({ left, top });
   }, [card, loading]);
   useEffect(() => {

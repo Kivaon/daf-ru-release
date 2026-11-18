@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
 import { tokenLeft } from "./pdfWordOrder";
-import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
+import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
 import { beginningPlace, sheetLabel } from "./pdfJump";
 import { centerScroll } from "./pdfScroll";
@@ -276,6 +276,19 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         let textLayerError = "";
         const textContent = await page.getTextContent().catch(() => {textLayerError = "Не удалось прочитать текстовый слой PDF. Используйте выбор реплики Sefaria."; return {items:[] as Array<Record<string,unknown>>,styles:{}};});
         const items = textContent.items.filter((item): item is typeof item & { str: string; transform: number[]; width: number; height: number; fontName: string } => "str" in item && "fontName" in item);
+        try {
+          const api = pdfjsApi as unknown as { OPS?: Record<string, number> };
+          const getOps = (page as unknown as { getOperatorList?: () => Promise<{ fnArray: number[]; argsArray: unknown[][] }> }).getOperatorList;
+          if (api.OPS && getOps) {
+            const list = await getOps.call(page), ops: Array<{ font: string; text: string }> = [];
+            let font = "";
+            list.fnArray.forEach((fn, i) => {
+              if (fn === api.OPS!.setFont) font = String(list.argsArray[i][0]);
+              else if (fn === api.OPS!.showText) ops.push({ font, text: (list.argsArray[i][0] as Array<{ unicode?: string } | null>).map((glyph) => glyph?.unicode ?? "").join("") });
+            });
+            restoreDroppedNuns(items, ops);
+          }
+        } catch { /* без восстановления буквы текст читается как раньше */ }
         const [a, b, c, d, e, f] = viewport.transform;
         const toViewport = (x: number, y: number) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
         const isOnPage = (item: typeof items[number]) => {
