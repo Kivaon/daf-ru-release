@@ -71,12 +71,12 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
   return <section className="wordEntry">
     <p className="entryHeadLine">
       <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
-      {entry.pos && <i className="entryPos">{entry.pos}</i>}
+      {abbreviation && entry.expand && <span className={entry.expand.length > 20 ? "entryEq entryEqLong" : "entryEq"}>= <span lang="he" dir="rtl">{entry.expand}</span></span>}
+      {!abbreviation && entry.pos && <i className="entryPos">{entry.pos}</i>}
       {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
     </p>
     {parsed && <p className="entryParse"><span lang="he" dir="rtl">{parsed[0]}</span> + <span lang="he" dir="rtl">{parsed.slice(1).join(" + ")}</span></p>}
     {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
-    {entry.expand && <p className="entryExpand">= <span lang="he" dir="rtl">{entry.expand}</span></p>}
     {main && <p className="wordMain">{main}{onMain && link}</p>}
     {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
     {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} />{onHere && link}</p>}
