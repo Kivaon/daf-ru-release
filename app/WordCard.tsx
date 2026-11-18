@@ -62,6 +62,9 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
   // основа показывается только при настоящем изменении формы (не при одной приставке) и не в заголовке
   const abbreviation = entry.pos === "сокращение";
   const inflected = !abbreviation && !hit.via && letters(entry.lemma) !== letters(plain);
+  // приставка перед сокращением («דס"ל» = ד + ס"ל) входит в расшифровку: «דסבירא ליה», а не «סבירא ליה»
+  const abbrPrefix = abbreviation && hit.via && entry.expand && !/^\d/.test(entry.expand) ? hit.via.split(" + ")[0] : "";
+  const expandShown = abbrPrefix + (entry.expand ?? "");
   const parsed = !abbreviation && hit.via ? hit.via.split(" + ") : null;
   const note = entry.note ?? "";
   const direct = note.length > 0 && note.length < SHORT_EXTRA;
@@ -71,7 +74,7 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
   return <section className="wordEntry">
     <p className="entryHeadLine">
       <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
-      {abbreviation && entry.expand && <span className={entry.expand.length > 20 ? "entryEq entryEqLong" : "entryEq"}>= {/^\d/.test(entry.expand) ? <span className="entryNum">{entry.expand}</span> : <span lang="he" dir="rtl">{entry.expand}</span>}</span>}
+      {abbreviation && entry.expand && <span className={expandShown.length > 20 ? "entryEq entryEqLong" : "entryEq"}>= {/^\d/.test(entry.expand) ? <span className="entryNum">{entry.expand}</span> : <span lang="he" dir="rtl">{expandShown}</span>}</span>}
       {!abbreviation && entry.pos && <i className="entryPos">{entry.pos}</i>}
       {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
     </p>
