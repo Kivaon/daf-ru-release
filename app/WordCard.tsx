@@ -65,7 +65,8 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
   // приставка перед сокращением («דס"ל» = ד + ס"ל) входит в расшифровку: «דסבירא ליה», а не «סבירא ליה»
   const abbrPrefix = abbreviation && hit.via && entry.expand && !/^\d/.test(entry.expand) ? hit.via.split(" + ")[0] : "";
   const expandShown = abbrPrefix + (entry.expand ?? "");
-  const parsed = !abbreviation && hit.via ? hit.via.split(" + ") : null;
+  // каждая приставка отдельно: «ול + שם» → ו-ל-שם
+  const parsed = !abbreviation && hit.via ? (([prefix, ...rest]) => [...Array.from(prefix), ...rest])(hit.via.split(" + ")) : null;
   const note = entry.note ?? "";
   const direct = note.length > 0 && note.length < SHORT_EXTRA;
   const link = note && !direct ? <MoreLink open={open} onToggle={() => setOpen(!open)} /> : null;
