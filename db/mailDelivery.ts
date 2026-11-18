@@ -11,7 +11,7 @@ export async function deliverMail(db:D1Database,config:MailConfig,siteOrigin:str
  if(!job)return;const lease=crypto.randomUUID();
  const claim=await db.prepare("UPDATE mail_jobs SET lease=?,next_at=? WHERE id=? AND status='pending' AND next_at<=?").bind(lease,now+60000,job.id,now).run();if(claim.meta.changes!==1)return;
  try{
-  const refs=JSON.parse(job.refs_json) as string[],rows=(await db.prepare('SELECT * FROM articles WHERE tractate=? AND ref IN (SELECT value FROM json_each(?))').bind(job.tractate,job.refs_json).all<SavedRow>()).results;
+  const refs=JSON.parse(job.refs_json) as string[],rows=(await db.prepare("SELECT * FROM articles WHERE status='published' AND tractate=? AND ref IN (SELECT value FROM json_each(?))").bind(job.tractate,job.refs_json).all<SavedRow>()).results;
   const requirements=new Map<string,Requirement>();
   for(const page of new Set(refs.map(ref=>ref.split(':')[0]))){
    const cached=await db.prepare('SELECT requirements_json FROM translation_map_sources WHERE tractate=? AND page=?').bind(job.tractate,page).first<{requirements_json:string}>();

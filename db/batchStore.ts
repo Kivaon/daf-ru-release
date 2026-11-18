@@ -4,7 +4,7 @@ import type { Batch, SavedRow, Unit } from '../app/batchModel.ts';
 export class BatchError extends Error { status:number;constructor(message:string,status=400){super(message);this.status=status;} }
 function serialize(state:Batch){const value=JSON.stringify(state);if(new TextEncoder().encode(value).length>1800000)throw new BatchError('Пакет слишком большой; подготовьте статьи отдельно');return value;}
 export async function articleRows(db:D1Database,tractate:string,refs:string[]):Promise<SavedRow[]>{
- return (await db.prepare('SELECT * FROM articles WHERE tractate = ? AND ref IN (SELECT value FROM json_each(?))').bind(tractate,JSON.stringify([...new Set(refs)])).all<SavedRow>()).results;
+ return (await db.prepare("SELECT * FROM articles WHERE status='published' AND tractate = ? AND ref IN (SELECT value FROM json_each(?))").bind(tractate,JSON.stringify([...new Set(refs)])).all<SavedRow>()).results;
 }
 export async function getBatch(db:D1Database,userId:string,tractate:string,page:string):Promise<Batch|null>{
  const row=await db.prepare('SELECT state_json, revision, updated_at FROM editor_batches WHERE user_id=? AND tractate=? AND page=?').bind(userId,tractate,page).first<{state_json:string;revision:number;updated_at:string}>();
@@ -43,12 +43,12 @@ export async function changeBatch(db:D1Database,userId:string,input:{tractate:st
   // A common article must never silently reconcile conflicting published copies.
   for(const key of ['title','explanation'] as const){if(new Set(rows.map(r=>r[key]).filter(filled)).size>1)throw new BatchError('Сохранённые части имеют разные заголовки или объяснения. Согласуйте их в обычном редакторе перед дополнением пакета.',409);}
   for(const ref of refs){const values=rows.flatMap(r=>{const parts=JSON.parse(r.parts_json||'[]') as {ref:string;translation:string}[];return [...parts.filter(p=>p.ref===ref).map(p=>p.translation),...(r.ref===ref&&!r.unit_ref?[r.translation]:[])];}).filter(filled);if(new Set(values).size>1)throw new BatchError('Сохранённые копии перевода расходятся. Согласуйте их в обычном редакторе перед дополнением пакета.',409);}
-  guards=refs.map(()=> ' AND (SELECT updated_at FROM articles WHERE tractate=? AND ref=?) IS ?').join('');
+  guards=refs.map(()=> ' AND (SELECT updated_at FROM articles WHERE status=\'published\' AND tractate=? AND ref=?) IS ?').join('');
   guardValues=refs.flatMap(ref=>[state.tractate,ref,rows.find(r=>r.ref===ref)?.updated_at??null]);
   statements.push(queueMail(db,state.tractate,refs,`EXISTS (SELECT 1 FROM editor_batches WHERE ${ownerClause})`,[userId,state.tractate,state.page,revision,token]));
   const sql=`INSERT INTO articles (tractate,ref,title,translation,explanation,unit_ref,parts_json,rashi_json,tosafot_json,provider,author_user_id,created_at,updated_at)
    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM editor_batches WHERE ${ownerClause})
-   ON CONFLICT(tractate,ref) DO UPDATE SET title=excluded.title,translation=excluded.translation,explanation=excluded.explanation,unit_ref=excluded.unit_ref,parts_json=excluded.parts_json,rashi_json=excluded.rashi_json,tosafot_json=excluded.tosafot_json,provider=excluded.provider,author_user_id=excluded.author_user_id,updated_at=excluded.updated_at`;
+   ON CONFLICT(tractate,ref) DO UPDATE SET title=excluded.title,translation=excluded.translation,explanation=excluded.explanation,unit_ref=excluded.unit_ref,parts_json=excluded.parts_json,rashi_json=excluded.rashi_json,tosafot_json=excluded.tosafot_json,provider=excluded.provider,author_user_id=excluded.author_user_id,status='published',updated_at=excluded.updated_at`;
   for(const page of entry.draft.pages){
    const row=rows.find(r=>r.ref===page.ref);
    // Keep even historical comments no longer returned by the current source.

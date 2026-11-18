@@ -7,7 +7,7 @@ import type {SavedRow} from '../app/batchModel.ts';
 import {loadBundle} from '../app/batchSources.ts';
 export async function mapProgress(db:D1Database,tractate:string,pages:Record<string,string[]>,allPages:string[]){
  const [articles,caches,drafts]=await Promise.all([
-  db.prepare('SELECT ref,title,translation,explanation,unit_ref,parts_json,rashi_json,tosafot_json,updated_at FROM articles WHERE tractate=?').bind(tractate).all<SavedRow>(),
+  db.prepare('SELECT ref,title,translation,explanation,unit_ref,parts_json,rashi_json,tosafot_json,updated_at FROM articles WHERE status=\'published\' AND tractate=?').bind(tractate).all<SavedRow>(),
   db.prepare('SELECT requirements_json FROM translation_map_sources WHERE tractate=? AND fetched_at>=?').bind(tractate,SOURCE_REVISION).all<{requirements_json:string}>(),
   // Only aggregate refs leave this query; never return private draft text or owners.
   db.prepare(`SELECT DISTINCT json_extract(part.value,'$.ref') AS ref FROM editor_batches b, json_each(b.state_json,'$.entries') entry, json_each(entry.value,'$.unit.parts') part

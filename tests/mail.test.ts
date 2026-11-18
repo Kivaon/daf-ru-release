@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {queueMail,mailJobId,allReady,sendMail} from '../db/mailJobs.ts';
 import type {SavedRow} from '../app/batchModel.ts';
 test('durable job captures state before save, deduplicates composite order and preserves initial snapshot',async()=>{
- const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0005_amazing_pet_avengers'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0005_amazing_pet_avengers','0007_robot_drafts'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
  const db={prepare(query:string){return {bind(...args:never[]){return {run:()=>sql.prepare(query).run(...args)}}}}} as unknown as D1Database;
  await queueMail(db,'Pesachim',['2a:1','2b:1']).run();
  assert.equal(sql.prepare('SELECT before_json FROM mail_jobs').get()!.before_json,'[]');
@@ -30,7 +30,7 @@ test('Mailjet payload uses fixed recipient and stable server-side deduplication;
 
 test('delivery suppresses existing complete articles and sends a new completion only once',async()=>{
  const {deliverMail}=await import('../db/mailDelivery.ts');
- const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0004_flashy_zaladane','0005_amazing_pet_avengers'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
+ const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0004_flashy_zaladane','0005_amazing_pet_avengers','0007_robot_drafts'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
  const db={prepare(query:string){let args:never[]=[];const stmt={bind(...values:never[]){args=values;return stmt},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}}};return stmt}} as unknown as D1Database;
  sql.prepare('INSERT INTO translation_map_sources VALUES(?,?,?,?)').run('Pesachim','2a',JSON.stringify([{ref:'2a:1',rashi:[],tosafot:[]}]),'now');
  await queueMail(db,'Pesachim',['2a:1']).run();

@@ -42,7 +42,7 @@ test('source snapshot has refs from source pages, no translation-derived denomin
  assert.ok(data.tractates.Shekalim.error);
 });
 test('SQL aggregates drafts across editors once and never returns private text or owners',async()=>{
- const sqlite=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0003_editor_batches','0004_flashy_zaladane'])sqlite.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
+ const sqlite=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0003_editor_batches','0004_flashy_zaladane','0007_robot_drafts'])sqlite.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
  const state=(translation:string)=>JSON.stringify({entries:[{unit:{parts:[{ref:'2a:1'}]},draft:{title:'',parts:[{ref:'2a:1',translation}],pages:[]},started:true}]});
  for(const [owner,translation] of [['alice','PRIVATE A'],['bob','PRIVATE B'],['empty','']])sqlite.prepare('INSERT INTO editor_batches(id,user_id,tractate,page,state_json,updated_at) VALUES (?,?,?,?,?,?)').run(owner,owner,'Pesachim','2a',state(translation),'now');
  const db={prepare(sql:string){let args:unknown[]=[];const statement={bind(...v:unknown[]){args=v;return statement;},async all(){return {results:sqlite.prepare(sql).all(...args as never[])}}};return statement;}} as unknown as D1Database;

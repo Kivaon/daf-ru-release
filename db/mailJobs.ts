@@ -7,7 +7,7 @@ export const mailJobId=(tractate:string,refs:string[])=>JSON.stringify([tractate
 // the batch editor's successful optimistic-lock token, never client SQL.
 export function queueMail(db:D1Database,tractate:string,refs:string[],guard='1',bindings:unknown[]=[]){
  return db.prepare(`INSERT INTO mail_jobs(id,tractate,refs_json,before_json,created_at)
- SELECT ?,?,?,COALESCE((SELECT json_group_array(json_object('ref',ref,'title',title,'translation',translation,'explanation',explanation,'unit_ref',unit_ref,'parts_json',parts_json,'rashi_json',rashi_json,'tosafot_json',tosafot_json,'updated_at',updated_at)) FROM articles WHERE tractate=? AND ref IN (SELECT value FROM json_each(?))),'[]'),? WHERE ${guard}
+ SELECT ?,?,?,COALESCE((SELECT json_group_array(json_object('ref',ref,'title',title,'translation',translation,'explanation',explanation,'unit_ref',unit_ref,'parts_json',parts_json,'rashi_json',rashi_json,'tosafot_json',tosafot_json,'updated_at',updated_at)) FROM articles WHERE status='published' AND tractate=? AND ref IN (SELECT value FROM json_each(?))),'[]'),? WHERE ${guard}
  ON CONFLICT(id) DO UPDATE SET next_at=0 WHERE mail_jobs.status='pending' AND mail_jobs.lease IS NULL`).bind(mailJobId(tractate,refs),tractate,JSON.stringify(refs),tractate,JSON.stringify(refs),new Date().toISOString(),...bindings);
 }
 export function allReady(refs:string[],rows:SavedRow[],requirements:Map<string,Requirement>){
