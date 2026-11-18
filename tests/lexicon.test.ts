@@ -178,3 +178,11 @@ test('буква с точкой сина не считается пристав
   assert.equal(lookupWord(idx, 'ושמים').via, 'וש + מים');
   assert.equal(lookupWord(idx, 'וְשָׂמִים').via, null);
 });
+
+test('короткая приставка предпочтительнее длинной («ושמים» = ו + שמים, не וש + מים)', () => {
+  const idx = buildIndex({ entries: [
+    { id: 'm', lemma: 'מים', pos: 'сущ.', forms: [], ru: ['вода'] },
+    { id: 's', lemma: 'שמים', pos: 'сущ.', forms: [], ru: ['небо'] },
+  ] } as unknown as Lexicon);
+  assert.equal(lookupWord(idx, 'ושמים').via, 'ו + שמים');
+});
