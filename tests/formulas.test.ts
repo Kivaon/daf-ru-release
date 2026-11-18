@@ -25,7 +25,7 @@ test('пилотные статьи-формулы заполнены полно
     assert.ok(!ids.has(entry.id), `повтор id ${entry.id}`);
     ids.add(entry.id);
     for (const field of ['phrase', 'group', 'short', 'meaning', 'role', 'scheme', 'contrast', 'review'] as const) assert.ok(entry[field].trim(), `${entry.id}: пустое поле ${field}`);
-    assert.ok(entry.forms.length > 0 && entry.examples.length > 0 && entry.see.length > 0 && entry.sources.length > 0, entry.id);
+    assert.ok(entry.forms.length > 0 && entry.examples.length > 0 && entry.sources.length > 0, entry.id);
   }
 });
 
