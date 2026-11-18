@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const articles = sqliteTable("articles", {
   id: integer("id").primaryKey({ autoIncrement:true }),
@@ -11,6 +11,16 @@ export const articles = sqliteTable("articles", {
   status: text("status", { enum:["published","draft"] }).notNull().default("published"),
   createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
 }, (table) => [uniqueIndex("articles_tractate_ref_unique").on(table.tractate, table.ref)]);
+
+// Словарь: слова (word), сокращения (abbr) и статьи-термины (term). Тело статьи — JSON в том же виде, что в файлах public/lexicon.
+export const lexiconEntries = sqliteTable("lexicon_entries", {
+  kind: text("kind", { enum:["word","abbr","term"] }).notNull(), id: text("id").notNull(),
+  payloadJson: text("payload_json").notNull(),
+  status: text("status", { enum:["published","draft"] }).notNull().default("draft"),
+  provider: text("provider").notNull().default("РОБОТ"), authorUserId: text("author_user_id").notNull().default("robot"),
+  source: text("source").notNull().default(""),
+  createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+}, (table) => [primaryKey({ columns:[table.kind, table.id] })]);
 
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement:true }),

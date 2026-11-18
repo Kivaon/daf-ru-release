@@ -14,6 +14,7 @@
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
     "typecheck": "tsc --noEmit",
+    "lexicon:seed:local": "node --experimental-strip-types scripts/lexicon-seed.ts && for f in tmp/lexicon-seed/*.sql; do WRANGLER_LOG_PATH=.wrangler/logs wrangler d1 execute DB --local --config .openai/local-db.json --persist-to .wrangler/state --file=$f || exit 1; done",
     "db:local": "WRANGLER_LOG_PATH=.wrangler/logs wrangler d1 migrations apply DB --local --config .openai/local-db.json --persist-to .wrangler/state"
   },
   "dependencies": {

@@ -1,0 +1,53 @@
+/**
+ * Заготовка SQL для переноса словаря из файлов public/lexicon в таблицу lexicon_entries.
+ * Повторный запуск безопасен: готовые строки не перезаписываются (ON CONFLICT DO NOTHING), правки в базе не теряются.
+ *
+ *   node --experimental-strip-types scripts/lexicon-seed.ts [папка-вывода]     (по умолчанию tmp/lexicon-seed)
+ *
+ * Слова и сокращения переносятся как опубликованные (так они показываются сейчас); термины с пометкой «черновик» — как черновики.
+ * Дальше SQL-файлы применяются по порядку: локально — `npm run lexicon:seed:local`, на проде — только с подтверждения пользователя.
+ */
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { isDraftReview } from "../app/formulas.ts";
+import { FORMULA_FILES } from "../app/formulas.ts";
+import { LEXICON_FILES } from "../app/lexicon.ts";
+
+type Kind = "word" | "abbr" | "term";
+const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+export function seedStatements(): { statements: string[]; counts: Record<Kind, number> } {
+  const root = new URL("../public", import.meta.url).pathname;
+  const counts: Record<Kind, number> = { word: 0, abbr: 0, term: 0 };
+  const seen = new Set<string>();
+  const now = new Date().toISOString();
+  const statements: string[] = [];
+  const add = (kind: Kind, entry: { id: string; review?: string }, source: string) => {
+    const key = `${kind}|${entry.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    counts[kind]++;
+    const status = kind === "term" && isDraftReview(entry.review) ? "draft" : "published";
+    statements.push(`INSERT INTO lexicon_entries (kind,id,payload_json,status,provider,author_user_id,source,created_at,updated_at) VALUES (${quote(kind)},${quote(entry.id)},${quote(JSON.stringify(entry))},${quote(status)},'РОБОТ','robot',${quote(source)},${quote(now)},${quote(now)}) ON CONFLICT(kind,id) DO NOTHING;`);
+  };
+  for (const path of LEXICON_FILES) {
+    const file = JSON.parse(readFileSync(join(root, path), "utf8")) as { entries: { id: string }[] };
+    const kind: Kind = path.includes("/abbr-") ? "abbr" : "word";
+    for (const entry of file.entries) add(kind, entry, path.replace("/lexicon/", ""));
+  }
+  for (const path of FORMULA_FILES) {
+    const file = JSON.parse(readFileSync(join(root, path), "utf8")) as { entries: { id: string; review?: string }[] };
+    for (const entry of file.entries) add("term", entry, path.replace("/lexicon/", ""));
+  }
+  return { statements, counts };
+}
+
+if (process.argv[1] && process.argv[1].endsWith("lexicon-seed.ts")) {
+  const out = process.argv[2] ?? "tmp/lexicon-seed";
+  const { statements, counts } = seedStatements();
+  mkdirSync(out, { recursive: true });
+  for (const name of readdirSync(out)) if (name.endsWith(".sql")) rmSync(join(out, name));
+  const chunk = 150;
+  for (let index = 0; index * chunk < statements.length; index++) writeFileSync(join(out, `${String(index + 1).padStart(3, "0")}.sql`), statements.slice(index * chunk, (index + 1) * chunk).join("\n") + "\n");
+  console.log(`слов: ${counts.word}, сокращений: ${counts.abbr}, терминов: ${counts.term}; файлов SQL: ${Math.ceil(statements.length / chunk)} в ${out}`);
+}
