@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { LexHit } from "./lexicon";
-import { senseAt } from "./lexicon";
+import { hasAbbreviationMark, orderedEntries, senseAt } from "./lexicon";
 import type { WordBox } from "./wordAtPoint";
 import { richParts, withoutNiqqud } from "./richText";
 import { isDraftReview, type Formula, type FormulaMatch } from "./formulas";
@@ -71,6 +71,7 @@ function WordArticle({ entry, others, hit, card, plain, headForm }: { entry: Wor
     </p>
     {parsed && <p className="entryParse"><span lang="he" dir="rtl">{parsed[0]}</span> + <span lang="he" dir="rtl">{parsed.slice(1).join(" + ")}</span></p>}
     {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
+    {entry.expand && <p className="entryExpand">= <span lang="he" dir="rtl">{entry.expand}</span></p>}
     {main && <p className="wordMain">{main}{onMain && link}</p>}
     {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
     {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} />{onHere && link}</p>}
@@ -134,12 +135,13 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   const plain = withoutNiqqud(card.word);
   const vocal = [...new Set([card.word, ...card.vocalForms].filter((form) => form !== plain && form !== ""))];
   const terms = card.formulas ?? [];
+  const entries = orderedEntries(hit.entries, card.word);
   const headForm = vocal[0] ?? plain;
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — в тестовом словаре этого слова пока нет.</p>
-      : hit.entries.length > 0 && <WordArticle entry={hit.entries[0]} others={hit.entries.slice(1)} hit={hit} card={card} plain={plain} headForm={headForm} />}
+      : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={card} plain={plain} headForm={headForm} />}
     {!loading && terms.map((match, index) => index === 0
       ? <section key={match.formula.id} className="wordEntry termEntry">
           <p className="entryHeadLine"><TermHead formula={match.formula} /></p>

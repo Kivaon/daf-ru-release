@@ -79,7 +79,7 @@ test('vocalized forms of a word are listed from the reply first and without punc
   for (const form of vocalFormsFor(side, letters('בערבין'))) assert.ok(!/[.,:()]/.test(form));
 });
 
-const coreFiles = ['core-001.json', 'core-002.json', 'core-003.json', 'core-004.json', 'core-005.json', 'core-006.json', 'core-007.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
+const coreFiles = ['core-001.json', 'core-002.json', 'core-003.json', 'core-004.json', 'core-005.json', 'core-006.json', 'core-007.json', 'abbr-001.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
 const core = mergeLexicons(coreFiles);
 
 test('the core dictionary (by frequency) is well formed: forms without niqqud, senses and contexts in the right format', () => {
@@ -104,4 +104,22 @@ test('merged dictionaries keep the first entry of a repeated id and look words u
   assert.ok(lookupWord(idx, 'דאמר').entries.some((entry) => entry.id === 'amar'));
   assert.ok(lookupWord(idx, 'ולא').entries.some((entry) => entry.id === 'lo'), 'приставка ו снимается');
   assert.ok(lookupWord(idx, 'חלבים').entries.length > 0, 'слова пробного словаря сохраняются');
+});
+
+import { hasAbbreviationMark, orderedEntries } from '../app/lexicon.ts';
+
+test('сокращения: находятся по слову с кавычкой и с приставкой, у слова со знаком сокращения идут первыми', () => {
+  const abbr = JSON.parse(readFileSync(new URL('../public/lexicon/abbr-001.json', import.meta.url), 'utf8')) as Lexicon;
+  assert.ok(isLexicon(abbr) && abbr.entries.every((entry) => entry.pos === 'сокращение' && entry.expand));
+  const all = buildIndex(mergeLexicons([core, abbr]));
+  const sada = lookupWord(all, 'סד"א');
+  assert.equal(sada.entries[0].expand, 'סלקא דעתך אמינא');
+  const prefixed = lookupWord(all, 'ור"ש');
+  assert.equal(prefixed.via, 'ו + רש');
+  assert.equal(prefixed.entries.find((entry) => entry.pos === 'сокращение')?.expand, 'רבי שמעון');
+  assert.ok(hasAbbreviationMark('סד"א') && hasAbbreviationMark("ר'") && hasAbbreviationMark('אע״פ') && !hasAbbreviationMark('אמר'));
+  const al = lookupWord(all, 'א"ל').entries;
+  assert.ok(al.length >= 2, 'слово «אל» и сокращение א"ל');
+  assert.equal(orderedEntries(al, 'א"ל')[0].pos, 'сокращение');
+  assert.notEqual(orderedEntries(al, 'אל')[0].pos, 'сокращение');
 });

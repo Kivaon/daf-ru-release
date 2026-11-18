@@ -214,3 +214,4 @@
 .entryShort{font-size:12.5px;font-weight:400;color:#5f7b96}.termEntry summary .entryHeadLine{align-items:baseline}
 .moreLink{font:12px Inter,system-ui,sans-serif;color:#2f6a9a;cursor:pointer;white-space:nowrap}.moreLink:hover{text-decoration:underline}
 .moreBox{margin:4px 0 0;padding:5px 8px;border-radius:8px;background:#e4eef8;font-size:12.5px}.moreBox p{margin:3px 0}.moreBox .formulaExample{background:transparent;padding:0}
+.entryExpand{margin:0 0 2px;font-size:13px;color:#5f7b96}.entryExpand span[lang=he]{font:600 15px 'Frank Ruhl Libre',serif;color:#17324a}

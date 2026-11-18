@@ -17,11 +17,13 @@ export type LexEntry = {
   forms: string[];
   ru: string[];
   note?: string;
+  /** Для сокращений: полная запись, например «סלקא דעתך אמינא» (показывается как «= …»). */
+  expand?: string;
   /** Значение в конкретном месте: at = «Трактат ref», например «Berakhot 2a:5». */
   ctx?: LexSense[];
 };
 /** Файлы словаря по порядку важности: основной (по частоте) раньше пробного. */
-export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/core-007.json", "/lexicon/test.json"];
+export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/core-007.json", "/lexicon/test.json", "/lexicon/abbr-001.json"];
 export type Lexicon = { v: 1; status: string; entries: LexEntry[] };
 export type LexIndex = Map<string, LexEntry[]>;
 export type LexHit = { letters: string; entries: LexEntry[]; via: string | null };
@@ -68,6 +70,18 @@ export function lookupWord(index: LexIndex, word: string): LexHit {
     if (found) return { letters: key, entries: found, via: `${prefix} + ${key.slice(prefix.length)}` };
   }
   return { letters: key, entries: [], via: null };
+}
+
+/** Знак сокращения в самом кликнутом слове: «סד"א», «ר'», «אע״פ». */
+export function hasAbbreviationMark(word: string): boolean {
+  return /[\u05D0-\u05EA]["״'׳]/.test(word);
+}
+
+/** Статьи слова: у слова со знаком сокращения сначала сокращения, иначе — после обычных слов. */
+export function orderedEntries(entries: LexEntry[], word: string): LexEntry[] {
+  const abbreviation = (entry: LexEntry) => entry.pos === "сокращение";
+  const first = hasAbbreviationMark(word);
+  return [...entries].sort((a, b) => Number(abbreviation(b)) * (first ? 1 : -1) - Number(abbreviation(a)) * (first ? 1 : -1));
 }
 
 /** Значение статьи для конкретного места; ищется точное совпадение «Трактат ref». */

@@ -57,5 +57,7 @@ export function wordAtPoint(x: number, y: number, doc: CaretDocument = document)
 export function cleanWord(raw: string): string {
   const parts = raw.split(/[()\[\]{}<>]+/).filter((part) => /[\u05D0-\u05EA]/.test(part));
   const first = parts[0] ?? raw;
-  return first.replace(/^[^\u05D0-\u05EA\u0591-\u05C7]+/, "").replace(/[^\u05D0-\u05EA\u0591-\u05C7]+$/, "");
+  const trimmed = first.replace(/^[^\u05D0-\u05EA\u0591-\u05C7]+/, "").replace(/[^\u05D0-\u05EA\u0591-\u05C7'׳]+$/, "");
+  // «ר׳.» → «ר׳»; обычный апостроф у слова без знака сокращения остаётся как есть
+  return trimmed;
 }

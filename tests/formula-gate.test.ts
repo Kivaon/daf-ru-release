@@ -24,4 +24,6 @@ test('знаки препинания у кликнутого слова отб�
   assert.equal(cleanWord('(ו)נדר,'), 'ו');
   assert.equal(cleanWord('אע"פ'), 'אע"פ');
   assert.equal(cleanWord('נֶ֫דֶר:'), 'נֶ֫דֶר');
+  assert.equal(cleanWord("ר'"), "ר'");
+  assert.equal(cleanWord('סד"א.'), 'סד"א');
 });
