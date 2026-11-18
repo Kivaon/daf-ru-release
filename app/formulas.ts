@@ -107,3 +107,15 @@ function safeStorage(): { getItem(key: string): string | null } | undefined {
 export function publishedFormulas(formulas: Formula[], showDraft: boolean): Formula[] {
   return showDraft ? formulas : formulas.filter((formula) => !isDraftReview(formula.review));
 }
+
+/** Статьи-термины, чья форма совпадает с записью целиком (расшифровка сокращения: «סלקא דעתך אמינא» → термин «סלקא דעתך אמינא»). */
+export function formulasEqual(expansion: string, formulas: Formula[]): FormulaMatch[] {
+  const target = expansion.split(/\s+/).map(letters).filter(Boolean).join(" ");
+  if (!target) return [];
+  const found: FormulaMatch[] = [];
+  for (const formula of formulas) {
+    const form = [formula.phrase, ...formula.forms].find((item) => item.split(/\s+/).map(letters).filter(Boolean).join(" ") === target);
+    if (form) found.push({ formula, form, start: 0, length: target.split(" ").length });
+  }
+  return found;
+}

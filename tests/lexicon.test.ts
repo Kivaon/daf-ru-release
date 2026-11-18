@@ -123,3 +123,30 @@ test('сокращения: находятся по слову с кавычко
   assert.equal(orderedEntries(al, 'א"ל')[0].pos, 'сокращение');
   assert.notEqual(orderedEntries(al, 'אל')[0].pos, 'сокращение');
 });
+
+import { abbreviationsByExpansion, expansionKey } from '../app/lexicon.ts';
+import { formulasEqual, type Formula } from '../app/formulas.ts';
+
+const abbrFiles = ['abbr-001.json', 'abbr-002.json'].map((name) => JSON.parse(readFileSync(new URL(`../public/lexicon/${name}`, import.meta.url), 'utf8')) as Lexicon);
+const everything = buildIndex(mergeLexicons([core, ...abbrFiles]));
+
+test('сокращения второй части: приставки (до трёх), одна буква с апострофом, цифры и главы', () => {
+  assert.ok(abbrFiles.every((file) => isLexicon(file) && file.entries.every((entry) => entry.pos === 'сокращение' && entry.expand)));
+  const ids = new Set(abbrFiles.flatMap((file) => file.entries.map((entry) => entry.id)));
+  assert.equal(ids.size, abbrFiles.reduce((sum, file) => sum + file.entries.length, 0));
+  assert.equal(lookupWord(everything, 'ור"ת').entries[0].expand, 'רבינו תם');
+  assert.equal(lookupWord(everything, 'דאפי\'').via, 'ד + אפי');
+  assert.equal(lookupWord(everything, 'דבפ"ק').entries[0].expand, 'פרק קמא');
+  assert.equal(lookupWord(everything, 'דר׳').entries[0].expand, 'רבי');
+  assert.equal(lookupWord(everything, 'ה"ג').entries[0].expand, 'הכי גרסינן', '«ה"ג» — не «ה» + «ג׳»');
+  assert.equal(lookupWord(everything, 'כ"א').entries.find((entry) => entry.pos === 'сокращение')?.ru[0].length > 0, true);
+  assert.ok(lookupWord(everything, 'פ"ב').entries.some((entry) => entry.expand === 'פרק ב'));
+});
+
+test('сокращение связано со своей расшифровкой', () => {
+  const byExpansion = abbreviationsByExpansion(everything);
+  assert.ok((byExpansion.get(expansionKey('סלקא דעתך אמינא')) ?? []).some((entry) => entry.lemma === 'סד"א'));
+  const term = { id: 't', phrase: 'סלקא דעתך אמינא', forms: ['סלקא דעתך אמינא'], group: 'g', short: 's', meaning: 'm', role: '', scheme: '', examples: [], contrast: '', see: [], review: 'черновик', sources: [] } as Formula;
+  assert.equal(formulasEqual('סלקא דעתך אמינא', [term]).length, 1);
+  assert.equal(formulasEqual('אמר מר', [term]).length, 0);
+});

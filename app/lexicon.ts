@@ -23,7 +23,7 @@ export type LexEntry = {
   ctx?: LexSense[];
 };
 /** Файлы словаря по порядку важности: основной (по частоте) раньше пробного. */
-export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/core-007.json", "/lexicon/test.json", "/lexicon/abbr-001.json"];
+export const LEXICON_FILES = ["/lexicon/core-001.json", "/lexicon/core-002.json", "/lexicon/core-003.json", "/lexicon/core-004.json", "/lexicon/core-005.json", "/lexicon/core-006.json", "/lexicon/core-007.json", "/lexicon/test.json", "/lexicon/abbr-001.json", "/lexicon/abbr-002.json"];
 export type Lexicon = { v: 1; status: string; entries: LexEntry[] };
 export type LexIndex = Map<string, LexEntry[]>;
 export type LexHit = { letters: string; entries: LexEntry[]; via: string | null };
@@ -60,8 +60,25 @@ export function buildIndex(lexicon: Lexicon): LexIndex {
 /** Одно- и двухбуквенные приставки, которые снимаются, если слова нет в таблице как есть. */
 const PREFIXES = ["וב", "ול", "ומ", "וש", "וה", "וד", "וכ", "ד", "ו", "ה", "ב", "כ", "ל", "מ", "ש"];
 
+const ABBREVIATION_PREFIX_LETTERS = "ודהשלבכמ";
+
 export function lookupWord(index: LexIndex, word: string): LexHit {
   const key = letters(word);
+  // слово со знаком сокращения («ור"ש», «דר׳», «ובפ"ק»): до трёх приставок, остаток — только статья-сокращение
+  if (hasAbbreviationMark(word) && key) {
+    const own = index.get(key);
+    if (own?.some((entry) => entry.pos === "сокращение")) return { letters: key, entries: own, via: null };
+    // остаток из одной буквы допустим только для буквы с апострофом («דר׳» = ד + ר׳), не для «ה"ג»
+    const geresh = /[׳']$/.test(word.trim()) && !/["״]/.test(word);
+    for (let size = 1; size <= 3 && size < key.length; size++) {
+      const prefix = key.slice(0, size);
+      if (![...prefix].every((letter) => ABBREVIATION_PREFIX_LETTERS.includes(letter))) break;
+      const rest = key.slice(size);
+      if (rest.length < 2 && !geresh) continue;
+      const found = index.get(rest)?.filter((entry) => entry.pos === "сокращение");
+      if (found && found.length > 0) return { letters: key, entries: found, via: `${prefix} + ${rest}` };
+    }
+  }
   const exact = index.get(key);
   if (exact) return { letters: key, entries: exact, via: null };
   for (const prefix of PREFIXES) {
@@ -88,4 +105,23 @@ export function orderedEntries(entries: LexEntry[], word: string): LexEntry[] {
 export function senseAt(entry: LexEntry, tractate: string, ref: string | undefined): string | null {
   if (!ref) return null;
   return entry.ctx?.find((item) => item.at === `${tractate} ${ref}`)?.ru ?? null;
+}
+
+/** Расшифровка в виде ключа: буквы слов без огласовок через пробел. */
+export const expansionKey = (text: string): string => text.split(/[\s/]+/).map(letters).filter(Boolean).join(" ");
+
+/** Все сокращения словаря, сгруппированные по расшифровке («סלקא דעתך אמינא» → [סד"א]). Для связи «сокращение — статья расшифровки». */
+export function abbreviationsByExpansion(index: LexIndex): Map<string, LexEntry[]> {
+  const result = new Map<string, LexEntry[]>();
+  const seen = new Set<string>();
+  for (const list of index.values()) for (const entry of list) {
+    if (entry.pos !== "сокращение" || !entry.expand || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    // расшифровка «А / Б» даёт две записи ключа: каждая ведёт к сокращению
+    for (const part of entry.expand.split("/")) {
+      const key = expansionKey(part);
+      if (key) result.set(key, [...(result.get(key) ?? []), entry]);
+    }
+  }
+  return result;
 }
