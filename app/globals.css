@@ -217,3 +217,5 @@
 .entryExpand{margin:0 0 2px;font-size:13px;color:#5f7b96}.entryExpand span[lang=he]{font:600 15px 'Frank Ruhl Libre',serif;color:#17324a}
 .entryEq{font-size:13px;color:#5f7b96}.entryEq span[lang=he]{font:600 16px 'Frank Ruhl Libre',serif;color:#17324a}.entryEqLong span[lang=he]{font-size:13px}
 .entryNum{font:600 16px Inter,system-ui,sans-serif;color:#17324a;direction:ltr;unicode-bidi:isolate}
+.entryHeadLine{cursor:grab;touch-action:none;user-select:none}.wordCard:active .entryHeadLine{cursor:grabbing}
+@media(max-width:640px){.entryHeadLine{cursor:default;touch-action:auto}}

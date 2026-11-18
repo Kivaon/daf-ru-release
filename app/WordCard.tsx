@@ -118,6 +118,36 @@ type Props = {
 export default function WordCard({ card, loading, saved, onSave, onClose }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // Карточку можно перетащить за заголовок статьи; для нового слова она снова встаёт на своё автоматическое место
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const cardKey = `${card.word}|${card.ref ?? ""}|${Math.round(card.box.left)}|${Math.round(card.box.top)}`;
+  useEffect(() => { setOffset({ x: 0, y: 0 }); }, [cardKey]);
+  const dragStart = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !place) return;
+    const target = event.target as HTMLElement;
+    if (!target.closest(".entryHeadLine") || target.closest(".wordCardClose")) return;
+    drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y, moved: false };
+    root.current?.setPointerCapture(event.pointerId);
+  };
+  const dragMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = drag.current, node = root.current;
+    if (!state || !node || !place) return;
+    const dx = event.clientX - state.x, dy = event.clientY - state.y;
+    if (!state.moved && Math.hypot(dx, dy) < 4) return;
+    state.moved = true;
+    const margin = 4;
+    const left = Math.max(margin, Math.min(place.left + state.ox + dx, window.innerWidth - node.offsetWidth - margin));
+    const top = Math.max(margin, Math.min(place.top + state.oy + dy, window.innerHeight - node.offsetHeight - margin));
+    setOffset({ x: left - place.left, y: top - place.top });
+  };
+  const dragEnd = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    drag.current = null;
+    if (root.current?.hasPointerCapture(event.pointerId)) root.current.releasePointerCapture(event.pointerId);
+    if (state?.moved) { suppressClick.current = true; window.setTimeout(() => { suppressClick.current = false; }, 0); }
+  };
   useLayoutEffect(() => {
     const node = root.current;
     if (!node) return;
@@ -149,7 +179,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   // сокращение, которое уже показано как главная статья, второй раз под термином не повторяем
   const view: WordCardData = { ...card, abbrFor: (text: string) => (card.abbrFor?.(text) ?? []).filter((abbr) => !entries.some((entry) => entry.id === abbr.id)) };
   const headForm = vocal[0] ?? plain;
-  return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
+  return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left + offset.x, top: place.top + offset.y } : { left: -9999, top: 0 }} onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} onClickCapture={(event) => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); } }}>
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>
