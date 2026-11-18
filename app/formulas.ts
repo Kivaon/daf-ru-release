@@ -82,3 +82,52 @@ export function formulasAround(line: string, clicked: string, formulas: Formula[
   }
   return found.sort((a, b) => b.length - a.length);
 }
+
+/**
+ * Статус проверки: на рабочем сайте показываются только проверенные статьи, черновики — на тестовом
+ * (localhost, адрес с ?terms=draft или флаг daf-draft-terms в браузере).
+ */
+export function isDraftReview(review: string | undefined): boolean {
+  const value = (review ?? "").trim().toLowerCase();
+  return value === "" || value.startsWith("чернов");
+}
+
+export function draftTermsVisible(host?: { hostname: string; search: string; storage?: { getItem(key: string): string | null } }): boolean {
+  const place = host ?? (typeof window !== "undefined" ? { hostname: window.location.hostname, search: window.location.search, storage: safeStorage() } : null);
+  if (!place) return false;
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(place.hostname) || place.hostname.endsWith(".localhost")) return true;
+  if (/[?&]terms=draft(&|$)/.test(place.search)) return true;
+  try { return place.storage?.getItem("daf-draft-terms") === "1"; } catch { return false; }
+}
+
+function safeStorage(): { getItem(key: string): string | null } | undefined {
+  try { return window.localStorage; } catch { return undefined; }
+}
+
+export function publishedFormulas(formulas: Formula[], showDraft: boolean): Formula[] {
+  return showDraft ? formulas : formulas.filter((formula) => !isDraftReview(formula.review));
+}
+
+/**
+ * Границы самой длинной формулы вокруг слова №index в списке слов (например, слов блока на листе PDF).
+ * Возвращает номера слов [start, end] включительно; слова без букв не считаются.
+ */
+export function formulaSpanAt(words: string[], index: number, formulas: Formula[]): { start: number; end: number; formula: Formula } | null {
+  const positions: number[] = [];
+  const tokens: string[] = [];
+  words.forEach((word, wordIndex) => { const token = letters(word); if (token) { positions.push(wordIndex); tokens.push(token); } });
+  const clicked = positions.indexOf(index);
+  if (clicked < 0) return null;
+  let best: { start: number; end: number; formula: Formula } | null = null;
+  for (const formula of formulas) {
+    for (const form of formula.forms) {
+      const parts = form.split(/\s+/).map(letters).filter(Boolean);
+      if (parts.length === 0) continue;
+      for (let start = Math.max(0, clicked - parts.length + 1); start <= clicked && start + parts.length <= tokens.length; start++) {
+        if (!parts.every((part, offset) => sameToken(tokens[start + offset], part, offset === 0))) continue;
+        if (!best || parts.length > best.end - best.start + 1) best = { start: positions[start], end: positions[start + parts.length - 1], formula };
+      }
+    }
+  }
+  return best;
+}

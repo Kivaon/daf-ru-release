@@ -4,7 +4,7 @@ import type { LexHit } from "./lexicon";
 import { senseAt } from "./lexicon";
 import type { WordBox } from "./wordAtPoint";
 import { richParts, withoutNiqqud } from "./richText";
-import type { Formula, FormulaMatch } from "./formulas";
+import { isDraftReview, type Formula, type FormulaMatch } from "./formulas";
 
 /** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
 function Rich({ text }: { text: string }) {
@@ -23,7 +23,6 @@ function FormulaBody({ formula }: { formula: Formula }) {
       {formula.examples.slice(0, 2).map((example) => <p key={example.at} className="formulaExample"><b lang="he" dir="rtl">{example.he}</b><br /><i>{example.ru}</i> <small>{example.at}</small></p>)}
       {formula.contrast && <p className="formulaContrast"><small>Чем отличается:</small> <Rich text={formula.contrast} /></p>}
     </details>
-    {formula.review !== "" && <p className="formulaReview"><small>Статус: {formula.review}</small></p>}
   </>;
 }
 
@@ -87,16 +86,22 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
       <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     </div>
     {card.formulas && card.formulas.length > 0 && <div className="formulaBlock">
-      {card.formulas.map((match, index) => index === 0
-        ? <section key={match.formula.id} className="formulaEntry">
-            <p className="formulaHead"><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short}</p>
-            <FormulaBody formula={match.formula} />
-          </section>
-        : <details key={match.formula.id} className="formulaEntry formulaMore">
-            <summary><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short}</summary>
-            <FormulaBody formula={match.formula} />
-          </details>)}
+      <p className="zoneTitle zoneTerm">Термин</p>
+      {card.formulas.map((match, index) => {
+        const draft = isDraftReview(match.formula.review);
+        const badge = <span className={draft ? "formulaState formulaDraft" : "formulaState formulaChecked"}>{draft ? "черновик" : "проверено"}</span>;
+        return index === 0
+          ? <section key={match.formula.id} className="formulaEntry">
+              <p className="formulaHead"><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short} {badge}</p>
+              <FormulaBody formula={match.formula} />
+            </section>
+          : <details key={match.formula.id} className="formulaEntry formulaMore">
+              <summary><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short} {badge}</summary>
+              <FormulaBody formula={match.formula} />
+            </details>;
+      })}
     </div>}
+    {card.formulas && card.formulas.length > 0 && <p className="zoneTitle zoneWord">Слово: <span lang="he" dir="rtl">{plain}</span></p>}
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 ? <p className="wordCardEmpty">В тестовом словаре этого слова пока нет.</p>
       : hit.entries.map((entry) => {
