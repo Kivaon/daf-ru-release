@@ -7,7 +7,8 @@ export type RichPart = { kind: "he" | "tr" | "text"; text: string };
 
 const HEBREW = /[֐-׿]/;
 const CYRILLIC = /[Ѐ-ӿ]/;
-const HEBREW_RUN = /([֐-׿]+(?:[\s'׳״"־.,]+[֐-׿]+)*)/;
+// Ивритский отрезок вместе с «…» и «?», которые к нему примыкают: иначе они остаются в левом-направо тексте и «прыгают» не на ту сторону слова.
+const HEBREW_RUN = /((?:…\s*)?[֐-׿]+(?:[\s'׳״"־.,…?]+[֐-׿]+)*(?:\s*[…?])?)/;
 
 export function richParts(text: string): RichPart[] {
   const parts: RichPart[] = [];
@@ -18,7 +19,10 @@ export function richParts(text: string): RichPart[] {
       const inner = chunk.slice(1, -1);
       if (HEBREW.test(inner) && !CYRILLIC.test(inner)) push("he", inner);
       else if (CYRILLIC.test(inner) && !HEBREW.test(inner)) push("tr", inner);
-      else push("text", chunk);
+      else {
+        // смешанная цитата: ивритские отрезки внутри получают своё направление
+        for (const piece of chunk.split(HEBREW_RUN)) { if (piece) push(HEBREW.test(piece) ? "he" : "text", piece); }
+      }
       continue;
     }
     for (const piece of chunk.split(HEBREW_RUN)) {

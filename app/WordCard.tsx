@@ -95,33 +95,39 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — в тестовом словаре этого слова пока нет.</p>
-      : hit.entries.map((entry) => {
-        const here = senseAt(entry, card.tractate, card.ref);
-        const [main, ...more] = entry.ru;
-        // слово не повторяем: основа показывается, только если она не совпадает с кликнутым словом
-        const showLemma = !hit.via && withoutNiqqud(entry.lemma) !== plain;
-        const extra = [hit.via && `разбор: ${hit.via}`].filter(Boolean).join(" · ");
-        return <section key={entry.id} className="wordEntry">
-          <p className="entryHeadLine">
-            <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
-            {entry.pos && <span className="entryPos">{entry.pos}</span>}
-            {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
-            {showLemma && <span className="entryPos">основа <b lang="he" dir="rtl">{entry.lemma}</b></span>}
-            {extra && <span className="entryPos">{extra}</span>}
-          </p>
-          {main && <p className="wordMain">{main}</p>}
-          {more.map((meaning) => <p key={meaning} className="wordMore"><Rich text={meaning} /></p>)}
-          {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} /></p>}
-          {entry.note && <p className="wordNote"><Rich text={entry.note} /></p>}
-        </section>;
-      })}
+      : hit.entries.length > 0 && <>
+        {(() => {
+          const [entry, ...others] = hit.entries;
+          const here = senseAt(entry, card.tractate, card.ref);
+          const [main, ...more] = entry.ru;
+          // основа показывается только при настоящем изменении формы (не при одной приставке) и не в заголовке
+          const inflected = !hit.via && withoutNiqqud(entry.lemma) !== plain;
+          const parsed = hit.via ? hit.via.split(" + ") : null;
+          return <>
+            <section key={entry.id} className="wordEntry">
+              <p className="entryHeadLine">
+                <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
+                {entry.pos && <i className="entryPos">{entry.pos}</i>}
+                {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
+              </p>
+              {parsed && <p className="entryParse"><span lang="he" dir="rtl">{parsed[0]}</span> + <span lang="he" dir="rtl">{parsed.slice(1).join(" + ")}</span></p>}
+              {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
+              {main && <p className="wordMain">{main}</p>}
+              {more.length > 0 && <ul className="exList">{more.map((meaning) => <li key={meaning}><Rich text={meaning} /></li>)}</ul>}
+              {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} /></p>}
+              {entry.note && <details className="formulaDetails"><summary>Подробнее</summary><p className="wordNote"><Rich text={entry.note} /></p></details>}
+              {others.length > 0 && <div className="omoList">{others.map((other) => <p key={other.id} className="omoLine"><b lang="he" dir="rtl">{other.lemma}</b>{other.pos && <i> {other.pos}</i>}{other.ru[0] && <> — {other.ru[0]}</>}</p>)}</div>}
+            </section>
+          </>;
+        })()}
+      </>}
     {!loading && terms.map((match, index) => index === 0
       ? <section key={match.formula.id} className="wordEntry termEntry">
           <p className="entryHeadLine"><TermHead formula={match.formula} /></p>
           <TermBody formula={match.formula} />
         </section>
       : <details key={match.formula.id} className="wordEntry termEntry formulaMore">
-          <summary className="entryHeadLine"><TermHead formula={match.formula} /></summary>
+          <summary className="entryHeadLine"><TermHead formula={match.formula} /><span className="entryShort">{match.formula.short}</span></summary>
           <TermBody formula={match.formula} />
         </details>)}
     {onSave && <div className="wordCardFoot"><button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button></div>}

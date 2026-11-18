@@ -17,7 +17,9 @@ test('еврейские слова вне кавычек тоже жирные,
 });
 
 test('смешанное содержимое «ёлочек» не теряется', () => {
-  assert.deepEqual(richParts('«ב־בית — в доме»'), [{ kind: 'text', text: '«ב־בית — в доме»' }]);
+  const parts = richParts('«ב־בית — в доме»');
+  assert.equal(parts.map((part) => part.text).join(''), '«ב־בית — в доме»');
+  assert.deepEqual(parts.filter((part) => part.kind === 'he').map((part) => part.text), ['ב־בית']);
 });
 
 test('огласовки и знаки кантилляции снимаются', () => {
