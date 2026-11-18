@@ -23,7 +23,7 @@ export type Formula = {
 };
 export type FormulaFile = { v: 1; status: string; entries: Formula[] };
 
-export const FORMULA_FILES = ["/lexicon/formulas-pilot.json", "/lexicon/formulas-002.json", "/lexicon/formulas-003.json", "/lexicon/formulas-004.json", "/lexicon/formulas-005.json", "/lexicon/formulas-006.json", "/lexicon/formulas-007.json", "/lexicon/formulas-008.json", "/lexicon/formulas-009.json", "/lexicon/formulas-010.json", "/lexicon/formulas-011.json", "/lexicon/formulas-012.json", "/lexicon/formulas-013.json", "/lexicon/formulas-014.json", "/lexicon/formulas-015.json"];
+export const FORMULA_FILES = ["/lexicon/formulas-pilot.json", "/lexicon/formulas-002.json", "/lexicon/formulas-003.json", "/lexicon/formulas-004.json", "/lexicon/formulas-005.json", "/lexicon/formulas-006.json", "/lexicon/formulas-007.json", "/lexicon/formulas-008.json", "/lexicon/formulas-009.json", "/lexicon/formulas-010.json", "/lexicon/formulas-011.json", "/lexicon/formulas-012.json", "/lexicon/formulas-013.json", "/lexicon/formulas-014.json", "/lexicon/formulas-015.json", "/lexicon/formulas-016.json"];
 
 export function isFormulaFile(value: unknown): value is FormulaFile {
   if (!value || typeof value !== "object") return false;
