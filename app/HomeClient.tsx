@@ -23,6 +23,7 @@ import { isVocalSide, letters, vocalAvailable, vocalFormsFor, vocalizedSegment, 
 import { buildIndex, isLexicon, lookupWord, mergeLexicons, orderedEntries, abbreviationsByExpansion, expansionKey, LEXICON_FILES, type LexEntry, type LexIndex, type Lexicon } from "./lexicon";
 import { wordAtPoint, cleanWord, type WordBox } from "./wordAtPoint";
 import WordCard from "./WordCard";
+import { loadLexiconBundle } from "./lexiconLoad";
 import { FORMULA_FILES, formulasAround, formulasEqual, isFormulaFile, mergeFormulas, draftTermsVisible, publishedFormulas, type Formula, type FormulaFile } from "./formulas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfDafViewer, DafSegment } from "./PdfDafViewer";
@@ -164,7 +165,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const [formulaList, setFormulaList] = useState<Formula[]>([]);
   const abbreviationMap = useMemo(()=>lexIndex?abbreviationsByExpansion(lexIndex):new Map<string,LexEntry[]>(),[lexIndex]);
   const [draftTerms, setDraftTerms] = useState(false);
-  useEffect(()=>{setDraftTerms(draftTermsVisible());},[]);
+  useEffect(()=>{setDraftTerms(draftTermsVisible()||user?.role==="admin");},[user?.role]);
   const visibleFormulas = useMemo(()=>publishedFormulas(formulaList,draftTerms),[formulaList,draftTerms]);
   const [lexStatus, setLexStatus] = useState("");
   const lexRequested = useRef(false);
@@ -366,17 +367,20 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   useEffect(() => {
     if(!wordCard || lexIndex || lexRequested.current) return;
     lexRequested.current=true;
-    Promise.all(LEXICON_FILES.map((path)=>fetch(path).then((response)=>response.ok?response.json():null).catch(()=>null)))
+    const fromFiles=()=>Promise.all(LEXICON_FILES.map((path)=>fetch(path).then((response)=>response.ok?response.json():null).catch(()=>null)))
       .then((files)=>{const ok=files.filter(isLexicon) as Lexicon[];if(ok.length){const merged=mergeLexicons(ok);setLexIndex(buildIndex(merged));setLexStatus(merged.status);}else{setLexIndex(new Map());setLexStatus("словарь не загружен");}});
+    // словарь живёт в базе; если база не ответила — статические файлы
+    loadLexiconBundle(draftTermsVisible()||user?.role==="admin").then((bundle)=>{if(bundle){setLexIndex(buildIndex(bundle.lexicon));setLexStatus(bundle.lexicon.status);}else return fromFiles();});
   },[wordCard,lexIndex]);
   // Статьи-формулы грузятся заранее (в простое), чтобы при первом клике по слову сразу знать границы оборота.
   useEffect(()=>{
     let live=true;
-    const load=()=>Promise.all(FORMULA_FILES.map((path)=>fetch(path).then((response)=>response.ok?response.json():null).catch(()=>null)))
+    const fromFiles=()=>Promise.all(FORMULA_FILES.map((path)=>fetch(path).then((response)=>response.ok?response.json():null).catch(()=>null)))
       .then((files)=>{if(live)setFormulaList(mergeFormulas(files.filter(isFormulaFile) as FormulaFile[]));});
+    const load=()=>loadLexiconBundle(draftTermsVisible()||user?.role==="admin").then((bundle)=>{if(!live)return;if(bundle)setFormulaList(bundle.formulas);else return fromFiles();});
     const timer=window.setTimeout(load,800);
     return ()=>{live=false;window.clearTimeout(timer);};
-  },[]);
+  },[user?.role]);
   const openWordCard=useCallback((word:string,box:WordBox,ref:string|undefined,source:"text"|"pdf")=>setWordCard({word:cleanWord(word),box,ref,source}),[]);
   const closeWordCard=useCallback(()=>setWordCard(null),[]);
   const saveWordToCollection=(word:string)=>{const next=words.includes(word)?words:[word,...words];setWords(next);localStorage.setItem("havruta-dictionary",JSON.stringify(next));};

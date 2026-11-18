@@ -37,9 +37,11 @@ export async function GET(request: Request) {
       const status = url.searchParams.get('status');
       return Response.json({ items: await listLexicon(env.DB, { status: status === 'draft' || status === 'published' ? status : undefined, kind: url.searchParams.get('kind') ? kindOf(url.searchParams.get('kind')) : undefined, query: url.searchParams.get('q') ?? '' }) }, { headers: noStore });
     }
-    const bundle = await readLexicon(env.DB, isAdmin);
-    // читателям — кэшируемый набор опубликованного; админу — всё, без кэша
-    if (isAdmin) return Response.json(bundle, { headers: noStore });
+    // черновики видит админ, а на локальной разработке — любой (как раньше показывались черновики терминов)
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname) && url.searchParams.get('drafts') === '1';
+    const bundle = await readLexicon(env.DB, isAdmin || local);
+    // читателям — кэшируемый набор опубликованного; остальным — всё, без кэша
+    if (isAdmin || local) return Response.json(bundle, { headers: noStore });
     const etag = `"${bundle.version}"`;
     if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag, 'cache-control': 'public, max-age=300' } });
     return Response.json(bundle, { headers: { etag, 'cache-control': 'public, max-age=300' } });
