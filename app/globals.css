@@ -180,13 +180,13 @@
 .flowItem small{font:11px Inter,system-ui,sans-serif;color:#9aa49e}
 @media(max-width:640px){.viewSettingsPanel{position:fixed;left:12px;right:12px;top:72px;width:auto;max-height:calc(100dvh - 90px);overflow:auto}}
 /* ===== Карточка слова (клик по слову: статьи, сплошной текст, PDF) ===== */
-.wordCard{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:min(60vh,420px);overflow:auto;padding:12px 14px;border:1px solid #b6cfe6;border-radius:10px;background:#f1f7fc;box-shadow:0 12px 34px rgba(28,66,104,.24);font:13px/1.45 Inter,system-ui,sans-serif;color:#17324a}
+.wordCard{position:fixed;z-index:60;width:min(340px,calc(100vw - 20px));max-height:min(60vh,420px);overflow:auto;padding:8px 12px 8px;border:1px solid #b6cfe6;border-radius:10px;background:#f1f7fc;box-shadow:0 12px 34px rgba(28,66,104,.24);font:13px/1.45 Inter,system-ui,sans-serif;color:#17324a}
 .wordCardHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wordCardWord{font:600 26px/1.3 'Frank Ruhl Libre','Times New Roman',serif}
-.wordCardClose{border:0;background:transparent;font-size:22px;line-height:1;color:#6a87a3;cursor:pointer}
+.wordCardClose{position:absolute;top:2px;right:6px;border:0;background:transparent;font-size:20px;line-height:1;color:#6a87a3;cursor:pointer}
 .wordCardVocal{font-weight:400;font-size:20px;color:#2f6a9a}
-.wordCardEmpty{margin:8px 0;color:#5f7b96}
-.wordEntry{margin:8px 0;padding-top:8px;border-top:1px solid #d1e2f1}
+.wordCardEmpty{margin:0 18px 0 0;color:#5f7b96}
+.wordEntry{margin:6px 0 0;padding-top:6px;border-top:1px solid #d1e2f1}.wordEntry:first-of-type{margin-top:0;padding-top:0;border-top:0}.entryHeadLine{margin:0 18px 2px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;list-style:none}.entryWord{font:600 21px/1.25 'Frank Ruhl Libre','Times New Roman',serif!important}.entryTerm{color:#2f6a9a}.entryPos{font-size:12px;color:#5f7b96}.entryPos b{font:600 14px/1.2 'Frank Ruhl Libre',serif;color:#17324a}.entryRoot{font:13px 'Frank Ruhl Libre',serif;color:#5f7b96;letter-spacing:.04em}.entryDraft{font-size:10px;color:#9a9a92;margin-left:auto}.termEntry summary{cursor:pointer}.termEntry summary::-webkit-details-marker{display:none}
 .wordPos{margin:0 0 4px;font-size:12px;color:#5f7b96}
 .wordPos b{font:600 15px/1.3 'Frank Ruhl Libre','Times New Roman',serif;color:#17324a}
 .wordMain{margin:2px 0 4px;font-weight:700;font-size:14px}
@@ -201,22 +201,9 @@
 .wordCardFoot button:disabled{opacity:.55;cursor:default}
 .wordCardFoot small{color:#9aa49e;font-size:11px;text-align:right}
 .studyPane [lang="he"]:not(button){cursor:text}
-.formulaBlock{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #c9dcee}
-.formulaEntry{margin:0 0 6px}
-.formulaHead,.formulaMeaning,.formulaRole,.formulaScheme,.formulaExample,.formulaContrast,.formulaReview{margin:4px 0}
-.formulaTag{display:inline-block;padding:0 6px;border-radius:8px;background:#2f6a9a;color:#fff;font-size:11px}
+.formulaRole,.formulaScheme,.formulaExample,.formulaContrast{margin:4px 0}
 .formulaDetails summary,.formulaMore summary{cursor:pointer;margin:2px 0}
-.formulaMeaning{font-weight:600}
 .formulaExample{padding:4px 8px;border-radius:6px;background:#e4eef8}
-.formulaBlock small{color:#2f6a9a}
+.termEntry small{color:#2f6a9a}
 @media(max-width:640px){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
 /* карточка: зоны «Термин» и «Слово» */
-.zoneTitle{margin:0 0 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-.zoneTerm{color:#2f6a9a}
-.zoneWord{margin:8px 0 4px;color:#a8660a}
-.zoneWord span{text-transform:none;letter-spacing:0;font-size:15px}
-.formulaBlock{background:rgba(47,106,154,.06);border-left:3px solid #2f6a9a;padding-left:8px;margin-left:-2px}
-.formulaState{display:inline-block;padding:0 6px;border-radius:8px;font-size:10px;vertical-align:1px}
-.formulaDraft{background:#ece9e1;color:#6b6a63}
-.formulaChecked{background:#dcefe2;color:#1f6b3f}
-@media (prefers-color-scheme: dark){.formulaBlock{background:rgba(120,170,215,.10)}.formulaDraft{background:#3a3a36;color:#b9b6ab}.formulaChecked{background:#1f3a2b;color:#8fd1a8}.zoneTerm{color:#8cb8e0}.zoneWord{color:#e0a85a}}

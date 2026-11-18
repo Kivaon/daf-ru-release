@@ -12,17 +12,26 @@ function Rich({ text }: { text: string }) {
 }
 
 
-/** Статья-формула: значение, роль в рассуждении, схема и два примера. */
-function FormulaBody({ formula }: { formula: Formula }) {
+/** Статья-термин: заголовок — оборот целиком; значение сразу, роль, схема и примеры — под «Подробнее». */
+function TermBody({ formula }: { formula: Formula }) {
+  const more = formula.role || formula.scheme || formula.examples.length > 0 || formula.contrast;
   return <>
-    <p className="formulaMeaning"><Rich text={formula.meaning} /></p>
-    <details className="formulaDetails">
-      <summary>Подробнее: роль в рассуждении, схема, примеры</summary>
+    <p className="wordMain"><Rich text={formula.short} /></p>
+    {formula.meaning && formula.meaning !== formula.short && <p className="wordMore"><Rich text={formula.meaning} /></p>}
+    {more && <details className="formulaDetails">
+      <summary>Подробнее</summary>
       {formula.role && <p className="formulaRole"><Rich text={formula.role} /></p>}
       {formula.scheme && <p className="formulaScheme"><small>Схема:</small> <Rich text={formula.scheme} /></p>}
       {formula.examples.slice(0, 2).map((example) => <p key={example.at} className="formulaExample"><b lang="he" dir="rtl">{example.he}</b><br /><i>{example.ru}</i> <small>{example.at}</small></p>)}
       {formula.contrast && <p className="formulaContrast"><small>Чем отличается:</small> <Rich text={formula.contrast} /></p>}
-    </details>
+    </details>}
+  </>;
+}
+
+function TermHead({ formula }: { formula: Formula }) {
+  return <>
+    <b className="entryWord entryTerm" lang="he" dir="rtl">{formula.phrase}</b>
+    {isDraftReview(formula.review) && <span className="entryDraft">черновик</span>}
   </>;
 }
 
@@ -80,43 +89,41 @@ export default function WordCard({ card, loading, saved, onSave, onClose }: Prop
   // Слово без огласовок, а огласовка — в скобках сразу после него (из текста, по которому кликнули, и из Dicta).
   const plain = withoutNiqqud(card.word);
   const vocal = [...new Set([card.word, ...card.vocalForms].filter((form) => form !== plain && form !== ""))];
+  const terms = card.formulas ?? [];
+  const headForm = vocal[0] ?? plain;
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left, top: place.top } : { left: -9999, top: 0 }}>
-    <div className="wordCardHead">
-      <span className="wordCardWord"><span lang="he" dir="rtl">{plain}</span>{vocal.length > 0 && <span className="wordCardVocal"> (<span lang="he" dir="rtl">{vocal.join(" · ")}</span>)</span>}</span>
-      <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
-    </div>
-    {card.formulas && card.formulas.length > 0 && <div className="formulaBlock">
-      <p className="zoneTitle zoneTerm">Термин</p>
-      {card.formulas.map((match, index) => {
-        const draft = isDraftReview(match.formula.review);
-        const badge = <span className={draft ? "formulaState formulaDraft" : "formulaState formulaChecked"}>{draft ? "черновик" : "проверено"}</span>;
-        return index === 0
-          ? <section key={match.formula.id} className="formulaEntry">
-              <p className="formulaHead"><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short} {badge}</p>
-              <FormulaBody formula={match.formula} />
-            </section>
-          : <details key={match.formula.id} className="formulaEntry formulaMore">
-              <summary><span className="formulaTag">Формула</span> <b lang="he" dir="rtl">{match.formula.phrase}</b> — {match.formula.short} {badge}</summary>
-              <FormulaBody formula={match.formula} />
-            </details>;
-      })}
-    </div>}
-    {card.formulas && card.formulas.length > 0 && <p className="zoneTitle zoneWord">Слово: <span lang="he" dir="rtl">{plain}</span></p>}
+    <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
-      : hit.entries.length === 0 ? <p className="wordCardEmpty">В тестовом словаре этого слова пока нет.</p>
+      : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — в тестовом словаре этого слова пока нет.</p>
       : hit.entries.map((entry) => {
         const here = senseAt(entry, card.tractate, card.ref);
         const [main, ...more] = entry.ru;
         // слово не повторяем: основа показывается, только если она не совпадает с кликнутым словом
         const showLemma = !hit.via && withoutNiqqud(entry.lemma) !== plain;
+        const extra = [hit.via && `разбор: ${hit.via}`].filter(Boolean).join(" · ");
         return <section key={entry.id} className="wordEntry">
-          <p className="wordPos">{[entry.pos, entry.root && `корень ${entry.root}`, hit.via && `разбор: ${hit.via}`].filter(Boolean).join(" · ")}{showLemma && <>{entry.pos || entry.root ? " · " : ""}основа <b lang="he" dir="rtl">{entry.lemma}</b></>}</p>
+          <p className="entryHeadLine">
+            <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
+            {entry.pos && <span className="entryPos">{entry.pos}</span>}
+            {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
+            {showLemma && <span className="entryPos">основа <b lang="he" dir="rtl">{entry.lemma}</b></span>}
+            {extra && <span className="entryPos">{extra}</span>}
+          </p>
           {main && <p className="wordMain">{main}</p>}
           {more.map((meaning) => <p key={meaning} className="wordMore"><Rich text={meaning} /></p>)}
           {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} /></p>}
           {entry.note && <p className="wordNote"><Rich text={entry.note} /></p>}
         </section>;
       })}
+    {!loading && terms.map((match, index) => index === 0
+      ? <section key={match.formula.id} className="wordEntry termEntry">
+          <p className="entryHeadLine"><TermHead formula={match.formula} /></p>
+          <TermBody formula={match.formula} />
+        </section>
+      : <details key={match.formula.id} className="wordEntry termEntry formulaMore">
+          <summary className="entryHeadLine"><TermHead formula={match.formula} /></summary>
+          <TermBody formula={match.formula} />
+        </details>)}
     {onSave && <div className="wordCardFoot"><button type="button" disabled={saved} onClick={() => onSave(card.word)}>{saved ? "В коллекции" : "＋ В мою коллекцию"}</button></div>}
   </div>;
 }
