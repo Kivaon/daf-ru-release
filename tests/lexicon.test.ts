@@ -139,7 +139,7 @@ test('сокращения второй части: приставки (до т�
   assert.equal(lookupWord(everything, 'דבפ"ק').entries[0].expand, 'פרק קמא');
   assert.equal(lookupWord(everything, 'דר׳').entries[0].expand, 'רבי');
   assert.equal(lookupWord(everything, 'ה"ג').entries[0].expand, 'הכי גרסינן', '«ה"ג» — не «ה» + «ג׳»');
-  assert.equal(lookupWord(everything, 'כ"א').entries.find((entry) => entry.pos === 'сокращение')?.ru[0].length > 0, true);
+  assert.ok((lookupWord(everything, 'כ"א').entries.find((entry) => entry.pos === 'сокращение')?.ru[0].length ?? 0) > 0);
   assert.ok(lookupWord(everything, 'פ"ב').entries.some((entry) => entry.expand === 'פרק ב'));
 });
 
