@@ -172,3 +172,9 @@ test('сокращения-цифры: в расшифровке гематри�
   assert.equal(big.ru[0], '424 (четыреста двадцать четыре)');
   assert.ok(all.filter((entry) => /^\d/.test(entry.expand ?? '')).every((entry) => /^\d+ \([а-я ]+\)$/.test(entry.ru[0])));
 });
+
+test('буква с точкой сина не считается приставкой «ש» (וְשָׂמִים ≠ ו + ש + מים)', () => {
+  const idx = buildIndex({ entries: [{ id: 'm', lemma: 'מים', pos: 'сущ.', forms: [], ru: ['вода'] }] } as unknown as Lexicon);
+  assert.equal(lookupWord(idx, 'ושמים').via, 'וש + מים');
+  assert.equal(lookupWord(idx, 'וְשָׂמִים').via, null);
+});

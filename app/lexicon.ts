@@ -62,6 +62,17 @@ const PREFIXES = ["וב", "ול", "ומ", "וש", "וה", "וד", "וכ", "ד", 
 
 const ABBREVIATION_PREFIX_LETTERS = "ודהשלבכמ";
 
+/** Номера (по буквам слова) тех букв, у которых в записи стоит точка сина (U+05C2). */
+function sinDotPositions(word: string): Set<number> {
+  const result = new Set<number>();
+  let position = -1;
+  for (const char of word) {
+    if (/[\u05D0-\u05EA]/.test(char)) position++;
+    else if (char === "\u05C2" && position >= 0) result.add(position);
+  }
+  return result;
+}
+
 export function lookupWord(index: LexIndex, word: string): LexHit {
   const key = letters(word);
   // слово со знаком сокращения («ור"ש», «דר׳», «ובפ"ק»): до трёх приставок, остаток — только статья-сокращение
@@ -83,8 +94,11 @@ export function lookupWord(index: LexIndex, word: string): LexHit {
   }
   const exact = index.get(key);
   if (exact) return { letters: key, entries: exact, via: null };
+  const sinAt = sinDotPositions(word);
   for (const prefix of PREFIXES) {
     if (key.length - prefix.length < 2 || !key.startsWith(prefix)) continue;
+    // приставка «ש» («который») пишется с шином; буква с точкой сина («וְשָׂמִים») — часть корня, а не приставка
+    if (prefix.endsWith("ש") && sinAt.has(prefix.length - 1)) continue;
     const found = index.get(key.slice(prefix.length));
     if (found) return { letters: key, entries: found, via: `${prefix} + ${key.slice(prefix.length)}` };
   }
