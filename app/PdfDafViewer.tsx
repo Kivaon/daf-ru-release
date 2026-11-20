@@ -7,6 +7,8 @@ import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDr
 import { locateCommentary } from "./pdfLocate";
 import { beginningPlace, sheetLabel } from "./pdfJump";
 import { centerScroll } from "./pdfScroll";
+import { closingHeadlineItems, formulaWordCount, isClosingFormula } from "./pdfClosing";
+import { belowFirstLine, ownOpening, stripStrayLead } from "./pdfLead";
 import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
 
@@ -14,7 +16,7 @@ export type DafSegment = { id: string; kind: string; text: string };
 
 type TextRect = { left: number; top: number; width: number; height: number };
 type WordRect = TextRect & { word: string; line: number; font: string };
-type LocatedBlock = { lines: TextRect[]; words: WordRect[] };
+type LocatedBlock = { lines: TextRect[]; words: WordRect[]; own?: WordRect[] };
 type PdfJsApi = { GlobalWorkerOptions: { workerSrc: string }; getDocument: (source: { data: Uint8Array }) => { promise: Promise<unknown>; destroy?: () => unknown } };
 
 function loadPdfJs() {
@@ -55,9 +57,10 @@ function lineRects(words: WordRect[]) {
   return rectangles;
 }
 
-function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[]) {
+function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlineWords: WordRect[] = []) {
   const sourceChars: Array<{ char: string; segment: number }> = [];
   segments.forEach((segment, segmentIndex) => {
+    if (isClosingFormula(segment.text)) return; // заголовок «הדרן עלך …» отдаётся реплике напрямую, см. ниже
     editionWords(segment.text).forEach((word) => Array.from(word).forEach((char) => sourceChars.push({ char, segment: segmentIndex })));
   });
   const pdfChars: Array<{ char: string; word: number }> = [];
@@ -108,6 +111,7 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[]) {
   const warnings: string[] = [];
   let previousEnd = -1;
   segments.forEach((segment, segmentIndex) => {
+    if (isClosingFormula(segment.text)) return;
     let matched = [...matchedWords[segmentIndex]].sort((a, b) => a - b);
     // Sefaria often expands abbreviations printed on the Vilna page (for
     // example רבי versus ר׳). Page-wide validation already protects against
@@ -125,6 +129,17 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[]) {
     const words = pdfWords.slice(first, last + 1);
     const lines = lineRects(words);
     blocks[segment.id] = { words, lines };
+  });
+  // «הדרן עלך …» / «וסליקא לה מסכת …» — реплика Гемары, но печатается заголовком. Слова заголовка берутся
+  // из PDF отдельно (в сверке они путались бы с повторяющим их началом следующей мишны) и достаются
+  // формулам по порядку; последняя формула листа забирает остаток.
+  const closing = segments.filter((segment) => isClosingFormula(segment.text));
+  let cursor = 0;
+  closing.forEach((segment, index) => {
+    const words = headlineWords.slice(cursor, index === closing.length - 1 ? undefined : cursor + formulaWordCount(segment.text));
+    cursor += words.length;
+    if (!words.length) { warnings.push(`${segment.id}: заголовок формулы не найден в PDF, интерактивность отключена только для этой реплики`); return; }
+    blocks[segment.id] = { words, lines: lineRects(words) };
   });
   return { blocks, warnings };
 }
@@ -172,35 +187,37 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
     const block=result[segment.id];
     if(!block?.words.length) return;
     const openings=editionWords(segment.text).slice(0,2);
-    const current=block.words.slice(0,4).map((word)=>normalizeHebrew(word.word));
-    const additions:WordRect[]=[];
-    let retainedWords=block.words;
+    // Первое слово мишны сверка могла поставить на чужое такое же слово далеко над текстом (дибур комментария, колонтитул)
+    const bodyWords=segment.kind==="Мишна"?stripStrayLead(block.words):block.words;
+    const current=bodyWords.slice(0,4).map((word)=>normalizeHebrew(word.word));
+    const additions:WordRect[]=[], own:WordRect[]=[];
+    let retainedWords=bodyWords;
     openings.forEach((opening) => {
       if(current.includes(opening)) return;
       let best:WordRect|undefined, bestDistance=Infinity;
       candidates.forEach((candidate) => {
-        if(opening!==normalizeHebrew(candidate.word)) return;
-        const distance=Math.min(...block.words.slice(0,5).map((word)=>Math.hypot(candidate.left-word.left,candidate.top-word.top)));
+        if(opening!==normalizeHebrew(candidate.word)||belowFirstLine(candidate,bodyWords[0])) return;
+        const distance=Math.min(...bodyWords.slice(0,5).map((word)=>Math.hypot(candidate.left-word.left,candidate.top-word.top)));
         if(distance<bestDistance){best=candidate;bestDistance=distance;}
       });
-      if(best&&bestDistance<150*zoom)additions.push(best);
+      if(best&&bestDistance<150*zoom){additions.push(best);if(!["מתני","גמ"].includes(normalizeHebrew(best.word))&&ownOpening(best,bodyWords[0],zoom))own.push(best);}
     });
     // On Vilna pages the first word of a Mishnah is sometimes a decorative,
     // oversized heading whose PDF glyph encoding cannot be decoded as Hebrew.
     // Its geometry is nevertheless reliable: it is the nearest large word
     // immediately above the first regular line in the central Gemara column.
     if(segment.kind==="Мишна"){
-      const regularHeight=block.words.slice(0,8).reduce((sum,word)=>sum+word.height,0)/Math.min(8,block.words.length);
-      const blockTop=Math.min(...block.words.slice(0,8).map((word)=>word.top));
+      const regularHeight=bodyWords.slice(0,8).reduce((sum,word)=>sum+word.height,0)/Math.min(8,bodyWords.length);
+      const blockTop=Math.min(...bodyWords.slice(0,8).map((word)=>word.top));
       const oversized=candidates
-        .filter((candidate)=>candidate.height>regularHeight*1.35&&candidate.top<blockTop&&blockTop-candidate.top<145*zoom)
+        .filter((candidate)=>candidate.height>regularHeight*1.35&&candidate.top<blockTop&&blockTop-candidate.top<145*zoom&&blockTop-(candidate.top+candidate.height)<regularHeight*2)
         .sort((first,second)=>(blockTop-(first.top+first.height))-(blockTop-(second.top+second.height)))[0];
       if(oversized){
         additions.unshift(oversized);
-        retainedWords=block.words.filter((word)=>word.top>=oversized.top+oversized.height*.9);
+        retainedWords=bodyWords.filter((word)=>word.top>=oversized.top+oversized.height*.9);
       }
     }
-    if(additions.length){const words=[...additions,...retainedWords].filter((word,index,array)=>array.findIndex((other)=>other.left===word.left&&other.top===word.top&&other.word===word.word)===index);result[segment.id]={words,lines:lineRects(words)};}
+    if(additions.length||bodyWords!==block.words){const words=[...additions,...retainedWords].filter((word,index,array)=>array.findIndex((other)=>other.left===word.left&&other.top===word.top&&other.word===word.word)===index);result[segment.id]={words,lines:lineRects(words),own};}
   });
   return result;
 }
@@ -338,8 +355,12 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         // have different fontName values but the same printed letter height.
         // Following only the most frequent font loses precisely the words at
         // such bends, so collect the complete printed Gemara size instead.
-        const pdfWords = makeWords((item) => isOnPage(item) && Math.abs(item.height - gemaraHeight) <= .8);
-        const openingCandidates = makeWords((item) => item.transform[4] > 55 && item.transform[4] < 550 && isOnPage(item) && item.height >= 10.5);
+        // «הדרן עלך … וסליקא לה מסכת …» набрано заголовком и крупнее Гемары, но Sefaria считает его её последней репликой:
+        // строки заголовка берутся отдельно, не участвуют в общей сверке и не служат «начальными словами» мишны
+        const headlineItems = closingHeadlineItems(items.filter(isOnPage), gemaraHeight);
+        const headlineWords = makeWords((item) => headlineItems.has(item));
+        const pdfWords = makeWords((item) => isOnPage(item) && !headlineItems.has(item) && Math.abs(item.height - gemaraHeight) <= .8);
+        const openingCandidates = makeWords((item) => item.transform[4] > 55 && item.transform[4] < 550 && isOnPage(item) && item.height >= 10.5 && !headlineItems.has(item));
         // Rashi and Tosafot share one print size, between the Gemara (largest) and
         // the footnotes. Searching the whole page lets a dibur match the identical
         // words of the Gemara itself, so only that size band is searched.
@@ -355,7 +376,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         try {
           const kept = alignCache.current;
           const alignment = !segments.length ? { blocks: {}, warnings: [] } as ReturnType<typeof alignSefariaToPdf>
-            : kept && kept.pdfUrl === pdfUrl && kept.zoom === zoom && kept.segments === segments ? kept.alignment : alignSefariaToPdf(pdfWords, segments);
+            : kept && kept.pdfUrl === pdfUrl && kept.zoom === zoom && kept.segments === segments ? kept.alignment : alignSefariaToPdf(pdfWords, segments, headlineWords);
           if (segments.length) alignCache.current = { pdfUrl, zoom, segments, alignment };
           locatedBlocks = addOpeningWords(alignment.blocks, openingCandidates, segments, zoom);
           mappingNotice = alignment.warnings.join(" · ");
@@ -369,7 +390,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           // a sign or a large first word that belongs to a comment's dibur is not part of the reply, even if its letters
           // are those of the reply's own first word ("גמ'" / "מתני'"): the reply is marked without it and it answers to the comment
           const inZone = (word: WordRect) => { const x = word.left + word.width / 2, y = word.top + word.height / 2; return locatedZones.some((zone) => x >= zone.left && x <= zone.left + zone.width && y >= zone.top && y <= zone.top + zone.height); };
-          locatedBlocks = Object.fromEntries(Object.entries(locatedBlocks).map(([id, block]) => { const words = block.words.filter((word) => !inZone(word)); return [id, words.length === block.words.length ? block : { words, lines: lineRects(words) }]; }));
+          locatedBlocks = Object.fromEntries(Object.entries(locatedBlocks).map(([id, block]) => { const words = block.words.filter((word) => block.own?.includes(word) || !inZone(word)); return [id, words.length === block.words.length ? block : { words, lines: lineRects(words) }]; }));
         } catch (reason) {
           mappingError = reason instanceof Error ? reason.message : String(reason);
         }
