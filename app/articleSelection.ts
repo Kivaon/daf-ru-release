@@ -1,3 +1,11 @@
+/** Пока ответ не пришёл дольше этого времени, плашка «Загружаем…» не показывается. */
+export const LOADING_NOTE_DELAY_MS = 400;
+
+/** Ключ кэша разбора реплики: трактат, реплика и счётчик «повторить загрузку» (его рост сбрасывает кэш). */
+export function articleCacheKey(tractate:string, ref:string, retry:number):string {
+  return `${tractate}|${ref}|${retry}`;
+}
+
 /** A short Sefaria segment ref is unique only within its tractate. */
 export function articleForSelection<T extends { tractate:string; ref:string }>(article:T|null, tractate:string, ref:string):T|null {
   return article?.tractate===tractate && article.ref===ref ? article : null;

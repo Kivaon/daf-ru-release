@@ -9,7 +9,7 @@ import {includeSourceComments} from "./includeSourceComments";
 import { readModelResponse } from "./responseDiagnostics";
 import { emptyDraft, importDraft, mergeDraft, missingFields } from "./batchModel";
 import type { Unit } from "./batchModel";
-import { articleForSelection, readArticleResponse } from "./articleSelection";
+import { articleCacheKey, articleForSelection, LOADING_NOTE_DELAY_MS, readArticleResponse } from "./articleSelection";
 import BatchEditor from "./BatchEditor";
 import {editorLocation} from "./translationMapModel";
 import AboutProject from "./AboutProject";
@@ -147,6 +147,9 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const [generatedArticle, setGeneratedArticle] = useState<GeneratedArticle | null>(null);
   const [articleLoad, setArticleLoad] = useState<{tractate:string;ref:string;status:"ready"|"error"}|null>(null);
   const [articleRetry, setArticleRetry] = useState(0);
+  const articleCache = useRef(new Map<string, GeneratedArticle | null>());
+  // «Загружаем сохранённый разбор…» показывается только если ответ не пришёл за разумное время (иначе плашка мигает и сдвигает текст)
+  const [loadingNote, setLoadingNote] = useState(false);
   // Настройки показа статьи (только экран, хранятся в браузере читателя).
   const [view, setView] = useState<ViewSettings>(DEFAULT_VIEW);
   const [viewLoaded, setViewLoaded] = useState(false);
@@ -331,18 +334,30 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     if(!selected || status!=="ready") return;
     const controller=new AbortController();
     const identity={tractate:tractate.sefaria,ref:selectedBlock};
-    setGeneratedArticle(null);
-    setArticleLoad(null);
+    const cacheKey=articleCacheKey(identity.tractate,identity.ref,articleRetry);
+    const asArticle=(article:GeneratedArticle|null)=>article?{...article,...identity,generatedAt:article.updatedAt||article.generatedAt}:null;
+    // Уже загруженный разбор этой реплики показывается сразу, свежий всё равно запрашивается и тихо заменяет его:
+    // повторный выбор реплики не гасит карточку и не сдвигает перевод листа.
+    const cached=articleCache.current.get(cacheKey);
+    if(cached!==undefined){setGeneratedArticle(asArticle(cached));setArticleLoad({...identity,status:"ready"});}
+    else{setGeneratedArticle(null);setArticleLoad(null);}
     fetch(`/api/articles?tractate=${encodeURIComponent(identity.tractate)}&ref=${encodeURIComponent(identity.ref)}`,{signal:controller.signal})
       .then((response)=>readArticleResponse<GeneratedArticle>(response,identity.ref))
       .then((article)=>{
         if(controller.signal.aborted)return;
-        setGeneratedArticle(article?{...article,...identity,generatedAt:article.updatedAt||article.generatedAt}:null);
+        articleCache.current.set(cacheKey,article);
+        setGeneratedArticle(asArticle(article));
         setArticleLoad({...identity,status:"ready"});
       })
-      .catch(()=>{if(!controller.signal.aborted)setArticleLoad({...identity,status:"error"});});
+      .catch(()=>{if(!controller.signal.aborted&&cached===undefined)setArticleLoad({...identity,status:"error"});});
     return ()=>controller.abort();
   },[selected,selectedBlock,tractate.sefaria,status,articleRetry]);
+  const articleLoadSettled=Boolean(articleForSelection(articleLoad,tractate.sefaria,selectedBlock));
+  useEffect(() => {
+    if(articleLoadSettled){setLoadingNote(false);return;}
+    const timer=window.setTimeout(()=>setLoadingNote(true),LOADING_NOTE_DELAY_MS);
+    return ()=>window.clearTimeout(timer);
+  },[articleLoadSettled,selectedBlock,tractate.sefaria]);
   // «Весь лист»: переводы всех реплик стороны. Только чтение; на выбранную реплику и редактор не влияет.
   const pageKeyForFlow=`${tractate.sefaria}|${pageKey}|${articleRetry}`;
   useEffect(() => {
@@ -585,7 +600,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
       <PrintedCommentary tractate={tractate.sefaria} page={pageKey}/>
       <nav className="replyNavigation" aria-label="Соседние реплики"><button disabled={!previousReply} onClick={()=>openReply(previousReply,"previous")}>← <span>Предыдущая реплика</span><b>{previousReply||""}</b></button>{status==="ready"&&segments.length>0&&<select className="replyPicker" aria-label="Реплика Sefaria" value={selectedBlock} onChange={e=>setSelectedBlock(e.target.value)}>{segments.map(s=><option key={s.id} value={s.id}>{s.id}</option>)}</select>}<button disabled={!nextReply} onClick={()=>openReply(nextReply,"next")}><span>Следующая реплика</span><b>{nextReply||""}</b> →</button></nav>
       {status!=="ready"?<div className="studyWaiting"><span>{label}</span><h2>Получаем текст и комментарии Sefaria…</h2><p>{error||"PDF доступен независимо от загрузки текста. Геометрия не влияет на состав материалов."}</p></div>:!selected?<div className="analysisCard"><h2>На этой стороне нет реплик Гемары</h2><p>В выбранном источнике Sefaria текст Гемары отсутствует. Оригинальный PDF доступен слева; найденные продолжения комментариев показаны отдельно.</p></div>:<>
-      {currentArticleLoad?.status==="error"?<div className="articleLoadNotice" role="alert">Не удалось загрузить сохранённый разбор. <button onClick={()=>setArticleRetry(value=>value+1)}>Повторить загрузку</button></div>:!currentArticleLoad&&<p role="status">Загружаем сохранённый разбор…</p>}
+      {currentArticleLoad?.status==="error"?<div className="articleLoadNotice" role="alert">Не удалось загрузить сохранённый разбор. <button onClick={()=>setArticleRetry(value=>value+1)}>Повторить загрузку</button></div>:!currentArticleLoad&&loadingNote&&<p role="status">Загружаем сохранённый разбор…</p>}
       {view.mode==="page"&&view.translation&&<PageFlow label={label} items={flowItems} ready={pageArticles?.key===pageKeyForFlow} error={pageArticles?.key===pageKeyForFlow&&pageArticles.error} onSelect={setSelectedBlock}/>}
       {activeGeneratedArticle?.draft&&user?.role==="admin"&&<div className="robotBanner" role="status"><b>Черновик РОБОТА</b><span>Не виден читателям и редакторам. Исправьте текст в обычном редакторе, затем разрешите.</span><button onClick={()=>void robotAction("approve")}>Разрешить</button><button className="robotReject" onClick={()=>void robotAction("reject")}>Отклонить</button></div>}
       {cardHasContent&&<section className="analysisCard gemaraCard">{view.title&&<div className="cardTitle"><span>{savedArticle?"01":"•"}</span><div><h2>{activeGeneratedArticle?.title || (savedArticle?"Почему необходимы оба случая?":currentArticleLoad?.status==="ready"?"Разбор пока не сохранён":"Разбор")}</h2></div></div>}{view.original&&<div className={`spanningOriginal ${isSpanningUnit?"isSpanning":""}`} style={wordsPending?{visibility:"hidden"}:undefined}>{unitSegments.map((part)=><div key={part.id} className={`hebrew spanningPart ${part.id===selectedBlock?"active":"inactive"}`} lang="he" dir="rtl" data-ref={part.id}><small>{part.id===selectedBlock?"НА ЭТОМ ЛИСТЕ":part.id.split(":")[0]===boundaries.previous?.pageKey?"ПРОШЛЫЙ ЛИСТ":"СЛЕДУЮЩИЙ ЛИСТ"}</small><span>{boldService(originalText(part.text,view,vocalizedSegment(vocalOf(part.id),part.id,part.text)))}</span>{part.id!==selectedBlock&&<button type="button" className="unitPartNavigation" lang="ru" dir="ltr" onClick={()=>openUnitPart(part.id)}>Перейти к листу {part.id.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>}{activeGeneratedArticle?<>{(showCardTranslation||view.explanation)&&<div className="rule"/>}{showCardTranslation&&<><h3>Точный перевод</h3>{activeGeneratedArticle.parts?.length?<div className="spanningTranslation">{activeGeneratedArticle.parts.map((part)=><div key={part.ref} className={`translationPart ${part.ref===selectedBlock?"active":"inactive"}`}><small>{part.ref}</small><span>{boldTranslationService(part.translation)}</span>{part.ref!==selectedBlock&&<button type="button" className="unitPartNavigation" onClick={()=>openUnitPart(part.ref)}>Перейти к листу {part.ref.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>:<p>{boldTranslationService(activeGeneratedArticle.translation)}</p>}</>}{view.explanation&&<div className="explanation"><span>Объяснение</span><p>{activeGeneratedArticle.explanation}</p></div>}</>:savedArticle?(showCardTranslation?<><div className="rule"/><h3>Точный перевод</h3><p>Они необходимы. Ведь если бы учили только о покупающем, я бы сказал: это потому, что он приводит её к святости. Но продающий, который выводит её из святости, — можно было бы сказать: оштрафуем его. Поэтому сообщается нам, что это не так.</p></>:null):currentArticleLoad?<div className="explanation"><span>Источник</span><p>Проверенный оригинал из Sefaria. Нажмите «Создать статью».</p></div>:<div className="explanation"><span>Разбор</span><p>Загружаем сохранённый разбор…</p></div>}</section>}

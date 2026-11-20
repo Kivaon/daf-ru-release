@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { articleForSelection, readArticleResponse } from '../app/articleSelection.ts';
+import { articleCacheKey, articleForSelection, LOADING_NOTE_DELAY_MS, readArticleResponse } from '../app/articleSelection.ts';
 
 test('same short ref from another tractate never supplies the visible article or editor',()=>{
   const article={tractate:'Bekhorot',ref:'2a:3',translation:'saved translation'};
@@ -15,4 +15,14 @@ test('an empty database result differs from a failed or malformed response',asyn
     await assert.rejects(readArticleResponse(response,'2a:3'));
   }
   assert.deepEqual(await readArticleResponse(Response.json({article:{ref:'2a:3',title:'saved'}}),'2a:3'),{ref:'2a:3',title:'saved'});
+});
+
+test('ключ кэша разбора различает трактат, реплику и счётчик повторной загрузки',()=>{
+  assert.notEqual(articleCacheKey('Bekhorot','2a:3',0),articleCacheKey('Berakhot','2a:3',0));
+  assert.notEqual(articleCacheKey('Bekhorot','2a:3',0),articleCacheKey('Bekhorot','2a:4',0));
+  assert.notEqual(articleCacheKey('Bekhorot','2a:3',0),articleCacheKey('Bekhorot','2a:3',1));
+  assert.equal(articleCacheKey('Bekhorot','2a:3',2),articleCacheKey('Bekhorot','2a:3',2));
+});
+test('плашка загрузки не появляется мгновенно',()=>{
+  assert.ok(LOADING_NOTE_DELAY_MS>=300);
 });
