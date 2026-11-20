@@ -205,7 +205,7 @@
 .formulaDetails summary,.formulaMore summary{cursor:pointer;margin:2px 0}
 .formulaExample{padding:4px 8px;border-radius:6px;background:#e4eef8}
 .termEntry small{color:#2f6a9a}
-@media(max-width:640px){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
+@media(max-width:640px) and (pointer:coarse){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
 /* карточка: зоны «Термин» и «Слово» */
 .entryParts{display:flow-root;direction:ltr;width:max-content;max-width:100%}.entryParts>span{float:right}.entryParts .entryPlus{font:400 12px Inter,system-ui,sans-serif;color:#5f7b96;padding:0 1px}.entryParse{margin:0 0 2px;font-size:12px;color:#5f7b96}.entryParse span[lang=he]{font:600 14px 'Frank Ruhl Libre',serif;color:#17324a}
 .wordMain{font-weight:700}
@@ -225,3 +225,9 @@
 
 .entryEdit{margin-left:auto;border:0;background:none;color:#7b93a8;cursor:pointer;font-size:15px;line-height:1;padding:2px 4px;border-radius:4px}.entryEdit:hover{background:#d5e4f1;color:#17324a}
 .lexEditor{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(20,36,48,.45);padding:16px}.lexEditorBox{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.3);color:#243c32}.lexEditorBox h3{margin:0 0 12px;font-size:17px}.lexEditorBox h3 small{font-weight:400;color:#6b7c74;font-size:12px}.lexField{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-size:12.5px;color:#4f6c88}.lexField small{color:#8a9aa6}.lexField input,.lexField textarea{font:15px/1.4 Inter,system-ui,sans-serif;padding:7px 9px;border:1px solid #b9c8bd;border-radius:7px;color:#17324a;resize:vertical;box-sizing:border-box;width:100%}.lexField textarea{font-family:inherit}.lexError{color:#a23a2d;margin:6px 0}.lexButtons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.lexButtons button{border:1px solid #3d6b57;border-radius:7px;background:#e7f1ea;color:#1f4a38;padding:7px 14px;cursor:pointer;font:inherit}.lexButtons button:disabled{opacity:.5}.lexButtons .lexCancel{margin-left:auto;background:#fff;border-color:#b9c8bd;color:#4f6c88}
+
+/* двойной тап по слову открывает словарь: без задержки и приближения страницы */
+.studyPane{touch-action:manipulation}
+
+/* значок «скопировать слово» слева от крестика карточки словаря */
+.wordCardCopy{position:absolute;top:2px;right:30px;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#6a87a3;cursor:pointer;padding:0;z-index:1}.wordCardCopy:hover{background:rgba(106,135,163,.16)}.wordCardCopy:focus-visible{outline:2px solid #2f6a9a;outline-offset:1px}.wordCard .entryHeadLine{padding-right:58px}.wordCardEmpty{margin-right:58px}

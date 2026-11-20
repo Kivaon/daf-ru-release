@@ -8,6 +8,39 @@ import type { WordBox } from "./wordAtPoint";
 import { richParts, withoutNiqqud } from "./richText";
 import { letters } from "./vocalized";
 import { isDraftReview, type Formula, type FormulaMatch } from "./formulas";
+import { copyIconStyle, copyText, joinEntryText } from "./copyWord";
+
+/** Видимый текст всей статьи карточки (без кнопок и подвала «В мою коллекцию»); закрытые «подробнее» не входят, как и на экране. */
+function entryText(card: HTMLElement | null) {
+  if (!card) return "";
+  return joinEntryText([...card.children].filter((child) => !child.matches(".wordCardCopy, .wordCardClose, .wordCardFoot")).map((child) => {
+    const clone = child.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("button").forEach((button) => button.remove());
+    const holder = document.createElement("div");
+    holder.style.cssText = "position:fixed;left:-9999px;top:0;width:" + (child as HTMLElement).offsetWidth + "px";
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+    const text = holder.innerText;
+    holder.remove();
+    return text;
+  }));
+}
+
+/** Значок «скопировать статью» в углу карточки: родной для устройства (Apple или Material), без слов; после копирования — галочка. */
+function CopyEntryButton({ getText }: { getText: () => string }) {
+  const [done, setDone] = useState(false);
+  const [style, setStyle] = useState<"apple" | "material">("material");
+  useEffect(() => { setStyle(copyIconStyle(navigator.userAgent, navigator.platform)); }, []);
+  useEffect(() => { if (!done) return; const timer = window.setTimeout(() => setDone(false), 1500); return () => window.clearTimeout(timer); }, [done]);
+  const label = done ? "Статья скопирована" : "Скопировать статью";
+  return <button type="button" className="wordCardCopy" aria-label={label} title={label} onClick={async () => { if (await copyText(getText())) setDone(true); }}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={style === "apple" ? 1.6 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {done ? <path d="M5 12.5l4.5 4.5L19 7.5" />
+        : style === "apple" ? <><rect x="8.5" y="8.5" width="11" height="11" rx="2.6" /><path d="M15.5 5.7V5.4A2.4 2.4 0 0 0 13.1 3H6.4A2.4 2.4 0 0 0 4 5.4v6.7a2.4 2.4 0 0 0 2.4 2.4h.1" /></>
+        : <><rect x="9" y="9" width="11" height="11" rx="1.6" /><path d="M5 15V5.6A1.6 1.6 0 0 1 6.6 4H15" /></>}
+    </svg>
+  </button>;
+}
 
 /** Карандашик админа: правка словарной статьи в большом окне поверх страницы. */
 type AdminTools = { onSaved: () => void };
@@ -211,6 +244,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose, admin 
   const view: WordCardData = { ...card, abbrFor: (text: string) => (card.abbrFor?.(text) ?? []).filter((abbr) => !entries.some((entry) => entry.id === abbr.id)) };
   const headForm = vocal[0] ?? plain;
   return <div ref={root} className="wordCard" role="dialog" aria-label={`Слово ${plain}`} style={place ? { left: place.left + offset.x, top: place.top + offset.y } : { left: -9999, top: 0 }} onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd} onClickCapture={(event) => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); } }}>
+    <CopyEntryButton getText={() => entryText(root.current)} />
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
       : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>

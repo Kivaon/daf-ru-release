@@ -10,6 +10,8 @@ import { readModelResponse } from "./responseDiagnostics";
 import { emptyDraft, importDraft, mergeDraft, missingFields } from "./batchModel";
 import type { Unit } from "./batchModel";
 import { articleCacheKey, articleForSelection, LOADING_NOTE_DELAY_MS, readArticleResponse } from "./articleSelection";
+import { coarsePointer, createTapTracker } from "./doubleTap";
+import { createOpenGate } from "./openGate";
 import BatchEditor from "./BatchEditor";
 import {editorLocation} from "./translationMapModel";
 import AboutProject from "./AboutProject";
@@ -148,6 +150,8 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const [articleLoad, setArticleLoad] = useState<{tractate:string;ref:string;status:"ready"|"error"}|null>(null);
   const [articleRetry, setArticleRetry] = useState(0);
   const articleCache = useRef(new Map<string, GeneratedArticle | null>());
+  const studyTaps = useRef(createTapTracker());
+  const studyGate = useRef(createOpenGate());
   // «Загружаем сохранённый разбор…» показывается только если ответ не пришёл за разумное время (иначе плашка мигает и сдвигает текст)
   const [loadingNote, setLoadingNote] = useState(false);
   // Настройки показа статьи (только экран, хранятся в браузере читателя).
@@ -405,10 +409,17 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const onStudyClick=(event:React.MouseEvent<HTMLElement>)=>{
     const target=event.target as HTMLElement;
     if(!target.closest('[lang="he"]')||target.closest("button, a, select, input, textarea"))return;
-    if(!window.getSelection()?.isCollapsed)return;
+    // палец: словарь только по быстрому двойному тапу, выделение не трогаем (долгое нажатие клика не даёт);
+    // мышь: одиночный клик открывает карточку через 250 мс, если не пришёл второй клик (двойной клик выделяет слово)
+    // и нет выделенного фрагмента (ни при клике, ни к моменту открытия)
+    const touch=coarsePointer();
+    if(touch&&!studyTaps.current.register({t:Date.now(),x:event.clientX,y:event.clientY}))return;
     const pick=wordAtPoint(event.clientX,event.clientY);
     if(!pick)return;
-    openWordCard(pick.word,pick.box,target.closest<HTMLElement>("[data-ref]")?.dataset.ref,"text");
+    const ref=target.closest<HTMLElement>("[data-ref]")?.dataset.ref;
+    const open=()=>openWordCard(pick.word,pick.box,ref,"text");
+    if(touch)open();
+    else studyGate.current.click(open,()=>!window.getSelection()?.isCollapsed);
   };
   useEffect(()=>{
     let live=true;

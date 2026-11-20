@@ -9,6 +9,8 @@ import { beginningPlace, sheetLabel } from "./pdfJump";
 import { centerScroll } from "./pdfScroll";
 import { closingHeadlineItems, formulaWordCount, isClosingFormula } from "./pdfClosing";
 import { belowFirstLine, ownOpening, stripStrayLead } from "./pdfLead";
+import { coarsePointer, createTapTracker } from "./doubleTap";
+import { createOpenGate } from "./openGate";
 import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
 
@@ -444,6 +446,15 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     const box = stage.getBoundingClientRect(), scale = box.width / (stage.offsetWidth || box.width) || 1;
     onWordClick({ word: rect.word, blockId, box: { left: box.left + rect.left * scale, top: box.top + rect.top * scale, width: rect.width * scale, height: rect.height * scale } });
   };
+  // finger: the dictionary opens only on a quick double tap (every tap is counted, also the one that selects a reply);
+  // mouse: a click opens it after 250 ms unless a second click follows (a double click); Alt/Option opens at once
+  const taps = useRef(createTapTracker());
+  const gate = useRef(createOpenGate());
+  const tapped = (event: { clientX: number; clientY: number }) => coarsePointer() && taps.current.register({ t: Date.now(), x: event.clientX, y: event.clientY });
+  const askOpen = (event: { altKey: boolean }, doubleTap: boolean, open: () => void) => {
+    if (event.altKey || (coarsePointer() && doubleTap)) open();
+    else if (!coarsePointer()) gate.current.click(open);
+  };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -500,7 +511,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const at = zoneAt(event), ref = at.zone?.ref;
         // a word of a comment linked to the selected reply (or any word with Alt/Option) opens its dictionary entry
         const hitWord = onWordClick ? wordAt(at.x, at.y) : undefined;
-        if (hitWord && (event.altKey || (ref && linkedRefs.has(ref)))) { setJump(null); openWord(hitWord); return; }
+        const double = tapped(event);
+        if (hitWord && (event.altKey || (ref && linkedRefs.has(ref)))) { setJump(null); askOpen(event, double, () => openWord(hitWord)); return; }
         if (!ref) return;
         setJump(null);
         if (neighborRefs.has(ref)) { const comment = allComments.find((item) => item.ref === ref); const at = zoneAt(event); if (comment) setJump({ x: at.x, y: at.y, scale: at.scale, comment }); return; }
@@ -520,7 +532,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           <div className="jumpActions"><button className="jumpGo" onClick={() => { setJump(null); onOpenPage?.(pageKey, comment.base); }}>Перейти к {sheet}</button><button className="jumpStay" onClick={() => setJump(null)}>Остаться</button></div>
         </div>;
       })()}
-      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { if (onWordClick && (blockId === selectedBlock || event.altKey)) { openWord(rect, blockId); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
+      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
     </div>}
   </div>;
 }
