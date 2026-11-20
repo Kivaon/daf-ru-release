@@ -184,7 +184,8 @@ export default function WordCard({ card, loading, saved, onSave, onClose, admin 
   const dragStart = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !place) return;
     const target = event.target as HTMLElement;
-    if (!target.closest(".entryHeadLine") || target.closest(".wordCardClose") || target.closest(".entryEdit")) return;
+    // захват — заголовок статьи; у карточки без статьи («слова в словаре нет», «Загружаем…») — её единственная строка
+    if (!target.closest(".entryHeadLine, .wordCardEmpty") || target.closest(".wordCardClose") || target.closest(".entryEdit")) return;
     drag.current = { x: event.clientX, y: event.clientY, ox: offset.x, oy: offset.y, moved: false };
     root.current?.setPointerCapture(event.pointerId);
   };

@@ -205,7 +205,7 @@
 .formulaDetails summary,.formulaMore summary{cursor:pointer;margin:2px 0}
 .formulaExample{padding:4px 8px;border-radius:6px;background:#e4eef8}
 .termEntry small{color:#2f6a9a}
-@media(max-width:640px) and (pointer:coarse){.wordCard{left:10px!important;right:10px;width:auto;top:auto!important;bottom:10px;max-height:55vh}}
+@media(max-width:640px){.wordCard{max-height:55vh}}
 /* карточка: зоны «Термин» и «Слово» */
 .entryParts{display:flow-root;direction:ltr;width:max-content;max-width:100%}.entryParts>span{float:right}.entryParts .entryPlus{font:400 12px Inter,system-ui,sans-serif;color:#5f7b96;padding:0 1px}.entryParse{margin:0 0 2px;font-size:12px;color:#5f7b96}.entryParse span[lang=he]{font:600 14px 'Frank Ruhl Libre',serif;color:#17324a}
 .wordMain{font-weight:700}
@@ -217,8 +217,8 @@
 .entryExpand{margin:0 0 2px;font-size:13px;color:#5f7b96}.entryExpand span[lang=he]{font:600 15px 'Frank Ruhl Libre',serif;color:#17324a}
 .entryEq{font-size:13px;color:#5f7b96}.entryEq span[lang=he]{font:600 16px 'Frank Ruhl Libre',serif;color:#17324a}.entryEqLong span[lang=he]{font-size:13px}
 .entryNum{font:600 16px Inter,system-ui,sans-serif;color:#17324a;direction:ltr;unicode-bidi:isolate}
-.entryHeadLine{cursor:grab;touch-action:none;user-select:none}.wordCard:active .entryHeadLine{cursor:grabbing}
-@media(max-width:640px){.entryHeadLine{cursor:default;touch-action:auto}}
+.entryHeadLine,.wordCardEmpty{cursor:grab;touch-action:none;user-select:none}.wordCard:active .entryHeadLine,.wordCard:active .wordCardEmpty{cursor:grabbing}
+
 
 .robotBanner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:9px 12px;border:1px solid #d6a84a;border-radius:8px;background:#fff6dc;color:#5c4510;font-size:13px}.robotBanner span{flex:1 1 220px}.robotBanner button{border:1px solid #b88a2c;border-radius:6px;background:#f6d98a;color:#4a360a;padding:5px 12px;cursor:pointer;font:inherit}.robotBanner .robotReject{background:#fff;border-color:#c9a45a}
 .robotPage{max-width:1100px;margin:0 auto;padding:18px 20px 60px;color:#243c32}.robotPage h1{font-size:24px;margin:6px 0 14px}.robotPage h2{font-size:17px;margin:22px 0 8px}.robotPage h2 small{font-weight:400;color:#6b7c74}.robotControls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end}.robotControls label{display:flex;flex-direction:column;gap:4px;font-size:13px}.robotControls select{padding:6px 8px;font:inherit}.robotCount{font-size:13px;color:#6b7c74;padding-bottom:6px}.robotMessage{margin:10px 0;padding:8px 12px;border-radius:8px;background:#eef4ef;border:1px solid #c3d4c8}.robotArea{display:block;width:100%;min-height:360px;height:42vh;padding:12px;border:1px solid #b9c8bd;border-radius:8px;background:#fff;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;box-sizing:border-box}.robotPage button{border:1px solid #3d6b57;border-radius:7px;background:#e7f1ea;color:#1f4a38;padding:7px 14px;cursor:pointer;font:inherit}.robotPage button:disabled{opacity:.5;cursor:default}.robotOutcomes{margin:8px 0;padding-left:18px}.robotOutcomes .ok{color:#1f6b45}.robotOutcomes .bad{color:#a23a2d}.robotDrafts{width:100%;border-collapse:collapse;font-size:14px}.robotDrafts td{padding:7px 8px;border-top:1px solid #dde6df;vertical-align:top}
