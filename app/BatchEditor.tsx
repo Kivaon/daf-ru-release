@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { batchPrompt, entryReady, filled, importDraft, mergeDraft, missingFields, readiness } from './batchModel';
 import type { Batch, Draft, Entry } from './batchModel';
 import { readModelResponse } from './responseDiagnostics';
+import PencilIcon from "./PencilIcon";
 type Props={tractate:string;page:string;label:string;ready:boolean;autoOpen?:boolean;onSaved:()=>void};
 const entryLabel=(e:Entry)=>entryReady(e)?'Готово':e.skipped?'Пропущено':e.started?'Черновик':readiness(e.saved).gemara?'Дополнить комментарии':'Подготовить';
 export default function BatchEditor({tractate,page,label,ready,autoOpen=false,onSaved}:Props){
@@ -44,7 +45,7 @@ export default function BatchEditor({tractate,page,label,ready,autoOpen=false,on
  const complete=!!batch&&batch.entries.length>0&&done===batch.entries.length;
  const locked=(value:string|undefined)=>filled(value);
  return <>
-  <button className="batchLaunch" disabled={!ready} onClick={open}>Подготовить весь лист</button>
+  <button className="batchLaunch editIconButton" disabled={!ready} onClick={open} aria-label="Подготовить весь лист" title="Подготовить весь лист"><PencilIcon/></button>
   <dialog ref={dialog} className="batchDialog" aria-labelledby="batch-title" onCancel={e=>{e.preventDefault();void close();}} onClose={()=>{document.body.style.overflow=bodyOverflow.current;}}>
    <header className="batchHeader"><div><small>{label} · ЛИЧНАЯ ОЧЕРЕДЬ РЕДАКТОРА</small><h2 id="batch-title">Подготовка листа</h2>{batch&&<p>{done} из {batch.entries.length} готовы · {partial} требуют дополнения комментариев · {skipped} пропущено</p>}</div><button aria-label="Сохранить черновик и закрыть пакет" disabled={busy} onClick={()=>void close()}>×</button></header>
    {batch&&<progress aria-label="Готовность листа" value={done} max={batch.entries.length}/>}

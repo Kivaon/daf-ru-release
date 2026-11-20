@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, type MutableRefObject, type ReactNode } from "react";
 
 type Box = { left: number; top: number; width: number; height: number };
 type View = { x: number; y: number; scale: number };
+/** Управление листом снаружи (кнопки «−», «+» и «%» в полосе над листом). 100% — лист по ширине рамки. */
+export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void };
 
 // A frame in which its content is moved with one finger and enlarged by pinching.
 // The frame never changes size and nothing outside it moves, so the rest of the page is
 // scrolled by swiping outside the frame. The content is placed with a CSS transform;
 // `--sheet-scale` tells the content the scale, so that small notes can be drawn at a
 // readable size.
-export function PanZoom({ children }: { children: (focus: (box: Box) => void) => ReactNode }) {
+export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ x: 0, y: 0, scale: 1 });
@@ -38,7 +40,8 @@ export function PanZoom({ children }: { children: (focus: (box: Box) => void) =>
     view.current = { x, y, scale };
     c.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     c.style.setProperty("--sheet-scale", String(scale));
-  }, [limits]);
+    onScale?.(Math.round(scale / fit * 100));
+  }, [limits, onScale]);
 
   // the whole width of the sheet at first; kept so until the reader has moved it
   useEffect(() => {
@@ -57,6 +60,17 @@ export function PanZoom({ children }: { children: (focus: (box: Box) => void) =>
     const tall = box.height * scale >= frameH - 24;
     apply({ x: view.current.x, y: tall ? -box.top * scale + 12 : frameH / 2 - (box.top + box.height / 2) * scale, scale });
   }, [apply, limits]);
+
+  useImperativeHandle(apiRef as MutableRefObject<PanZoomApi | null> | undefined, () => ({
+    // вокруг центра рамки: то, что в центре, остаётся в центре
+    zoomBy(factor: number) {
+      const { frameW, frameH } = limits();
+      const now = view.current, scale = now.scale * factor, ratio = scale / now.scale, cx = frameW / 2, cy = frameH / 2;
+      user.current = true;
+      apply({ scale, x: cx - (cx - now.x) * ratio, y: cy - (cy - now.y) * ratio });
+    },
+    fit() { user.current = false; apply({ x: 0, y: 0, scale: limits().fit }); },
+  }), [apply, limits]);
 
   const pinch = () => {
     const [a, b] = [...touched.current.values()];

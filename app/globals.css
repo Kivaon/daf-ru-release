@@ -72,8 +72,8 @@
 .studyNavigation .printPageButton:hover{background:#e8eee8;border-color:#8b9e91}
 .studyNavigation .printPageButton:disabled{opacity:.4;cursor:default}
 .studyNavigation>div{align-items:center}
-.compactNavigation .zoomControls{margin-left:10px}
-.originalPdfPrint{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 9px;border:1px solid #c6cec8;border-radius:6px;color:#315f51;text-decoration:none;font:12px/1 system-ui,sans-serif;flex-shrink:0}
+.compactNavigation .zoomControls{margin-left:auto}
+.originalPdfPrint{margin-left:8px;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 9px;border:1px solid #c6cec8;border-radius:6px;color:#315f51;text-decoration:none;font:12px/1 system-ui,sans-serif;flex-shrink:0}
 .originalPdfPrint:hover{background:#e8eee8;border-color:#8b9e91}
 .originalPdfPrint:focus-visible,.printPageButton:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 @media(max-width:600px){.compactNavigation{flex-wrap:wrap;height:auto;gap:5px}.compactNavigation .zoomControls{margin-left:0}.studyNavigation{flex-wrap:wrap;height:auto;gap:10px}}
@@ -103,7 +103,7 @@
 .jumpNote{text-align:center}.jumpNote p{margin:8px 0 12px}.jumpActions button{flex:1 1 0;min-width:0;text-align:center}
 
 /* Phone layout. What belongs only to the phone (burger menu, the icons at the top, the sheet frame) is hidden on wider screens. */
-.menuOnly,.sheetPrint{display:none}
+.menuOnly{display:none}
 .replyNavigation{align-items:center}.replyPicker{flex:0 0 auto;margin:0 auto;border:1px solid #d2cec4;border-radius:7px;background:#faf8f2;color:#315f51;padding:7px 8px;font:12px Inter,system-ui,sans-serif;cursor:pointer}
 .panZoom{position:absolute;inset:0;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 .panZoomContent{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
@@ -130,15 +130,18 @@
  .topbar .account{left:8px;right:8px;width:auto}
  .workspace{display:block}
  .dafPane{position:static;top:auto;height:auto;display:block;padding:6px 10px 12px;border-bottom:1px solid #d2d0c5}
- .compactNavigation{flex-wrap:nowrap;height:auto;gap:6px;padding:4px 0 8px;min-height:0}
- .compactNavigation>button{flex:0 0 40px;height:38px}
- .compactNavigation label:first-of-type{flex:1 1 0;min-width:0}
- .compactNavigation label:nth-of-type(2){flex:0 0 84px}
- .compactNavigation select{max-width:none;height:38px}
- .compactNavigation .zoomControls,.compactNavigation .originalPdfPrint{display:none}
+ .compactNavigation{flex-wrap:nowrap;height:auto;gap:4px;padding:4px 0 8px;min-height:0}
+ .compactNavigation>button{flex:0 0 30px;width:30px;height:36px}
+ .compactNavigation label:first-of-type{flex:1 1 74px;min-width:60px;max-width:110px}
+ .compactNavigation label:nth-of-type(2){flex:0 0 68px}
+ .compactNavigation select{max-width:none;height:36px;padding:0 18px 0 6px;font-size:12px}
+ .compactNavigation .zoomControls{margin-left:auto;flex:0 0 auto}
+ .compactNavigation .zoomControls button{width:24px;height:34px}
+ .compactNavigation .zoomControls .zoomValue{width:34px;font-size:10px}
+ .compactNavigation .originalPdfPrint{margin-left:0;width:34px;height:36px;padding:0;flex:0 0 34px}
+ .compactNavigation .originalPdfPrint span{display:none}
  .dafViewport{position:relative;flex:none;height:clamp(340px,70vh,680px);overflow:hidden;padding:0;touch-action:none}
  .replyNavigation{gap:8px}.replyNavigation span{display:none}.replyNavigation button{padding:7px 12px}
- .sheetPrint{display:flex;align-items:center;justify-content:center;position:absolute;top:8px;right:8px;z-index:12;width:40px;height:38px;border:1px solid rgba(21,61,53,.35);border-radius:10px;background:rgba(255,255,255,.94);color:#315f51;box-shadow:0 2px 8px rgba(31,35,32,.2)}
  .compactGuide{display:block}
  .panZoomContent .pageTip,.panZoomContent .jumpNote{transform:scale(calc(1 / var(--sheet-scale,1)));transform-origin:0 0}
 }
@@ -234,3 +237,12 @@
 
 /* меню «Настройки» (окно по образцу «О проекте»): зоны, в зоне подпись и ряд радиокнопок */
 .settingsDialog{width:min(560px,calc(100vw - 32px))}.settingsContent{padding:20px 28px 26px}.settingsZone h2{margin:0 0 10px;font:600 18px/1.3 Inter,system-ui,sans-serif;color:#173f35}.settingsLabel{margin:0 0 8px;font-size:14px;color:#4b5f58}.settingsRadios{display:flex;flex-wrap:wrap;gap:8px 22px}.settingsRadios label{display:flex;align-items:center;gap:8px;font-size:15px;color:#173f35;cursor:pointer}.settingsRadios input[type=radio]{width:18px;height:18px;margin:0;accent-color:#285c4a}
+
+/* значки-карандаши: «подготовить лист» в полосе над текстом и «создать/редактировать статью» в карточке */
+.editIconButton{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;min-width:34px;padding:0;border:1px solid #c6cec8;border-radius:6px;background:transparent;color:#496b5b;cursor:pointer}
+.editIconButton:hover{background:#e8eee8;border-color:#8b9e91}.editIconButton:disabled{opacity:.4;cursor:default}.editIconButton:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.studyNavigation .batchLaunch.editIconButton{margin-left:6px;padding:0;font-size:inherit}
+.gemaraCard .editArticleButton.editIconButton{position:absolute;right:14px;top:14px;padding:0;background:#f3f7f4}
+.editorMode .gemaraCard .cardTitle{padding-right:48px}
+.zoomControls .zoomValue{width:46px;font-size:10px;color:#68736e;text-align:center;padding:0}.zoomControls .zoomValue:disabled{opacity:1;cursor:default}
+@media(max-width:340px){.compactNavigation{flex-wrap:wrap}}
