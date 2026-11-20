@@ -12,6 +12,9 @@ import type { Unit } from "./batchModel";
 import { articleCacheKey, articleForSelection, LOADING_NOTE_DELAY_MS, readArticleResponse } from "./articleSelection";
 import { coarsePointer, createTapTracker } from "./doubleTap";
 import { createOpenGate } from "./openGate";
+import { isOnlyWordUnderPointer } from "./selectionGuard";
+import SettingsMenu from "./SettingsMenu";
+import { DEFAULT_DICT, loadDict, saveDict, type DictSettings } from "./dictSettings";
 import BatchEditor from "./BatchEditor";
 import {editorLocation} from "./translationMapModel";
 import AboutProject from "./AboutProject";
@@ -157,6 +160,8 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   // Настройки показа статьи (только экран, хранятся в браузере читателя).
   const [view, setView] = useState<ViewSettings>(DEFAULT_VIEW);
   const [viewLoaded, setViewLoaded] = useState(false);
+  const [dict, setDict] = useState<DictSettings>(DEFAULT_DICT);
+  const [dictLoaded, setDictLoaded] = useState(false);
   // Комментарии всех трёх сторон загружены (до этого статья уже показана).
   const [linksReady, setLinksReady] = useState(false);
   // Комментарии текущей стороны пришли (нужны, чтобы показать Раши и Тосафот к реплике).
@@ -410,16 +415,46 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     const target=event.target as HTMLElement;
     if(!target.closest('[lang="he"]')||target.closest("button, a, select, input, textarea"))return;
     // палец: словарь только по быстрому двойному тапу, выделение не трогаем (долгое нажатие клика не даёт);
-    // мышь: одиночный клик открывает карточку через 250 мс, если не пришёл второй клик (двойной клик выделяет слово)
-    // и нет выделенного фрагмента (ни при клике, ни к моменту открытия)
+    // мышь: Alt/Option+клик — всегда сразу; одиночный клик (если включён в «Настройках») открывает карточку через 250 мс,
+    // если не пришёл второй клик, и не открывает при выделенном фрагменте (ни при клике, ни к моменту открытия)
     const touch=coarsePointer();
     if(touch&&!studyTaps.current.register({t:Date.now(),x:event.clientX,y:event.clientY}))return;
     const pick=wordAtPoint(event.clientX,event.clientY);
     if(!pick)return;
     const ref=target.closest<HTMLElement>("[data-ref]")?.dataset.ref;
     const open=()=>openWordCard(pick.word,pick.box,ref,"text");
-    if(touch)open();
-    else studyGate.current.click(open,()=>!window.getSelection()?.isCollapsed);
+    if(touch||event.altKey)open();
+    else if(dict.open==="click")studyGate.current.click(open,()=>!window.getSelection()?.isCollapsed);
+  };
+  // слово под указателем, если это иврит в тексте страницы (не кнопка, не ссылка, не поле)
+  const studyWordAt=(event:React.MouseEvent<HTMLElement>)=>{
+    const target=event.target as HTMLElement;
+    if(!target.closest('[lang="he"]')||target.closest("button, a, select, input, textarea"))return null;
+    const pick=wordAtPoint(event.clientX,event.clientY);
+    return pick?{pick,ref:target.closest<HTMLElement>("[data-ref]")?.dataset.ref}:null;
+  };
+  // двойной клик (если включён): карточка сразу; слово остаётся выделенным
+  const onStudyDoubleClick=(event:React.MouseEvent<HTMLElement>)=>{
+    if(coarsePointer()||dict.open!=="double")return;
+    const found=studyWordAt(event);
+    if(!found)return;
+    studyGate.current.cancel();
+    openWordCard(found.pick.word,found.pick.box,found.ref,"text");
+  };
+  // клик двумя пальцами по тачпаду / правая кнопка (если включено): карточка вместо меню браузера; при выделенном тексте меню остаётся
+  const onStudyContextMenu=(event:React.MouseEvent<HTMLElement>)=>{
+    if(coarsePointer()||dict.open!=="twoFinger")return;
+    const found=studyWordAt(event);
+    if(!found)return;
+    // на Mac правый клик сам выделяет слово под курсором — это не мешает; меню браузера остаётся, только если выделено что-то другое (фраза)
+    const selection=window.getSelection();
+    if(selection&&!selection.isCollapsed){
+      const rects=[...Array(selection.rangeCount).keys()].flatMap((index)=>[...selection.getRangeAt(index).getClientRects()]);
+      if(!isOnlyWordUnderPointer(selection.toString(),rects,{x:event.clientX,y:event.clientY},found.pick.word))return;
+    }
+    event.preventDefault();
+    studyGate.current.cancel();
+    openWordCard(found.pick.word,found.pick.box,found.ref,"text");
   };
   useEffect(()=>{
     let live=true;
@@ -428,6 +463,8 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   },[tractate.sefaria]);
   useEffect(()=>{setView(loadView(window.localStorage));setViewLoaded(true);},[]);
   useEffect(()=>{if(viewLoaded)saveView(window.localStorage,view);},[view,viewLoaded]);
+  useEffect(()=>{setDict(loadDict(window.localStorage));setDictLoaded(true);},[]);
+  useEffect(()=>{if(dictLoaded)saveDict(window.localStorage,dict);},[dict,dictLoaded]);
   const flowSegments=useMemo(()=>segments.map((segment)=>({...segment,text:originalText(segment.text,{niqqud:view.niqqud},vocalizedSegment(alignedSides[segment.id.split(":")[0]]??(vocal?.key===`${tractate.sefaria}|${pageKey}`?vocal.data:null),segment.id,segment.text))})),[segments,alignedSides,vocal,view.niqqud,tractate.sefaria,pageKey]);
   const flowItems=useMemo(()=>buildPageFlow(flowSegments,pageArticles?.key===pageKeyForFlow?pageArticles.items:[],selectedBlock),[flowSegments,pageArticles,pageKeyForFlow,selectedBlock]);
 
@@ -599,14 +636,14 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     window.addEventListener("pointerdown", outside);
     return () => { window.removeEventListener("keydown", close); window.removeEventListener("pointerdown", outside); };
   }, [menuOpen]);
-  const sheetViewer = (sheetZoom: number, onFocus?: (box: { left: number; top: number; width: number; height: number }) => void) => <PdfDafViewer zoom={sheetZoom} onFocus={onFocus} selectedBlock={selectedBlock} landingEdge={landingEdge} onSelect={selectWord} onBlockLocated={located} pdfUrl={pdfUrl} label={label} segments={status==="ready"?segments:EMPTY_SEGMENTS} commentary={status==="ready"&&commentsReady?comments:EMPTY_COMMENTS} neighborComments={status==="ready"&&linksReady?neighborComments:EMPTY_COMMENTS} onOpenPage={openComment} onWordClick={(hit)=>openWordCard(hit.word,hit.box,hit.blockId,"pdf")} dataReady={status==="error"||(status==="ready"&&commentsReady&&(segments.length===0||segments[0].id.startsWith(`${pageKey}:`)))}/>;
+  const sheetViewer = (sheetZoom: number, onFocus?: (box: { left: number; top: number; width: number; height: number }) => void) => <PdfDafViewer zoom={sheetZoom} onFocus={onFocus} selectedBlock={selectedBlock} landingEdge={landingEdge} onSelect={selectWord} onBlockLocated={located} pdfUrl={pdfUrl} label={label} segments={status==="ready"?segments:EMPTY_SEGMENTS} commentary={status==="ready"&&commentsReady?comments:EMPTY_COMMENTS} neighborComments={status==="ready"&&linksReady?neighborComments:EMPTY_COMMENTS} onOpenPage={openComment} onWordClick={(hit)=>openWordCard(hit.word,hit.box,hit.blockId,"pdf")} openBy={dict} dataReady={status==="error"||(status==="ready"&&commentsReady&&(segments.length===0||segments[0].id.startsWith(`${pageKey}:`)))}/>;
 
   return <main className={canEditArticles?"editorMode":"readerMode"}>
-    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><span className="brandMark">דף</span><span>Daf-Ru</span></a><div className="mobileActions">{user?<><span className="mobileEmail" title={user.email}>{user.email}</span><a className="mobileIcon" href={signOutHref} target="_top" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></a></>:<a className="mobileIcon" href={signInHref} target="_top" aria-label="Войти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg></a>}<button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}>{user?<><span title={user.email}>{user.name}</span>{user.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}<a className="accountLink" href={signOutHref} target="_top">Выйти</a></>:<a className="signInButton" href={signInHref} target="_top">Войти</a>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<AboutProject /></div></header>
+    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><span className="brandMark">דף</span><span>Daf-Ru</span></a><div className="mobileActions">{user?<><span className="mobileEmail" title={user.email}>{user.email}</span><a className="mobileIcon" href={signOutHref} target="_top" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></a></>:<a className="mobileIcon" href={signInHref} target="_top" aria-label="Войти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg></a>}<button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}>{user?<><span title={user.email}>{user.name}</span>{user.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}<a className="accountLink" href={signOutHref} target="_top">Выйти</a></>:<a className="signInButton" href={signInHref} target="_top">Войти</a>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<SettingsMenu dict={dict} onDictChange={setDict}/><AboutProject /></div></header>
     <section className="workspace"><aside className="sourcePane dafPane">
       <nav className="dafNavigation compactNavigation" aria-label="Навигация по Талмуду"><button disabled={isFirst} onClick={()=>move(-1)} aria-label="Предыдущая страница">←</button><label><select value={tractateTitle} aria-label="Трактат" onChange={(e)=>{setLandingEdge("start");setTractateTitle(e.target.value);setDaf(2);setSide("a");}}>{TRACTATES.map((item)=><option key={item.sefaria} value={item.sefaria}>{item.ru}</option>)}</select></label><label><select value={pageKey} aria-label="Страница" onChange={(e)=>choosePage(e.target.value)}>{pageOptions.map((value)=><option key={value} value={value}>{value.replace("a","а").replace("b","б")}</option>)}</select></label><button disabled={isLast} onClick={()=>move(1)} aria-label="Следующая страница">→</button><div className="zoomControls"><button onClick={()=>setZoom(v=>Math.max(.6,v-.15))} aria-label="Уменьшить">−</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(v=>Math.min(1.8,v+.15))} aria-label="Увеличить">+</button></div><a className="originalPdfPrint" href={pdfUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF оригинала страницы для печати" title="Печать оригинала страницы (PDF)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/></svg><span>PDF</span></a></nav>
       <div className="dafViewport">{isMobile?<PanZoom key={pdfUrl}>{(focus)=>sheetViewer(1.6,focus)}</PanZoom>:sheetViewer(zoom)}<a className="sheetPrint" href={pdfUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF оригинала страницы для печати" title="Печать оригинала страницы (PDF)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/></svg></a></div>
-    </aside><article className="studyPane" onClick={onStudyClick}>
+    </aside><article className="studyPane" onClick={onStudyClick} onDoubleClick={onStudyDoubleClick} onContextMenu={onStudyContextMenu}>
       <div className="studyNavigation"><div><span>{tractate.ru}</span><b>{daf}{side==="a"?"а":"б"}</b>{canEditArticles&&<BatchEditor key={`batch-${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} page={pageKey} label={label} autoOpen={prepareTarget===`${tractate.sefaria}|${pageKey}`} ready={status==="ready"&&segments.length>0} onSaved={()=>setArticleRetry(value=>value+1)}/>}<ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/><PrintPage key={`${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} label={label} segments={segments} context={[...(boundaries.previous?.segments||[]),...segments,...(boundaries.next?.segments||[])]} comments={[...(boundaries.previous?.comments||[]),...comments,...(boundaries.next?.comments||[])]} ready={status==="ready"} /></div><nav aria-label="Соседние страницы">{nearbyPages.map((value)=><button key={value} className={value===pageKey?"active":""} disabled={value===pageKey} onClick={()=>choosePage(value)}>{value.replace("a","а").replace("b","б")}</button>)}</nav></div>
       <PrintedCommentary tractate={tractate.sefaria} page={pageKey}/>
       <nav className="replyNavigation" aria-label="Соседние реплики"><button disabled={!previousReply} onClick={()=>openReply(previousReply,"previous")}>← <span>Предыдущая реплика</span><b>{previousReply||""}</b></button>{status==="ready"&&segments.length>0&&<select className="replyPicker" aria-label="Реплика Sefaria" value={selectedBlock} onChange={e=>setSelectedBlock(e.target.value)}>{segments.map(s=><option key={s.id} value={s.id}>{s.id}</option>)}</select>}<button disabled={!nextReply} onClick={()=>openReply(nextReply,"next")}><span>Следующая реплика</span><b>{nextReply||""}</b> →</button></nav>

@@ -226,7 +226,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick }: {
+export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" } }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -238,6 +238,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   onFocus?: (box: TextRect) => void;
   // a click on a word of the selected reply (or of a comment linked to it), or an Alt/Option-click on any word, asks for its dictionary entry
   onWordClick?: (hit: PdfWordHit) => void;
+  // how the dictionary is opened with a mouse or a trackpad (settings); on a touch screen it is always a quick double tap
+  openBy?: { open: "click" | "double" | "twoFinger" };
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -453,7 +455,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   const tapped = (event: { clientX: number; clientY: number }) => coarsePointer() && taps.current.register({ t: Date.now(), x: event.clientX, y: event.clientY });
   const askOpen = (event: { altKey: boolean }, doubleTap: boolean, open: () => void) => {
     if (event.altKey || (coarsePointer() && doubleTap)) open();
-    else if (!coarsePointer()) gate.current.click(open);
+    else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
@@ -519,6 +521,16 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const bases = commentBases[ref] ?? [];
         const target = bases.includes(selectedBlock) ? undefined : bases.find((base) => blocks[base]);
         if (target) onSelect(target, "");
+      }} onDoubleClick={(event) => {
+        // double click (if enabled in the settings) opens the word under the pointer at once
+        if (coarsePointer() || openBy.open !== "double" || !onWordClick) return;
+        const at = zoneAt(event), hitWord = wordAt(at.x, at.y);
+        if (hitWord) { gate.current.cancel(); openWord(hitWord); }
+      }} onContextMenu={(event) => {
+        // a two-finger click on a trackpad / the right button (if enabled) opens the word instead of the browser menu
+        if (coarsePointer() || openBy.open !== "twoFinger" || !onWordClick) return;
+        const at = zoneAt(event), hitWord = wordAt(at.x, at.y);
+        if (hitWord) { event.preventDefault(); gate.current.cancel(); openWord(hitWord); }
       }} />
       {pageTip && <div className="pageTip" style={{ left: pageTip.x, top: pageTip.y }}>{pageTip.text}</div>}
       {jump && (() => {
@@ -532,7 +544,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           <div className="jumpActions"><button className="jumpGo" onClick={() => { setJump(null); onOpenPage?.(pageKey, comment.base); }}>Перейти к {sheet}</button><button className="jumpStay" onClick={() => setJump(null)}>Остаться</button></div>
         </div>;
       })()}
-      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
+      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
     </div>}
   </div>;
 }
