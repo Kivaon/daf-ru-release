@@ -78,8 +78,15 @@ export function sameEditionWord(first: string, second: string) {
 // across both columns) are gathered into columns of their own: joined to a narrow
 // column they would stretch it over the neighbouring column, whose lines would then
 // be read in between them.
-export function splitColumns<T extends { left: number; width: number; top: number; height: number }>(words: T[], tolerance: number, gap: number, fillers: T[] = [], wideShare = .55): T[][] {
+// The first line of a dibur is often justified, so the spaces between its bold words are wider than
+// in running print: neighbours of one bold (non-body) face are joined across up to this many gaps.
+const BOLD_GAP_FACTOR = 1.8;
+
+export function splitColumns<T extends { left: number; width: number; top: number; height: number; font?: string }>(words: T[], tolerance: number, gap: number, fillers: T[] = [], wideShare = .55): T[][] {
   const filler = new Set<T>(fillers);
+  const fontCounts = new Map<string | undefined, number>();
+  words.forEach((word) => fontCounts.set(word.font, (fontCounts.get(word.font) ?? 0) + 1));
+  const bodyFont = [...fontCounts].sort((a, b) => b[1] - a[1])[0]?.[0];
   const baseline = (word: T) => word.top + word.height;
   const rows: T[][] = [];
   let anchor = -Infinity;
@@ -100,7 +107,8 @@ export function splitColumns<T extends { left: number; width: number; top: numbe
       const previous = current.at(-1);
       const span = previous ? previous.left - (word.left + word.width) : 0;
       const bridge = bridged && span <= gap * 7;
-      if (previous && !bridge && span > gap) { flush(); current = [word]; } else current.push(word);
+      const sameBold = !!previous && !!word.font && word.font === previous.font && word.font !== bodyFont && span <= gap * BOLD_GAP_FACTOR;
+      if (previous && !bridge && !sameBold && span > gap) { flush(); current = [word]; } else current.push(word);
       bridged = false;
     }
     flush();

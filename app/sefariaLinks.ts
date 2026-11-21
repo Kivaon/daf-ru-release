@@ -18,6 +18,27 @@ export function anchorIncludes(anchor: string, tractate: string, ref: string) {
   const n = order(r[1], Number(r[2]));
   return n >= start && n <= end;
 }
+const MAX_DIBUR_WORDS = 12;
+/**
+ * Начало комментария, которое напечатано жирным («дибур»). Sefaria помечает его по-разному: жирным <b>, тире « - » после него
+ * (Раши и Тосафот почти всех трактатов) или только точкой «дибур. текст» (Тосафот Рош ха-Шана, Сукка, Менахот, Бава Батра и др.).
+ * Без жирного и без тире дибур — до первой точки в первых словах, но не длиннее MAX_DIBUR_WORDS слов; иначе «дибуром» стал бы
+ * весь комментарий, и подсвечивалась бы вся колонка.
+ */
+export function diburOf(he: unknown, text: string): string {
+  const bold = typeof he === 'string' ? he.match(/<b[^>]*>([\s\S]*?)<\/b>/i)?.[1] : undefined;
+  const plain = sourceText(bold || text);
+  let head = plain.split(/\s[-–—]\s/)[0];
+  if (!bold && head === plain) {
+    const words = plain.split(/\s+/).filter(Boolean);
+    const limit = Math.min(words.length, MAX_DIBUR_WORDS);
+    let end = limit;
+    for (let index = 0; index < limit; index++) if (/\.$/.test(words[index])) { end = index + 1; break; }
+    head = words.slice(0, end).join(' ');
+  }
+  return head.replace(/[:.]$/, '').trim();
+}
+
 export function sourceComments(links: unknown, tractate: string, refs: string[]) {
   if (!Array.isArray(links)) throw new Error('Sefaria не вернула список комментариев');
   return links.flatMap((raw: unknown) => {
@@ -30,8 +51,7 @@ export function sourceComments(links: unknown, tractate: string, refs: string[])
     if (!anchor.startsWith(tractate + ' ') || !anchor.slice(tractate.length + 1).match(anchorPattern)) {
       throw new Error('Не удалось определить привязку комментария Sefaria: ' + ref);
     }
-    const bold = typeof link.he === 'string' ? link.he.match(/<b[^>]*>([\s\S]*?)<\/b>/i)?.[1] : undefined;
-    const dibur = sourceText(bold || text).split(/\s[-–—]\s/)[0].replace(/:$/, '').trim();
+    const dibur = diburOf(link.he, text);
     return refs.filter(base => anchorIncludes(anchor, tractate, base)).map(base => ({base, commentator: commentator as 'Rashi' | 'Tosafot', ref, text, dibur}));
   }).filter((item, index, all) => all.findIndex(x => x.base === item.base && x.ref === item.ref) === index);
 }

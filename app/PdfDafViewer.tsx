@@ -34,6 +34,9 @@ function loadPdfJs() {
   });
 }
 
+// The highlight band of a line, as a share of the line's box (0 = its top, 1 = the baseline).
+const HIGHLIGHT_TOP = .48, HIGHLIGHT_BOTTOM = 1.04;
+
 function lineRects(words: WordRect[]) {
   const rectangles: TextRect[] = [];
   Array.from(new Set(words.map((word) => word.line))).forEach((line) => {
@@ -46,7 +49,9 @@ function lineRects(words: WordRect[]) {
       const top = Math.min(...group.map((word) => word.top));
       const bottom = Math.max(...group.map((word) => word.top + word.height));
       const fullHeight = bottom - top;
-      rectangles.push({ left, top: top + fullHeight * .48, width: right - left, height: fullHeight * .46 });
+      // The band reaches the baseline (and a hair below it for round letters), so ordinary letters are covered whole;
+      // the tails of final letters (ן ך ף ץ) and the tops of tall ones (ל) stay outside, as the reader asked.
+      rectangles.push({ left, top: top + fullHeight * HIGHLIGHT_TOP, width: right - left, height: fullHeight * (HIGHLIGHT_BOTTOM - HIGHLIGHT_TOP) });
       group = [];
     };
     row.forEach((word) => {
@@ -318,7 +323,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           const top = Math.min(first.y, second.y), bottom = Math.max(first.y, second.y);
           return bottom > 0 && top < viewport.height;
         };
-        const makeWords = (filter: (item: typeof items[number]) => boolean) => items
+        const makeTokens = (filter: (item: typeof items[number]) => boolean) => items
           .filter(filter)
           .flatMap((item) => {
             const p1 = toViewport(item.transform[4], item.transform[5]);
@@ -329,9 +334,13 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
               width: Math.max(2, width * (match[0].length / item.str.length)), height,
               word: decodeWord(match[0]), line: Math.round(item.transform[5] / 5), font: item.fontName,
             }));
-          })
+          });
+        const makeWords = (filter: (item: typeof items[number]) => boolean) => makeTokens(filter)
           .filter((word) => normalizeHebrew(word.word))
           .sort((first, second) => second.line - first.line || second.left - first.left);
+        // Точки и двоеточия в строках комментария не ищутся, но оставляют щель между словами («ארבעה ראשי שנים. למלכים.»): без них строка
+        // рвётся на фрагменты по порогу щели, и дибур из нескольких слов оказывается в разных колонках. Они работают как «заполнители».
+        const makeMarks = (filter: (item: typeof items[number]) => boolean) => makeTokens(filter).filter((word) => /^[.:;,׃]+$/.test(word.word));
         // The Vilna Gemara column is not rectangular: it widens and narrows around
         // Rashi and Tosafot. Identify its typeface first, then retain its real geometry.
         const gemaraFontScores = new Map<string, number>();
@@ -375,7 +384,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const sizes = commentarySizes(items.filter(isOnPage).flatMap((item) => Array.from(item.str.matchAll(/\S+/g)).map((match) => ({ word: decodeWord(match[0]), height: item.height, font: item.fontName }))), [...commentary, ...neighborComments], gemaraFont);
         // (the sizes read from the sheet, and also the usual band between the notes and the Gemara)
         const isCommentarySize = (item: typeof items[number]) => (item.fontName !== gemaraFont && sizes.has(sizeOf(item.height))) || (item.height >= 9.5 && item.height < gemaraHeight - 1 && !(item.height >= 11.8 && item.fontName === gemaraFont));
-        const commentaryColumns = splitColumns(makeWords((item) => isOnPage(item) && (isCommentarySize(item) || (item.height > gemaraHeight + .4 && item.height < gemaraHeight + 4.5 && item.fontName !== gemaraFont))), 3.5 * zoom, 7 * zoom, makeWords((item) => isOnPage(item) && item.height < 9.5 && !isCommentarySize(item)));
+        const isCommentaryText = (item: typeof items[number]) => isOnPage(item) && (isCommentarySize(item) || (item.height > gemaraHeight + .4 && item.height < gemaraHeight + 4.5 && item.fontName !== gemaraFont));
+        const commentaryColumns = splitColumns(makeWords(isCommentaryText), 3.5 * zoom, 7 * zoom, [...makeWords((item) => isOnPage(item) && item.height < 9.5 && !isCommentarySize(item)), ...makeMarks(isCommentaryText)]);
         let locatedBlocks: Record<string, LocatedBlock> = {}, locatedCommentary: Record<string, LocatedBlock> = {}, locatedZones: Array<TextRect & { ref: string }> = [], mappingError = "", mappingNotice = "";
         try {
           const kept = alignCache.current;
