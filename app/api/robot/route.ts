@@ -7,9 +7,10 @@ import { pageIdentity } from '../../batchSources';
 import type { AssetFetcher } from '../../batchSources';
 import { loadPageUnits } from '../../pageUnits';
 import { perakimOf, perekOf } from '../../perakim';
-import { planPage, planPerek, planSelected, submitAnswers, taskForSelection } from '../../robotService';
+import { planPage, planPerek, findNextWork, planSelected, submitAnswers, taskForSelection } from '../../robotService';
 import { DEFAULT_LIMITS, linkGroups, mergeLinkGroups, perekPages, savedLinkGroups } from '../../robotPlan';
 import { sourceIndex } from '../../sourceIndex';
+import { TRACTATES } from '../../talmudCatalog';
 import { cancelQueued, cancelQueuedByRefs, mapStates, peekTask, taskById, releaseByRefs, releaseClaimed, retryFailed, tasksForRefs, toFirstRefs } from '../../../db/robotTaskStore';
 
 // Задания для ChatGPT и черновики РОБОТА — только админу.
@@ -106,6 +107,11 @@ export async function POST(request: Request) {
     if (action === 'answer') {
       if (typeof input.answer !== 'string' || !input.answer.trim()) throw new BatchError('Вставьте ответ ChatGPT');
       return Response.json(await submitAnswers(env.DB, (t, p) => loadPageUnits(env.DB, t, p, assetFetcher(request)), tractate, input.answer), noStore);
+    }
+    if (action === 'nextWork') {
+      // ближайший перек с работой: дальше в этом трактате, затем следующие трактаты по списку, по кругу
+      const catalog = TRACTATES.map((t) => ({ name: t.sefaria, label: t.ru, perakim: perakimOf(t.sefaria), pages: sourceIndex.tractates[t.sefaria]?.pages ?? {} }));
+      return Response.json({ found: await findNextWork(env.DB, catalog, tractate, Number.isInteger(input.perek) ? input.perek as number : 0) }, noStore);
     }
     if (action === 'queue') return Response.json({ perakim: perakimOf(tractate), pages: sourceIndex.tractates[tractate]?.pages ?? {}, ...(await mapStates(env.DB, tractate)) }, noStore);
     throw new BatchError('Неизвестное действие');

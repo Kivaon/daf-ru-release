@@ -1,5 +1,5 @@
 // Подготовка заданий по переку и приём ответа бота. Источники статей подаются снаружи (load), чтобы логику можно было проверять без сети.
-import { createTask, createTaskId, detachFromQueued, finishTask, queuedRefs, settleRefs, taskById, tasksForRefs, type TaskRow } from "../db/robotTaskStore.ts";
+import { createTask, createTaskId, detachFromQueued, finishTask, mapStates, queuedRefs, settleRefs, taskById, tasksForRefs, type RefState, type TaskRow } from "../db/robotTaskStore.ts";
 import { saveRobotDraft, takenRefs } from "../db/robotStore.ts";
 import { DEFAULT_LIMITS, inPerek, packUnits, pageOfRef, perekPages, type PackLimits, type Perek } from "./robotPlan.ts";
 import { readRobotResponse, robotTask } from "./robotModel.ts";
@@ -172,4 +172,19 @@ async function rebuildText(load: LoadUnits, tractate: string, remaining: string[
   const units = new Map<string, Unit>();
   for (const page of [...new Set(remaining.map(pageOfRef))]) for (const unit of await load(tractate, page)) if (remaining.includes(unit.parts[0].ref)) units.set(unit.parts[0].ref, unit);
   return robotTask(tractate, remaining.map((ref) => units.get(ref)).filter((unit): unit is Unit => !!unit));
+}
+
+export type WorkCatalogItem = { name: string; label: string; perakim: Perek[]; pages: Record<string, string[]> };
+/** Ближайший перек, где ещё есть работа (реплики не в черновиках и не утверждены): дальше в этом трактате, затем следующие трактаты по списку, по кругу с начала списка. null — работы нет нигде. */
+export async function findNextWork(db: D1Database, catalog: WorkCatalogItem[], tractate: string, perek: number): Promise<{ tractate: string; label: string; perek: Perek } | null> {
+  const start = catalog.findIndex((item) => item.name === tractate);
+  if (start < 0) return null;
+  const cache = new Map<string, Record<string, RefState>>();
+  const statesOf = async (name: string) => { let states = cache.get(name); if (!states) { states = (await mapStates(db, name)).states; cache.set(name, states); } return states; };
+  const hasWork = async (item: WorkCatalogItem, p: Perek) => { const states = await statesOf(item.name); return Object.values(item.pages).flat().some((ref) => inPerek(p, ref) && states[ref] !== 'a' && states[ref] !== 'd'); };
+  const order: { item: WorkCatalogItem; p: Perek }[] = [];
+  for (let k = 0; k < catalog.length; k++) { const item = catalog[(start + k) % catalog.length]; for (const p of item.perakim) if (!(k === 0 && p.n <= perek)) order.push({ item, p }); }
+  for (const p of catalog[start].perakim) if (p.n <= perek) order.push({ item: catalog[start], p }); // по кругу: начало этого трактата
+  for (const { item, p } of order) if (await hasWork(item, p)) return { tractate: item.name, label: item.label, perek: p };
+  return null;
 }

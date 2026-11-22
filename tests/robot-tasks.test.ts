@@ -3,7 +3,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { cancelQueued, cancelQueuedByRefs, releaseByRefs, retryFailed, claimTask, claimedTask, createTask, MAX_ATTEMPTS, mapStates, queuedRefs, releaseClaimed, releaseTask, taskSummary } from "../db/robotTaskStore.ts";
-import { planPage, planPerek, planSelected, submitAnswers, submitTask, taskForSelection } from "../app/robotService.ts";
+import { findNextWork, type WorkCatalogItem, planPage, planPerek, planSelected, submitAnswers, submitTask, taskForSelection } from "../app/robotService.ts";
 import { inPerek, packUnits, perekPages, type Perek } from "../app/robotPlan.ts";
 import { botAuthorized } from "../app/robotAuth.ts";
 import { emptyDraft, type Unit } from "../app/batchModel.ts";
@@ -294,4 +294,24 @@ test("порции по 4 идут сквозь стороны: остаток �
   const { db: db2 } = database();
   const id = await planPage(db2, load, "Arakhin", [perek], "2a", 4, "2a:5");
   assert.deepEqual((await claimTask(db2, "m", new Date(), undefined, { id: id! }))?.refs, ["2a:5", "2b:1", "2b:2", "2b:3"]);
+});
+
+test("ближайший перек с работой: дальше в трактате, в следующих трактатах, по кругу", async () => {
+  const { db, sqlite } = database();
+  const p = (n: number, start: string, end: string): Perek => ({ n, he: "", en: "", start, end });
+  const catalog: WorkCatalogItem[] = [
+    { name: "Arakhin", label: "Арахин", perakim: [p(1, "2a:1", "2a:2"), p(2, "2b:1", "2b:2")], pages: { "2a": ["2a:1", "2a:2"], "2b": ["2b:1", "2b:2"] } },
+    { name: "Bekhorot", label: "Бехорот", perakim: [p(1, "2a:1", "2a:1")], pages: { "2a": ["2a:1"] } },
+  ];
+  const add = (tractate: string, ref: string, status: string) => sqlite.exec(`INSERT INTO articles (tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at,status) VALUES ('${tractate}','${ref}','Т','П','О','Р','u','n','n','${status}')`);
+  add("Arakhin", "2a:1", "published"); add("Arakhin", "2a:2", "published"); add("Arakhin", "2b:1", "draft");
+  assert.equal((await findNextWork(db, catalog, "Arakhin", 1))?.perek.n, 2); // 2b:2 ещё не сделана
+  add("Arakhin", "2b:2", "draft");
+  const next = await findNextWork(db, catalog, "Arakhin", 1);
+  assert.deepEqual([next?.tractate, next?.label, next?.perek.n], ["Bekhorot", "Бехорот", 1]); // дальше по списку трактатов
+  add("Bekhorot", "2a:1", "draft");
+  assert.equal(await findNextWork(db, catalog, "Arakhin", 2), null); // работы нигде нет
+  sqlite.exec("DELETE FROM articles WHERE tractate='Arakhin' AND ref='2a:1'");
+  const wrapped = await findNextWork(db, catalog, "Bekhorot", 1);
+  assert.deepEqual([wrapped?.tractate, wrapped?.perek.n], ["Arakhin", 1]); // по кругу с начала списка
 });
