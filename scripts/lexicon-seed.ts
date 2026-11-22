@@ -14,6 +14,8 @@ import { FORMULA_FILES } from "../app/formulas.ts";
 import { LEXICON_FILES } from "../app/lexicon.ts";
 
 type Kind = "word" | "abbr" | "term";
+/** Пакеты слов, ещё не проверенные: переносятся как черновики (после проверки — уже в базе, файлы остаются источником и копией). */
+const DRAFT_WORD_FILES = ["/lexicon/core-010.json", "/lexicon/core-011.json", "/lexicon/core-012.json"];
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 export function seedStatements(): { statements: string[]; counts: Record<Kind, number> } {
@@ -22,18 +24,23 @@ export function seedStatements(): { statements: string[]; counts: Record<Kind, n
   const seen = new Set<string>();
   const now = new Date().toISOString();
   const statements: string[] = [];
-  const add = (kind: Kind, entry: { id: string; review?: string }, source: string) => {
+  const add = (kind: Kind, entry: { id: string; review?: string }, source: string, forced?: "draft") => {
     const key = `${kind}|${entry.id}`;
     if (seen.has(key)) return;
     seen.add(key);
     counts[kind]++;
-    const status = kind === "term" && isDraftReview(entry.review) ? "draft" : "published";
+    const status = forced ?? (kind === "term" && isDraftReview(entry.review) ? "draft" : "published");
     statements.push(`INSERT INTO lexicon_entries (kind,id,payload_json,status,provider,author_user_id,source,created_at,updated_at) VALUES (${quote(kind)},${quote(entry.id)},${quote(JSON.stringify(entry))},${quote(status)},'РОБОТ','robot',${quote(source)},${quote(now)},${quote(now)}) ON CONFLICT(kind,id) DO NOTHING;`);
   };
   for (const path of LEXICON_FILES) {
     const file = JSON.parse(readFileSync(join(root, path), "utf8")) as { entries: { id: string }[] };
     const kind: Kind = path.includes("/abbr-") ? "abbr" : "word";
     for (const entry of file.entries) add(kind, entry, path.replace("/lexicon/", ""));
+  }
+  // Новые пакеты слов идут в базу черновиками: читателям скрыты, пока админ не опубликует (✎ → «Сохранить и опубликовать»)
+  for (const path of DRAFT_WORD_FILES) {
+    const file = JSON.parse(readFileSync(join(root, path), "utf8")) as { entries: { id: string }[] };
+    for (const entry of file.entries) add("word", entry, path.replace("/lexicon/", ""), "draft");
   }
   for (const path of FORMULA_FILES) {
     const file = JSON.parse(readFileSync(join(root, path), "utf8")) as { entries: { id: string; review?: string }[] };
