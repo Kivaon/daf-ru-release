@@ -12,34 +12,45 @@ export const sheetHref = (tractate: string, page: string, ref?: string) => `/?tr
 const order = (a: string, b: string) => { const key = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith("b") ? 1 : 0); return key(a) - key(b); };
 const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 
+const chain = <svg className="chain" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="9" height="5" rx="2.5" /><rect x="5.5" y="9" width="9" height="5" rx="2.5" /></svg>;
 /** Карта: перек → стороны → реплики. Одно нажатие выделяет реплику (Shift — диапазон), двойное открывает лист в отдельном окне. */
-export default function RobotMap({ tractate, perakim, pages, states, notes, perek, onPerek, highlight = [], selected, onSelect }: {
+export default function RobotMap({ tractate, perakim, pages, states, notes, perek, onPerek, highlight = [], selected, onSelect, links = [] }: {
   tractate: string; perakim: Perek[]; pages: Record<string, string[]>; states: Record<string, RefState>; notes: Record<string, string>; perek: number; onPerek: (n: number) => void;
   highlight?: string[]; selected: Set<string>; onSelect: (next: Set<string>) => void;
+  /** Фразы на двух листах: группы реплик, которые выделяются и переводятся вместе. */
+  links?: string[][];
 }) {
   const last = useRef<{ ref: string; at: number } | null>(null), anchor = useRef<string | null>(null);
-  const refsOf = (p: Perek) => Object.values(pages).flat().filter((ref) => inPerek(p, ref));
+  const partners = new Map<string, string[]>(), second = new Set<string>();
+  for (const group of links) { group.forEach((ref, index) => { partners.set(ref, group); if (index > 0) second.add(ref); }); }
+  /** Реплика вместе со всеми, с кем она сцеплена (выделяются только парой). */
+  const withPartners = (refs: string[]) => [...new Set(refs.flatMap((ref) => partners.get(ref) ?? [ref]))];
+  // перек считает сцепленную фразу один раз (по первой половинке)
+  const refsOf = (p: Perek) => Object.values(pages).flat().filter((ref) => inPerek(p, ref) && !second.has(ref));
   const sel = perakim.find((p) => p.n === perek);
   const selPages = sel ? Object.keys(pages).filter((page) => pages[page].some((ref) => inPerek(sel, ref))).sort(order) : [];
   const click = (ref: string, pageRefs: string[], shift: boolean) => {
-    const now = Date.now(), next = new Set(selected);
+    const now = Date.now(), next = new Set(selected), group = withPartners([ref]);
+    const flip = () => { if (next.has(ref)) group.forEach((item) => next.delete(item)); else group.forEach((item) => next.add(item)); };
     if (last.current?.ref === ref && now - last.current.at < 400) {
       // двойное нажатие: вернуть выделение, как было до первого нажатия, и открыть лист
-      if (next.has(ref)) next.delete(ref); else next.add(ref);
+      if (inPerek(sel!, ref)) flip();
       onSelect(next); last.current = null;
       window.open(sheetHref(tractate, pageOfRef(ref), ref), "_blank", "noopener");
       return;
     }
     last.current = { ref, at: now };
+    // реплики соседних переков показаны приглушённо: выделяются в своём переке, здесь только лист по двойному нажатию
+    if (!inPerek(sel!, ref)) return;
     const from = anchor.current && pageRefs.includes(anchor.current) ? pageRefs.indexOf(anchor.current) : -1;
-    if (shift && from >= 0) { const to = pageRefs.indexOf(ref); for (const item of pageRefs.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(item); }
-    else if (next.has(ref)) next.delete(ref); else next.add(ref);
+    if (shift && from >= 0) { const to = pageRefs.indexOf(ref); for (const item of withPartners(pageRefs.slice(Math.min(from, to), Math.max(from, to) + 1))) next.add(item); }
+    else flip();
     anchor.current = ref; onSelect(next);
   };
-  const toggleState = (refs: string[]) => { const next = new Set(selected); if (refs.every((ref) => next.has(ref))) refs.forEach((ref) => next.delete(ref)); else refs.forEach((ref) => next.add(ref)); onSelect(next); };
+  const toggleState = (list: string[]) => { const refs = withPartners(list), next = new Set(selected); if (refs.every((ref) => next.has(ref))) refs.forEach((ref) => next.delete(ref)); else refs.forEach((ref) => next.add(ref)); onSelect(next); };
   return <div className="robotMap">
     <div className="robotLegend">{STATES.map((item) => <span key={item.key}><i className={`rs rs-${item.key}`} />{item.label}</span>)}
-      <span><i className="rs rs-n cur" />точка — скопированное вами задание</span><span><i className="rs rs-n sel" />рамка — выделено</span></div>
+      <span><i className="rs rs-n cur" />точка — скопированное вами задание</span><span><i className="rs rs-n sel" />рамка — выделено</span><span><i className="rs rs-n">{chain}</i>цепочка — одна фраза на двух листах (выделяется вместе)</span><span><i className="rs rs-a out" />бледный — реплика соседнего перека</span></div>
     <p className="robotHint">Одно нажатие — выделить (Shift — диапазон), двойное — открыть лист в отдельном окне. Действие над выделенным появится ниже.</p>
     {perakim.map((p) => {
       const refs = refsOf(p), count = (key: RefState) => refs.filter((ref) => states[ref] === key).length;
@@ -50,7 +61,7 @@ export default function RobotMap({ tractate, perakim, pages, states, notes, pere
       </div>;
     })}
     {sel && <div className="robotPages">{selPages.map((page) => {
-      const refs = pages[page].filter((ref) => inPerek(sel, ref)), done = refs.filter((ref) => states[ref] === "a").length;
+      const all = pages[page], refs = all.filter((ref) => inPerek(sel, ref)), done = refs.filter((ref) => states[ref] === "a").length;
       return <div key={page} className={`robotTile${refs.some((ref) => highlight.includes(ref)) ? " cur" : ""}`}>
         <div className="robotTileHead">
           <a href={sheetHref(tractate, page)} target="_blank" rel="noopener" title={`Открыть лист ${page} в отдельном окне`}><b>{page}</b></a>
@@ -58,10 +69,10 @@ export default function RobotMap({ tractate, perakim, pages, states, notes, pere
             title={`Выделить все «${stateLabel(key)}» на ${page}: ${same.length}`} aria-label={`Выделить все «${stateLabel(key)}» на ${page}`} onClick={() => toggleState(same)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleState(same); } }}>✓</span> : null; })}</span>
           <small>{done}/{refs.length}</small>
         </div>
-        <div className="robotSquares">{chunk(refs, 10).map((row, r) => <div className="rsRow" key={r}>{chunk(row, 5).map((group, g) => <span className="rsGroup" key={g}>{group.map((ref) =>
-          <span key={ref} role="button" tabIndex={0} aria-pressed={selected.has(ref)} className={`rs rs-${states[ref] ?? "n"}${selected.has(ref) ? " sel" : ""}${highlight.includes(ref) ? " cur" : ""}`}
-            title={`${ref} · ${stateLabel(states[ref])}${notes[ref] ? ` — ${notes[ref]}` : ""}`} aria-label={`${ref}: ${stateLabel(states[ref])}`}
-            onClick={(event) => click(ref, refs, event.shiftKey)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); click(ref, refs, event.shiftKey); } }} />)}</span>)}</div>)}</div>
+        <div className="robotSquares">{chunk(all, 10).map((row, r) => <div className="rsRow" key={r}>{chunk(row, 5).map((group, g) => <span className="rsGroup" key={g}>{group.map((ref) =>
+          <span key={ref} role="button" tabIndex={0} aria-pressed={selected.has(ref)} className={`rs rs-${states[ref] ?? "n"}${selected.has(ref) ? " sel" : ""}${highlight.includes(ref) ? " cur" : ""}${inPerek(sel, ref) ? "" : " out"}`}
+            title={`${ref} · ${stateLabel(states[ref])}${inPerek(sel, ref) ? "" : " (соседний перек)"}${partners.has(ref) ? ` · сцеплена с ${partners.get(ref)!.filter((item) => item !== ref).join(", ")}` : ""}${notes[ref] ? ` — ${notes[ref]}` : ""}`} aria-label={`${ref}: ${stateLabel(states[ref])}`}
+            onClick={(event) => click(ref, refs, event.shiftKey)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); click(ref, refs, event.shiftKey); } }}>{partners.has(ref) ? chain : null}</span>)}</span>)}</div>)}</div>
       </div>;
     })}</div>}
   </div>;

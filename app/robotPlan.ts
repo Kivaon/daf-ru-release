@@ -29,3 +29,14 @@ export function packUnits(units: Unit[], limits: PackLimits = DEFAULT_LIMITS): U
   if (current.length) packs.push(current);
   return packs;
 }
+
+/** Группы сцепленных реплик: фраза, перешедшая с листа на лист, — одна статья из нескольких реплик (по порядку). */
+export function linkGroups(units: Unit[]): string[][] {
+  const seen = new Set<string>(), groups: string[][] = [];
+  for (const unit of units) {
+    if (unit.parts.length < 2) continue;
+    const refs = unit.parts.map((part) => part.ref), key = refs.join("+");
+    if (!seen.has(key)) { seen.add(key); groups.push(refs); }
+  }
+  return groups;
+}

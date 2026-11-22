@@ -260,3 +260,5 @@
 .robotPage button.robotFlash{background:#97c459;border-color:#5f8a2a;color:#15330a;transition:background .15s}
 .robotTileHead{display:flex;align-items:center;gap:6px}.robotTileHead small{float:none;margin-left:auto}.robotChips{display:flex;gap:4px;margin-left:6px}
 .rs.robotChip{width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;cursor:pointer;font-weight:700}.rs-d.robotChip{color:#fff}.rs-w.robotChip{color:#3a2400}.rs-q.robotChip{color:#B87500}
+
+.rs.out{opacity:.4;cursor:default!important}.rs .chain{position:absolute;inset:0;margin:auto;width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.7;pointer-events:none;color:#3a2400}.rs-a .chain,.rs-d .chain,.rs-e .chain{color:#fff}.rs-q .chain,.rs-n .chain{color:#7a4a00}

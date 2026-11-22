@@ -35,6 +35,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [linksByPerek, setLinksByPerek] = useState<Record<number, string[][]>>({});
   const card = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
@@ -46,6 +47,9 @@ export default function Pipeline({ tractate }: { tractate: string }) {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка"); }
   }, [tractate]);
   useEffect(() => { setCopied(null); setOutcomes([]); setSelected(new Set()); void reload(); }, [reload]);
+  // сцепленные фразы выбранного перека (фраза на двух листах): подгружаются отдельно и не задерживают карту
+  useEffect(() => { setLinksByPerek({}); }, [tractate]);
+  useEffect(() => { let live = true; if (!(perek in linksByPerek)) call<{ links: string[][] }>({ action: "links", tractate, perek }).then((data) => { if (live) setLinksByPerek((all) => ({ ...all, [perek]: data.links })); }).catch(() => undefined); return () => { live = false; }; }, [tractate, perek, linksByPerek]);
 
   const run = async (work: () => Promise<void>) => { setBusy(true); setMessage(""); try { await work(); } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка"); } finally { setBusy(false); } };
   const [flash, setFlash] = useState(false);
@@ -147,6 +151,9 @@ export default function Pipeline({ tractate }: { tractate: string }) {
   const pageList = Object.keys(pages).sort((a, b) => pageKey(a) - pageKey(b));
 
   const short = (refs: string[]) => refs.length > 6 ? `${refs.slice(0, 6).join(", ")} и ещё ${refs.length - 6}` : refs.join(", ");
+  // фраза на двух листах — одна статья: считаем статьи, а не половинки
+  const groupOf = new Map<string, string>(Object.values(linksByPerek).flat().flatMap((group) => group.map((ref) => [ref, group.join("+")] as const)));
+  const articleCount = (list: string[]) => new Set(list.map((ref) => groupOf.get(ref) ?? ref)).size;
   function renderActions() {
     if (groups.size > 1) return <>
       <p><b>Выбраны реплики в разных состояниях.</b> Действие можно применить только к одному состоянию. Оставить только:</p>
@@ -158,12 +165,12 @@ export default function Pipeline({ tractate }: { tractate: string }) {
       q: () => <><button disabled={busy} onClick={() => copySelected()}>Скопировать задание</button>{" "}<button disabled={busy} onClick={() => void apply("unqueue", (d) => `Убрано заданий из очереди: ${d.tasks}.`, "Убрать из очереди задания, в которые входят выбранные реплики? Задание убирается целиком, реплики станут «не подготовлено».")}>Убрать из очереди</button></>,
       w: () => <button disabled={busy} onClick={() => void apply("release", (d) => `Возвращено в очередь заданий: ${d.tasks}.`)}>Вернуть в очередь</button>,
       e: () => <button disabled={busy} onClick={() => void apply("retry", (d) => `Поставлено на повтор заданий: ${d.tasks}.`)}>Повторить (поставить в очередь)</button>,
-      d: () => <><button disabled={busy} onClick={() => void apply("approve", (d) => `Опубликовано реплик: ${d.done}.`, `Утвердить и опубликовать ${refs.length} реплик? Статьи станут видны всем читателям сайта, письмо о готовой статье уйдёт.`)}>Утвердить и опубликовать</button>{" "}
-        <button disabled={busy} onClick={() => void apply("reject", (d) => `Черновиков удалено: ${d.done}. Реплики снова «не подготовлено».`, `Отклонить ${refs.length} черновиков? Они будут удалены, реплики вернутся в «не подготовлено».`)}>Отклонить и удалить черновик</button></>,
+      d: () => <><button disabled={busy} onClick={() => void apply("approve", (d) => `Опубликовано реплик: ${d.done}.`, `Утвердить и опубликовать статей: ${articleCount(refs)}? Статьи станут видны всем читателям сайта, письмо о готовой статье уйдёт.`)}>Утвердить и опубликовать</button>{" "}
+        <button disabled={busy} onClick={() => void apply("reject", (d) => `Черновиков удалено: ${d.done}. Реплики снова «не подготовлено».`, `Отклонить черновиков: ${articleCount(refs)}? Они будут удалены, реплики вернутся в «не подготовлено».`)}>Отклонить и удалить черновик</button></>,
       a: () => <span className="robotHint">Уже опубликовано. Правка — на листе (двойное нажатие).</span>,
     };
     return <>
-      <p>Выбрано <b>{refs.length}</b>: {short(refs)} — {stateLabel(kind === "n" ? undefined : kind as RefState)}.</p>
+      <p>Выбрано статей: <b>{articleCount(refs)}</b>{articleCount(refs) !== refs.length ? ` (реплик ${refs.length})` : ""}: {short(refs)} — {stateLabel(kind === "n" ? undefined : kind as RefState)}.</p>
       <p>{verb[kind]()}{" "}{refs.length === 1 && <a href={sheetHref(tractate, refPage(refs[0]), refs[0])} target="_blank" rel="noopener">Открыть на листе</a>}{" "}<button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
   }
   return <section className="robotPipeline">
@@ -176,7 +183,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
       <button disabled={busy} onClick={() => void releaseAll()}>Вернуть взятые в очередь</button>
     </div>
     {message && <p className="robotMessage" role="status">{message}</p>}
-    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} highlight={copied?.refs ?? []} selected={selected} onSelect={setSelected} />}
+    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} highlight={copied?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} />}
     {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
 
     <div className="robotStep" ref={card}>

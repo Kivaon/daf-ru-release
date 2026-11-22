@@ -8,7 +8,7 @@ import type { AssetFetcher } from '../../batchSources';
 import { loadPageUnits } from '../../pageUnits';
 import { perakimOf, perekOf } from '../../perakim';
 import { planPage, planPerek, planSelected, submitAnswers, taskForSelection } from '../../robotService';
-import { DEFAULT_LIMITS } from '../../robotPlan';
+import { DEFAULT_LIMITS, linkGroups, perekPages } from '../../robotPlan';
 import { sourceIndex } from '../../sourceIndex';
 import { cancelQueued, cancelQueuedByRefs, mapStates, peekTask, taskById, releaseByRefs, releaseClaimed, retryFailed, tasksForRefs, toFirstRefs } from '../../../db/robotTaskStore';
 
@@ -75,6 +75,14 @@ export async function POST(request: Request) {
       const int = (value: unknown, min: number, max: number, fallback: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max ? value as number : fallback;
       const limits = { maxArticles: int(input.maxArticles, 1, 12, DEFAULT_LIMITS.maxArticles), maxChars: int(input.maxChars, 500, 30000, DEFAULT_LIMITS.maxChars) };
       return Response.json(await planPerek(env.DB, load, tractate, perek, pages, from, limits), noStore);
+    }
+    if (action === 'links') {
+      // сцепленные реплики перека (фраза на двух листах): для значков на карте; сторона за стороной, чтобы не перегружать загрузку
+      const { perek, pages: all } = perekOf(tractate, input.perek), pages = perekPages(perek, all);
+      const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
+      const units = [];
+      for (let at = 0; at < pages.length; at += 4) units.push(...(await Promise.all(pages.slice(at, at + 4).map((page) => load(tractate, page)))).flat());
+      return Response.json({ links: linkGroups(units) }, noStore);
     }
     if (action === 'next') {
       // «Скопировать задание»: ничего не занимается и не берётся; следующее ждущее после уже скопированного (after), по кругу
