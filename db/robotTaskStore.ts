@@ -175,10 +175,16 @@ export async function toFirstRefs(db: D1Database, tractate: string, refs: string
   return [...out];
 }
 
-/** Следующее ждущее задание (без взятия): после `after`, по кругу; perek — только этот перек. Для кнопки «Скопировать задание». */
-export async function peekTask(db: D1Database, tractate: string, perek: number | null, after = 0): Promise<TaskRow | null> {
-  const query = (from: number) => db.prepare("SELECT * FROM robot_tasks WHERE status='queued' AND tractate=? AND (? IS NULL OR perek=?) AND id>? ORDER BY id LIMIT 1").bind(tractate, perek, perek, from).first<Raw>();
-  const row = (await query(after)) ?? (after > 0 ? await query(0) : null);
+/** Позиция реплики вида «3b:12» в трактате (для порядка заданий по листам, а не по номеру задания). */
+const refKey = (ref: string) => { const m = ref.match(/^(\d+)([ab]):(\d+)$/); return m ? (Number(m[1]) * 2 + (m[2] === 'b' ? 1 : 0)) * 1000 + Number(m[3]) : 0; };
+/** Следующее ждущее задание (без взятия) в порядке листов: первое после реплики afterRef, по кругу; perek — только этот перек. Для кнопки «Следующее задание». */
+export async function peekTask(db: D1Database, tractate: string, perek: number | null, afterRef?: string): Promise<TaskRow | null> {
+  const rows = (await db.prepare("SELECT id,refs_json FROM robot_tasks WHERE status='queued' AND tractate=? AND (? IS NULL OR perek=?)").bind(tractate, perek, perek).all<{ id: number; refs_json: string }>()).results
+    .map((row) => ({ id: row.id, key: refKey((JSON.parse(row.refs_json) as string[])[0] ?? '') })).sort((a, b) => a.key - b.key || a.id - b.id);
+  const after = afterRef ? refKey(afterRef) : 0;
+  const pick = rows.find((row) => row.key > after) ?? rows[0];
+  if (!pick) return null;
+  const row = await db.prepare('SELECT * FROM robot_tasks WHERE id=?').bind(pick.id).first<Raw>();
   return row ? read(row) : null;
 }
 export async function taskById(db: D1Database, id: number): Promise<TaskRow | null> {

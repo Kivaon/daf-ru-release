@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import RobotMap, { STATES, sheetHref, stateLabel, type RefState } from "./RobotMap";
+import { inPerek } from "../robotPlan";
 
 type Perek = { n: number; he: string; en: string; start: string; end: string };
 type Copied = { id: number; perek: number; page: string; refs: string[]; text: string };
@@ -115,7 +116,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
         data = await call<AnswerData>({ action: "answer", tractate, answer });
         setOutcomes(data.results); setManual("");
         if (!auto || !data.saved) throw new Error("");
-        const following = await call<{ task: Copied | null }>({ action: "next", tractate, perek, after: copied?.id ?? 0 });
+        const following = await call<{ task: Copied | null }>({ action: "next", tractate, perek, after: copied?.refs[0] });
         if (!following.task) { note = " Ждущих заданий больше нет."; throw new Error(""); }
         next = following.task; return following.task.text;
       } catch (error) { if (!data) failure = error instanceof Error ? error.message : "Ошибка"; throw error; }
@@ -137,6 +138,12 @@ export default function Pipeline({ tractate }: { tractate: string }) {
     if (!text.trim()) throw new Error("Буфер пуст: сначала скопируйте ответ ChatGPT.");
     return text;
   };
+  // что именно возьмёт кнопка: ждущее задание перека по порядку листов, после последнего скопированного
+  const waiting = Object.keys(pages).sort((a, b) => pageKey(a) - pageKey(b)).flatMap((page) => pages[page]).filter((ref) => states[ref] === "q" && (perakim.find((p) => p.n === perek) ? inPerek(perakim.find((p) => p.n === perek)!, ref) : true));
+  const afterKey = copied ? pageKey(refPage(copied.refs[0])) * 1000 + Number(copied.refs[0].split(":")[1]) : 0;
+  const key = (ref: string) => pageKey(refPage(ref)) * 1000 + Number(ref.split(":")[1]);
+  const upcoming = waiting.find((ref) => key(ref) > afterKey) ?? waiting[0];
+  const nextLabel = upcoming ? `Следующее задание (с ${upcoming})` : "Следующее задание (ждущих нет)";
   const pageList = Object.keys(pages).sort((a, b) => pageKey(a) - pageKey(b));
 
   const short = (refs: string[]) => refs.length > 6 ? `${refs.slice(0, 6).join(", ")} и ещё ${refs.length - 6}` : refs.join(", ");
@@ -174,8 +181,8 @@ export default function Pipeline({ tractate }: { tractate: string }) {
 
     <div className="robotStep" ref={card}>
       <h2>1. Задание для ChatGPT</h2>
-      <p>Нажмите «Следующее задание»: его текст попадёт в буфер обмена, останется вставить в ChatGPT. Ничего не блокируется, ответ принимается по ссылкам статей.</p>
-      <p><button disabled={busy} onClick={() => copyNext({ action: "next", perek, after: copied?.id ?? 0 })}>{copied ? "Следующее задание" : "Первое задание перека"}</button>{" "}
+      <p>Кнопка берёт ближайшее ждущее задание выбранного перека (по порядку листов, после последнего скопированного) и кладёт его текст в буфер обмена: останется вставить в ChatGPT. Ничего не блокируется, ответ принимается по ссылкам статей.</p>
+      <p><button disabled={busy} onClick={() => copyNext({ action: "next", perek, after: copied?.refs[0] })}>{nextLabel}</button>{" "}
         <label><input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} /> после сохранения ответа само класть следующее задание в буфер</label></p>
       {copied && <div className="robotCurrent">
         <p><b>Задание № {copied.id}</b> · сторона {copied.page} · реплики <b>{copied.refs.join(", ")}</b> <small>(на карте — точки)</small></p>

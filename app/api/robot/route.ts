@@ -88,7 +88,7 @@ export async function POST(request: Request) {
         const task = made === null ? null : await taskById(env.DB, made);
         return Response.json(task ? { task: toTask(task) } : { task: null, reason: 'На этой стороне нет свободных статей: всё уже переведено, в черновиках или в очереди.' }, noStore);
       }
-      const task = await peekTask(env.DB, tractate, Number.isInteger(input.perek) ? input.perek as number : null, Number.isInteger(input.after) ? input.after as number : 0);
+      const task = await peekTask(env.DB, tractate, Number.isInteger(input.perek) ? input.perek as number : null, typeof input.after === 'string' && /^\d+[ab]:\d+$/.test(input.after) ? input.after : undefined);
       return Response.json(task ? { task: toTask(task) } : { task: null, reason: 'В очереди этого перека нет ждущих заданий.' }, noStore);
     }
     if (action === 'answer') {

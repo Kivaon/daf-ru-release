@@ -81,17 +81,17 @@ test("подготовка по переку: фильтры, без дубле�
   const load = async (_t: string, page: string) => pages[page] ?? [];
   sqlite.exec("INSERT INTO articles (tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at,status) VALUES ('Arakhin','2a:2','Т','П','О','Редактор','u1','n','n','published')");
   const first = await planPerek(db, load, "Arakhin", perek, allPages, 0, { maxArticles: 3, maxChars: 99999 });
-  // 2a: свободны 2a:1, 2a:3, 2a:4 → одна порция; 2b: 2a:4+2b:1 начинается не здесь (пропуск), 2b:2 → задание; 7b: 7b:13, 7b:14
-  assert.equal(first.next, 6);
+  // порции сквозные: остаток 2b:2 не создаётся отдельно, а добирается статьями 7b
+  assert.equal(first.next, 1);
   const second = await planPerek(db, load, "Arakhin", perek, allPages, first.next!, { maxArticles: 3, maxChars: 99999 });
   assert.equal(second.next, null);
   const all = sqlite.prepare("SELECT page,refs_json FROM robot_tasks ORDER BY id").all().map((r) => ({ ...(r as object) }));
-  assert.deepEqual(all, [{ page: "2a", refs_json: '["2a:1","2a:3","2a:4"]' }, { page: "2b", refs_json: '["2b:2"]' }, { page: "7b", refs_json: '["7b:13","7b:14"]' }]);
+  assert.deepEqual(all, [{ page: "2a", refs_json: '["2a:1","2a:3","2a:4"]' }, { page: "2b", refs_json: '["2b:2","7b:13","7b:14"]' }]);
   const again = await planPerek(db, load, "Arakhin", perek, allPages, 0, { maxArticles: 3, maxChars: 99999 });
   assert.equal(again.tasks, 0);
-  assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_tasks").get() as { n: number }).n, 3);
-  assert.deepEqual((await taskSummary(db, "Arakhin")).map((r) => `${r.page}:${r.status}:${r.tasks}`), ["2a:queued:1", "2b:queued:1", "7b:queued:1"]);
-  assert.equal(await cancelQueued(db, "Arakhin", 1), 3);
+  assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_tasks").get() as { n: number }).n, 2);
+  assert.deepEqual((await taskSummary(db, "Arakhin")).map((r) => `${r.page}:${r.status}:${r.tasks}`), ["2a:queued:1", "2b:queued:1"]);
+  assert.equal(await cancelQueued(db, "Arakhin", 1), 2);
   assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_task_units").get() as { n: number }).n, 0);
 });
 
@@ -237,13 +237,15 @@ test("ответ без задания: статьи находятся по ref
   assert.equal((await submitAnswers(db, load, "Arakhin", "не JSON")).results[0].ok, false);
 });
 
-test("следующее задание без взятия: по кругу после уже скопированного", async () => {
+test("следующее задание без взятия: по порядку листов, по кругу после уже скопированного", async () => {
   const { db } = database();
-  for (const [i, ref] of ["2a:1", "2a:2", "2a:3"].entries()) await createTask(db, { tractate: "Arakhin", perek: 1, page: "2a", refs: [ref], taskText: `T${i}` });
-  assert.equal((await peekTask(db, "Arakhin", 1, 0))?.taskText, "T0");
-  assert.equal((await peekTask(db, "Arakhin", 1, 1))?.taskText, "T1");
-  assert.equal((await peekTask(db, "Arakhin", 1, 3))?.taskText, "T0"); // круг
-  assert.equal(await peekTask(db, "Arakhin", 2, 0), null);
+  // номера заданий не совпадают с порядком листов (как после перенарезки)
+  for (const [text, ref] of [["T5", "2a:5"], ["T1", "2a:1"], ["T9", "2b:2"]]) await createTask(db, { tractate: "Arakhin", perek: 1, page: ref.split(":")[0], refs: [ref], taskText: text });
+  assert.equal((await peekTask(db, "Arakhin", 1))?.taskText, "T1");
+  assert.equal((await peekTask(db, "Arakhin", 1, "2a:1"))?.taskText, "T5");
+  assert.equal((await peekTask(db, "Arakhin", 1, "2a:5"))?.taskText, "T9");
+  assert.equal((await peekTask(db, "Arakhin", 1, "2b:2"))?.taskText, "T1"); // круг
+  assert.equal(await peekTask(db, "Arakhin", 2), null);
 });
 
 test("ручное задание с указанной реплики", async () => {
@@ -272,4 +274,24 @@ test("копирование по выделению: ровно выбранн�
   // нельзя: статья уже сделана / слишком много
   sqlite.exec("INSERT INTO articles (tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at,status) VALUES ('Arakhin','2a:1','Т','П','О','Р','u','n','n','draft')");
   assert.match((await taskForSelection(db, load, "Arakhin", [perek], ["2a:1"])).reason!, /уже сделанные/);
+});
+
+test("порции по 4 идут сквозь стороны: остаток стороны добирается следующей", async () => {
+  const { db, sqlite } = database();
+  const pages: Record<string, Unit[]> = { "2a": ["2a:1", "2a:2", "2a:3", "2a:4", "2a:5"].map((ref) => unit("אמר", ref)), "2b": ["2b:1", "2b:2", "2b:3", "2b:4"].map((ref) => unit("אמר", ref)) };
+  const load = async (_t: string, page: string) => pages[page] ?? [];
+  const limits = { maxArticles: 4, maxChars: 99999 };
+  let next: number | null = 0;
+  while (next !== null) next = (await planPerek(db, load, "Arakhin", perek, allPages, next, limits)).next;
+  assert.deepEqual(sqlite.prepare("SELECT page,refs_json FROM robot_tasks ORDER BY id").all().map((r) => `${(r as { page: string }).page} ${(r as { refs_json: string }).refs_json}`),
+    ['2a ["2a:1","2a:2","2a:3","2a:4"]', '2a ["2a:5","2b:1","2b:2","2b:3"]', '2b ["2b:4"]']);
+  // ответ по статье следующей стороны сокращает задание, начатое на предыдущей
+  const result = await submitAnswers(db, load, "Arakhin", JSON.stringify([clean(answer(pages["2b"][0]))]));
+  assert.equal(result.saved, 1); assert.equal(result.shrunk, 1);
+  const task = sqlite.prepare("SELECT refs_json,task_text FROM robot_tasks WHERE refs_json LIKE '%2a:5%'").get() as { refs_json: string; task_text: string };
+  assert.equal(task.refs_json, '["2a:5","2b:2","2b:3"]'); assert.ok(!task.task_text.includes('"ref":"2b:1"') && task.task_text.includes('"ref":"2b:3"'));
+  // ручное задание на 4 статьи с 2a:5 добирает следующую сторону
+  const { db: db2 } = database();
+  const id = await planPage(db2, load, "Arakhin", [perek], "2a", 4, "2a:5");
+  assert.deepEqual((await claimTask(db2, "m", new Date(), undefined, { id: id! }))?.refs, ["2a:5", "2b:1", "2b:2", "2b:3"]);
 });

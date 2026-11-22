@@ -4,6 +4,7 @@ import { saveRobotDraft, takenRefs } from "../db/robotStore.ts";
 import { DEFAULT_LIMITS, inPerek, packUnits, pageOfRef, perekPages, type PackLimits, type Perek } from "./robotPlan.ts";
 import { readRobotResponse, robotTask } from "./robotModel.ts";
 import { parseModelResponse } from "./parseModelResponse.ts";
+import { pageIdentity } from "./batchSources.ts";
 import type { Unit } from "./batchModel.ts";
 
 export type LoadUnits = (tractate: string, page: string) => Promise<Unit[]>;
@@ -18,17 +19,28 @@ async function freeUnits(db: D1Database, load: LoadUnits, tractate: string, pere
 }
 
 export type PlanResult = { tasks: number; articles: number; skipped: number; total: number; next: number | null };
-/** Кладёт в очередь задания для сторон перека, начиная с индекса `from`; не больше MAX_PAGES_PER_CALL сторон за вызов. next — индекс для продолжения. */
+/** Кладёт в очередь задания для сторон перека, начиная с индекса `from`. Порции сквозные: остаток стороны добирается статьями следующей. Не больше MAX_PAGES_PER_CALL сторон за вызов (окно расширяется, пока остаток не соберётся). next — индекс стороны для продолжения. */
 export async function planPerek(db: D1Database, load: LoadUnits, tractate: string, perek: Perek, allPages: string[], from = 0, limits: PackLimits = DEFAULT_LIMITS): Promise<PlanResult> {
-  const pages = perekPages(perek, allPages), end = Math.min(pages.length, from + MAX_PAGES_PER_CALL);
-  const result: PlanResult = { tasks: 0, articles: 0, skipped: 0, total: 0, next: end < pages.length ? end : null };
-  for (const page of pages.slice(from, end)) {
-    const { free, total } = await freeUnits(db, load, tractate, perek, page);
-    result.total += total; result.skipped += total - free.length;
-    for (const pack of packUnits(free, limits)) {
-      const created = await createTask(db, { tractate, perek: perek.n, page, refs: pack.map((unit) => unit.parts[0].ref), taskText: robotTask(tractate, pack) });
-      if (created) { result.tasks++; result.articles += pack.length; } else result.skipped += pack.length;
-    }
+  const pages = perekPages(perek, allPages), perPage: { index: number; total: number; skipped: number }[] = [], collected: Unit[] = [];
+  let scanned = from;
+  const scan = async (to: number) => { for (; scanned < to; scanned++) { const { free, total } = await freeUnits(db, load, tractate, perek, pages[scanned]); perPage.push({ index: scanned, total, skipped: total - free.length }); collected.push(...free); } };
+  let end = Math.min(pages.length, from + MAX_PAGES_PER_CALL);
+  await scan(end);
+  let packs = packUnits(collected, limits), next: number | null = end < pages.length ? end : null;
+  while (next !== null && packs.length) {
+    const last = packs[packs.length - 1];
+    if (last.length >= limits.maxArticles) break;
+    const index = pages.indexOf(pageOfRef(last[0].parts[0].ref));
+    if (index > from) { packs = packs.slice(0, -1); next = index; break; } // неполный остаток соберётся со следующими сторонами
+    end = Math.min(pages.length, end + MAX_PAGES_PER_CALL); await scan(end);
+    packs = packUnits(collected, limits); next = end < pages.length ? end : null;
+  }
+  const result: PlanResult = { tasks: 0, articles: 0, skipped: 0, total: 0, next };
+  const upTo = next ?? pages.length;
+  for (const item of perPage) if (item.index < upTo) { result.total += item.total; result.skipped += item.skipped; }
+  for (const pack of packs) {
+    const created = await createTask(db, { tractate, perek: perek.n, page: pageOfRef(pack[0].parts[0].ref), refs: pack.map((unit) => unit.parts[0].ref), taskText: robotTask(tractate, pack) });
+    if (created) { result.tasks++; result.articles += pack.length; } else result.skipped += pack.length;
   }
   return result;
 }
@@ -64,13 +76,18 @@ export async function submitTask(db: D1Database, load: LoadUnits, task: TaskRow,
 
 /** Ручное задание: первые `count` свободных статей стороны (начиная с реплики fromRef, если задана) одним заданием (перек — по первой статье). Возвращает id или null, если свободных нет. */
 export async function planPage(db: D1Database, load: LoadUnits, tractate: string, perakim: Perek[], page: string, count: number, fromRef?: string): Promise<number | null> {
-  let own = (await load(tractate, page)).filter((unit) => pageOfRef(unit.parts[0].ref) === page);
-  // начиная со статьи, в которую входит реплика fromRef (ранее идущие пропускаются)
-  const start = fromRef ? own.findIndex((unit) => unit.parts.some((part) => part.ref === fromRef)) : -1;
-  if (start > 0) own = own.slice(start);
-  const taken = await takenRefs(db, tractate, own.flatMap((unit) => unit.parts.map((part) => part.ref)));
-  const queued = await queuedRefs(db, tractate, own.map((unit) => unit.parts[0].ref));
-  const chosen = own.filter((unit) => !unit.parts.some((part) => taken.has(part.ref)) && !queued.has(unit.parts[0].ref)).slice(0, count);
+  const chosen: Unit[] = [];
+  let current: string | null = page;
+  // свободные статьи стороны (начиная с fromRef); не хватает до count — добираются со следующих сторон
+  for (let hop = 0; current && hop < 3 && chosen.length < count; hop++) {
+    let own = (await load(tractate, current)).filter((unit) => pageOfRef(unit.parts[0].ref) === current);
+    const start = hop === 0 && fromRef ? own.findIndex((unit) => unit.parts.some((part) => part.ref === fromRef)) : -1;
+    if (start > 0) own = own.slice(start);
+    const taken = await takenRefs(db, tractate, own.flatMap((unit) => unit.parts.map((part) => part.ref)));
+    const queued = await queuedRefs(db, tractate, own.map((unit) => unit.parts[0].ref));
+    chosen.push(...own.filter((unit) => !unit.parts.some((part) => taken.has(part.ref)) && !queued.has(unit.parts[0].ref)).slice(0, count - chosen.length));
+    try { current = pageIdentity(tractate, current).next; } catch { current = null; }
+  }
   if (!chosen.length) return null;
   const perek = perakim.find((item) => inPerek(item, chosen[0].parts[0].ref))?.n ?? 0;
   return createTaskId(db, { tractate, perek, page, refs: chosen.map((unit) => unit.parts[0].ref), taskText: robotTask(tractate, chosen) });
@@ -89,11 +106,9 @@ export async function planSelected(db: D1Database, load: LoadUnits, tractate: st
   const queued = await queuedRefs(db, tractate, chosen.map((unit) => unit.parts[0].ref));
   const free = chosen.filter((unit) => !unit.parts.some((part) => taken.has(part.ref)) && !queued.has(unit.parts[0].ref));
   result.skipped += chosen.length - free.length;
-  const byPage = new Map<string, Unit[]>();
-  for (const unit of free) { const page = pageOfRef(unit.parts[0].ref); byPage.set(page, [...(byPage.get(page) ?? []), unit]); }
-  for (const [page, units] of byPage) for (const pack of packUnits(units, limits)) {
+  for (const pack of packUnits(free, limits)) {
     const perek = perakim.find((item) => inPerek(item, pack[0].parts[0].ref))?.n ?? 0;
-    if (await createTask(db, { tractate, perek, page, refs: pack.map((unit) => unit.parts[0].ref), taskText: robotTask(tractate, pack) })) { result.tasks++; result.articles += pack.length; } else result.skipped += pack.length;
+    if (await createTask(db, { tractate, perek, page: pageOfRef(pack[0].parts[0].ref), refs: pack.map((unit) => unit.parts[0].ref), taskText: robotTask(tractate, pack) })) { result.tasks++; result.articles += pack.length; } else result.skipped += pack.length;
   }
   return result;
 }
@@ -124,10 +139,7 @@ export async function submitAnswers(db: D1Database, load: LoadUnits, tractate: s
     if (await saveRobotDraft(db, tractate, unit, item.draft)) { out.saved++; savedFirst.push(unit.parts[0].ref); out.results.push({ ref: item.ref, ok: true }); }
     else out.results.push({ ref: item.ref, ok: false, error: 'Эта статья уже опубликована' });
   }
-  const settled = await settleRefs(db, tractate, savedFirst, async (task, remaining) => {
-    const left = (await load(task.tractate, task.page)).filter((unit) => remaining.includes(unit.parts[0].ref));
-    return robotTask(task.tractate, left);
-  });
+  const settled = await settleRefs(db, tractate, savedFirst, (task, remaining) => rebuildText(load, task.tractate, remaining));
   return { ...out, ...settled };
 }
 
@@ -148,9 +160,16 @@ export async function taskForSelection(db: D1Database, load: LoadUnits, tractate
   if (same) return { task: same, regrouped: false };
   const claimed = await tasksForRefs(db, tractate, firstRefs, 'claimed');
   if (claimed.length) return { task: null, reason: 'Часть выбранных статей сейчас у бота или GPT. Верните их в очередь и повторите.', regrouped: false };
-  await detachFromQueued(db, tractate, firstRefs, async (task, remaining) => robotTask(task.tractate, (await load(task.tractate, task.page)).filter((unit) => remaining.includes(unit.parts[0].ref))));
+  await detachFromQueued(db, tractate, firstRefs, (task, remaining) => rebuildText(load, task.tractate, remaining));
   const perek = perakim.find((item) => inPerek(item, firstRefs[0]))?.n ?? 0;
   const id = await createTaskId(db, { tractate, perek, page: pageOfRef(firstRefs[0]), refs: firstRefs, taskText: robotTask(tractate, chosen) });
   const task = id === null ? null : await taskById(db, id);
   return { task, reason: task ? undefined : 'Не удалось собрать задание.', regrouped: true };
+}
+
+/** Текст задания для оставшихся статей: задание может охватывать несколько сторон, поэтому берутся все стороны их первых реплик. */
+async function rebuildText(load: LoadUnits, tractate: string, remaining: string[]): Promise<string> {
+  const units = new Map<string, Unit>();
+  for (const page of [...new Set(remaining.map(pageOfRef))]) for (const unit of await load(tractate, page)) if (remaining.includes(unit.parts[0].ref)) units.set(unit.parts[0].ref, unit);
+  return robotTask(tractate, remaining.map((ref) => units.get(ref)).filter((unit): unit is Unit => !!unit));
 }
