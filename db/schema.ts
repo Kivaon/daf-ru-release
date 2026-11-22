@@ -67,3 +67,20 @@ export const userMailJobs = sqliteTable('user_mail_jobs', {
  nextAt:integer('next_at').notNull().default(0), attempts:integer('attempts').notNull().default(0),
  lease:text('lease'), messageId:text('message_id'), error:text('error'), createdAt:text('created_at').notNull(),
 });
+
+// Очередь заданий Робота. Задание — порция статей одной стороны листа; статья занята, пока лежит в robot_task_units.
+export const robotTasks = sqliteTable('robot_tasks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tractate: text('tractate').notNull(), perek: integer('perek').notNull(), page: text('page').notNull(),
+  refsJson: text('refs_json').notNull(), taskText: text('task_text').notNull(),
+  // queued — ждёт бота; claimed — бот взял (аренда lease_until); done — все статьи сохранены; failed — исчерпаны попытки
+  status: text('status', { enum: ['queued', 'claimed', 'done', 'failed'] }).notNull().default('queued'),
+  attempts: integer('attempts').notNull().default(0),
+  claimToken: text('claim_token'), leaseUntil: text('lease_until'), error: text('error'),
+  // ref первой части статьи → refs всех её частей (заполняется при первом чтении карты из текста задания)
+  partsJson: text('parts_json'),
+  createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
+});
+export const robotTaskUnits = sqliteTable('robot_task_units', {
+  tractate: text('tractate').notNull(), firstRef: text('first_ref').notNull(), taskId: integer('task_id').notNull(),
+}, (table) => [uniqueIndex('robot_task_units_ref').on(table.tractate, table.firstRef)]);

@@ -33,3 +33,13 @@ export function readRobotResponse(units: Unit[], raw: unknown): RobotResult[] {
   for (const unit of units) if (!seen.has(unit.id)) results.push({ ok: false, unitId: unit.id, ref: unit.parts[0].ref, error: "Статьи нет в ответе" });
   return results;
 }
+
+/** Части каждой статьи задания (ref первой части → refs всех частей), прочитанные из текста задания. Нужны карте: у составной статьи в очереди значится только первая часть. */
+export function taskPartRefs(taskText: string): Record<string, string[]> | null {
+  const start = taskText.indexOf("Статьи:\n"), end = taskText.indexOf("\nСхема одной статьи");
+  if (start < 0 || end < start) return null;
+  try {
+    const articles = JSON.parse(taskText.slice(start + "Статьи:\n".length, end)) as { ref: string; sources: { ref: string }[] }[];
+    return Object.fromEntries(articles.map((article) => [article.ref, article.sources.map((part) => part.ref)]));
+  } catch { return null; }
+}

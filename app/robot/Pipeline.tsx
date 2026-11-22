@@ -1,0 +1,207 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import RobotMap, { STATES, sheetHref, stateLabel, type RefState } from "./RobotMap";
+
+type Perek = { n: number; he: string; en: string; start: string; end: string };
+type Copied = { id: number; perek: number; page: string; refs: string[]; text: string };
+type AnswerData = { results: Outcome[]; saved: number; closed: number; shrunk: number };
+type Outcome = { ref: string; ok: boolean; error?: string };
+
+async function call<T>(body: unknown): Promise<T> {
+  const response = await fetch("/api/robot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+  const data = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error || "Не удалось выполнить запрос");
+  return data;
+}
+const refPage = (ref: string) => ref.split(":")[0];
+const pageKey = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith("b") ? 1 : 0);
+
+/** Робот: карта, общее «Задание» (из очереди перека или вручную по стороне), общий «Ответ». Одобрение черновиков — на листе или кнопкой стороны. */
+export default function Pipeline({ tractate }: { tractate: string }) {
+  const [perakim, setPerakim] = useState<Perek[]>([]);
+  const [pages, setPages] = useState<Record<string, string[]>>({});
+  const [states, setStates] = useState<Record<string, RefState>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [perek, setPerek] = useState(1);
+  const [maxArticles, setMaxArticles] = useState(3);
+  const [maxChars, setMaxChars] = useState(6000);
+  const [auto, setAuto] = useState(true);
+  const [copied, setCopied] = useState<Copied | null>(null);
+  const [manual, setManual] = useState("");
+  const [manualPage, setManualPage] = useState("");
+  const [manualCount, setManualCount] = useState(3);
+  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const card = useRef<HTMLDivElement>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      const data = await call<{ perakim: Perek[]; pages: Record<string, string[]>; states: Record<string, RefState>; notes: Record<string, string> }>({ action: "queue", tractate });
+      setPerakim(data.perakim); setPages(data.pages); setStates(data.states); setNotes(data.notes);
+      setPerek((n) => data.perakim.some((p) => p.n === n) ? n : data.perakim[0]?.n ?? 1);
+      setManualPage((page) => page in data.pages ? page : Object.keys(data.pages).sort((a, b) => pageKey(a) - pageKey(b))[0] ?? "");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка"); }
+  }, [tractate]);
+  useEffect(() => { setCopied(null); setOutcomes([]); setSelected(new Set()); void reload(); }, [reload]);
+
+  const run = async (work: () => Promise<void>) => { setBusy(true); setMessage(""); try { await work(); } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка"); } finally { setBusy(false); } };
+  const [flash, setFlash] = useState(false);
+  const [manualFrom, setManualFrom] = useState("");
+  /** Запись в буфер в момент клика: обещание текста отдаётся браузеру сразу, поэтому «жест пользователя» не теряется, пока идёт запрос к серверу. */
+  const writeClipboard = (text: string | Promise<string>): Promise<boolean> => {
+    const promise = Promise.resolve(text);
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) return navigator.clipboard.write([new ClipboardItem({ "text/plain": promise.then((value) => new Blob([value], { type: "text/plain" })) })]).then(() => true, () => false);
+    } catch { /* ниже запасной путь */ }
+    return promise.then((value) => navigator.clipboard.writeText(value)).then(() => true, () => false);
+  };
+  const copyCard = () => { if (!copied) return; void writeClipboard(copied.text).then((ok) => { if (ok) { setFlash(true); setTimeout(() => setFlash(false), 1800); setMessage(`Задание № ${copied.id} скопировано.`); } else setMessage("Браузер не дал записать в буфер: откройте «Показать текст» и скопируйте вручную."); }); };
+
+  const plan = () => run(async () => {
+    let from: number | null = 0, tasks = 0, articles = 0, skipped = 0;
+    while (from !== null) {
+      const part: { tasks: number; articles: number; skipped: number; next: number | null } = await call({ action: "plan", tractate, perek, from, maxArticles, maxChars });
+      tasks += part.tasks; articles += part.articles; skipped += part.skipped; from = part.next;
+      setMessage(`Готовим задания… создано ${tasks}`);
+    }
+    setMessage(tasks ? `Создано заданий: ${tasks} (статей ${articles}). Уже занятых пропущено: ${skipped}.` : `Новых заданий нет: всё уже в очереди, переведено или в черновиках (пропущено ${skipped}).`);
+    await reload();
+  });
+  const cancel = () => run(async () => {
+    if (!window.confirm("Убрать из очереди все ждущие задания этого перека? Взятые и готовые не затрагиваются.")) return;
+    const data = await call<{ cancelled: number }>({ action: "cancel", tractate, perek });
+    setMessage(`Убрано заданий: ${data.cancelled}.`); await reload();
+  });
+  const releaseAll = () => run(async () => {
+    if (!window.confirm("Вернуть в очередь все взятые задания этого перека? Если ответ по какому-то ещё готовится, его сохранение не пройдёт.")) return;
+    const data = await call<{ released: number }>({ action: "releaseAll", tractate, perek });
+    setMessage(`Возвращено в очередь: ${data.released}.`); await reload();
+  });
+  /** Получить задание (следующее ждущее, по выделению или по стороне вручную) и сразу положить в буфер. */
+  const copyNext = (body: Record<string, unknown>) => {
+    setBusy(true); setMessage("");
+    let task: Copied | null = null, failure = "", regrouped = false;
+    const text = (async () => {
+      try {
+        const data = await call<{ task: Copied | null; reason?: string; regrouped?: boolean }>({ tractate, ...body });
+        if (!data.task) throw new Error(data.reason ?? "Заданий нет.");
+        task = data.task; regrouped = !!data.regrouped; return data.task.text;
+      } catch (error) { failure = error instanceof Error ? error.message : "Ошибка"; throw error; }
+    })();
+    void writeClipboard(text).then(async (ok) => {
+      if (task) { setCopied(task); setMessage(ok ? `Задание № ${task.id} (${task.page}) скопировано в буфер.${regrouped ? " Выбранные статьи собраны в одно задание, прежние ждущие задания сокращены." : ""} Вставьте его в ChatGPT.` : `Задание № ${task.id} получено, но браузер не дал записать в буфер: нажмите «Скопировать» у карточки.`); card.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      else setMessage(failure || "Не удалось получить задание.");
+      await reload(); setBusy(false);
+    });
+  };
+  const chosen = [...selected].sort((a, b) => pageKey(refPage(a)) - pageKey(refPage(b)) || Number(a.split(":")[1]) - Number(b.split(":")[1]));
+  const groups = new Map<RefState | "n", string[]>();
+  for (const ref of chosen) { const key = states[ref] ?? "n"; groups.set(key, [...(groups.get(key) ?? []), ref]); }
+  const apply = (op: string, ok: (data: Record<string, number>) => string, confirm?: string) => run(async () => {
+    if (confirm && !window.confirm(confirm)) return;
+    const data = await call<Record<string, number>>({ action: "apply", op, tractate, refs: chosen });
+    setSelected(new Set()); setMessage(ok(data)); await reload();
+  });
+  const copySelected = () => copyNext({ action: "apply", op: "copy", refs: chosen });
+  /** Сохранить ответ; при успехе (если включено) сразу положить в буфер следующее задание — всё в одном клике, без нажатий клавиш. */
+  const answerFlow = (readAnswer: () => Promise<string>) => {
+    setBusy(true); setMessage("");
+    let data: AnswerData | null = null, next: Copied | null = null, failure = "", note = "";
+    const text = (async () => {
+      try {
+        const answer = await readAnswer();
+        data = await call<AnswerData>({ action: "answer", tractate, answer });
+        setOutcomes(data.results); setManual("");
+        if (!auto || !data.saved) throw new Error("");
+        const following = await call<{ task: Copied | null }>({ action: "next", tractate, perek, after: copied?.id ?? 0 });
+        if (!following.task) { note = " Ждущих заданий больше нет."; throw new Error(""); }
+        next = following.task; return following.task.text;
+      } catch (error) { if (!data) failure = error instanceof Error ? error.message : "Ошибка"; throw error; }
+    })();
+    void writeClipboard(text).then(async (ok) => {
+      if (!data) setMessage(failure);
+      else {
+        const failed = data.results.filter((item) => !item.ok).length;
+        let line = `Сохранено статей: ${data.saved}${failed ? `, с ошибками: ${failed}` : ""}. Черновики ждут вашего решения (синие квадраты).${note}`;
+        if (next) { setCopied(next); line += ok ? ` Следующее задание № ${next.id} (${next.page}) уже в буфере.` : ` Следующее задание № ${next.id} получено, но в буфер записать не удалось: нажмите «Скопировать».`; }
+        setMessage(line);
+      }
+      await reload(); setBusy(false);
+    });
+  };
+  const readClipboard = async () => {
+    let text = "";
+    try { text = await navigator.clipboard.readText(); } catch { throw new Error("Браузер не дал прочитать буфер: вставьте ответ в поле ниже."); }
+    if (!text.trim()) throw new Error("Буфер пуст: сначала скопируйте ответ ChatGPT.");
+    return text;
+  };
+  const pageList = Object.keys(pages).sort((a, b) => pageKey(a) - pageKey(b));
+
+  const short = (refs: string[]) => refs.length > 6 ? `${refs.slice(0, 6).join(", ")} и ещё ${refs.length - 6}` : refs.join(", ");
+  function renderActions() {
+    if (groups.size > 1) return <>
+      <p><b>Выбраны реплики в разных состояниях.</b> Действие можно применить только к одному состоянию. Оставить только:</p>
+      <p>{STATES.filter((item) => groups.has(item.key)).map((item) => <span key={item.key}><button disabled={busy} onClick={() => setSelected(new Set(groups.get(item.key)))}><i className={`rs rs-${item.key}`} /> {stateLabel(item.key === "n" ? undefined : item.key)} ({groups.get(item.key)!.length})</button>{" "}</span>)}
+        <button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
+    const [[kind, refs]] = [...groups.entries()];
+    const verb: Record<string, () => React.ReactNode> = {
+      n: () => <button disabled={busy} onClick={() => void apply("prepare", (d) => d.tasks ? `Создано заданий: ${d.tasks} (статей ${d.articles}). Пропущено: ${d.skipped}.` : `Новых заданий нет (пропущено ${d.skipped}).`)}>Подготовить задание</button>,
+      q: () => <><button disabled={busy} onClick={() => copySelected()}>Скопировать задание</button>{" "}<button disabled={busy} onClick={() => void apply("unqueue", (d) => `Убрано заданий из очереди: ${d.tasks}.`, "Убрать из очереди задания, в которые входят выбранные реплики? Задание убирается целиком, реплики станут «не подготовлено».")}>Убрать из очереди</button></>,
+      w: () => <button disabled={busy} onClick={() => void apply("release", (d) => `Возвращено в очередь заданий: ${d.tasks}.`)}>Вернуть в очередь</button>,
+      e: () => <button disabled={busy} onClick={() => void apply("retry", (d) => `Поставлено на повтор заданий: ${d.tasks}.`)}>Повторить (поставить в очередь)</button>,
+      d: () => <><button disabled={busy} onClick={() => void apply("approve", (d) => `Опубликовано реплик: ${d.done}.`, `Утвердить и опубликовать ${refs.length} реплик? Статьи станут видны всем читателям сайта, письмо о готовой статье уйдёт.`)}>Утвердить и опубликовать</button>{" "}
+        <button disabled={busy} onClick={() => void apply("reject", (d) => `Черновиков удалено: ${d.done}. Реплики снова «не подготовлено».`, `Отклонить ${refs.length} черновиков? Они будут удалены, реплики вернутся в «не подготовлено».`)}>Отклонить и удалить черновик</button></>,
+      a: () => <span className="robotHint">Уже опубликовано. Правка — на листе (двойное нажатие).</span>,
+    };
+    return <>
+      <p>Выбрано <b>{refs.length}</b>: {short(refs)} — {stateLabel(kind === "n" ? undefined : kind as RefState)}.</p>
+      <p>{verb[kind]()}{" "}{refs.length === 1 && <a href={sheetHref(tractate, refPage(refs[0]), refs[0])} target="_blank" rel="noopener">Открыть на листе</a>}{" "}<button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
+  }
+  return <section className="robotPipeline">
+    <div className="robotControls">
+      <label>Перек <select value={perek} onChange={(event) => setPerek(Number(event.target.value))}>{perakim.map((p) => <option key={p.n} value={p.n}>{p.n}. {p.he} ({p.start}–{p.end})</option>)}</select></label>
+      <label>Статей в задании ≤ <select value={maxArticles} onChange={(event) => setMaxArticles(Number(event.target.value))}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}</select></label>
+      <label>Букв источников ≤ <select value={maxChars} onChange={(event) => setMaxChars(Number(event.target.value))}>{[3000, 6000, 9000, 12000, 20000].map((n) => <option key={n}>{n}</option>)}</select></label>
+      <button disabled={busy} onClick={() => void plan()}>Подготовить задания</button>
+      <button disabled={busy} onClick={() => void cancel()}>Убрать ждущие</button>
+      <button disabled={busy} onClick={() => void releaseAll()}>Вернуть взятые в очередь</button>
+    </div>
+    {message && <p className="robotMessage" role="status">{message}</p>}
+    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} highlight={copied?.refs ?? []} selected={selected} onSelect={setSelected} />}
+    {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
+
+    <div className="robotStep" ref={card}>
+      <h2>1. Задание для ChatGPT</h2>
+      <p>Нажмите «Следующее задание»: его текст попадёт в буфер обмена, останется вставить в ChatGPT. Ничего не блокируется, ответ принимается по ссылкам статей.</p>
+      <p><button disabled={busy} onClick={() => copyNext({ action: "next", perek, after: copied?.id ?? 0 })}>{copied ? "Следующее задание" : "Первое задание перека"}</button>{" "}
+        <label><input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} /> после сохранения ответа само класть следующее задание в буфер</label></p>
+      {copied && <div className="robotCurrent">
+        <p><b>Задание № {copied.id}</b> · сторона {copied.page} · реплики <b>{copied.refs.join(", ")}</b> <small>(на карте — точки)</small></p>
+        <p><button className={flash ? "robotFlash" : undefined} onClick={copyCard}>{flash ? "Скопировано ✓" : "Скопировать"}</button></p>
+        <details><summary>Показать текст</summary><textarea className="robotArea" readOnly value={copied.text} /></details>
+      </div>}
+      <details><summary>Вручную по стороне листа</summary>
+        <div className="robotControls" style={{ marginTop: 8 }}>
+          <label>Сторона <select value={manualPage} onChange={(event) => { setManualPage(event.target.value); setManualFrom(""); }}>{pageList.map((page) => <option key={page}>{page}</option>)}</select></label>
+          <label>Начиная с реплики <select value={manualFrom} onChange={(event) => setManualFrom(event.target.value)}><option value="">первой свободной</option>{(pages[manualPage] ?? []).map((ref) => <option key={ref} value={ref}>{ref} · {stateLabel(states[ref])}</option>)}</select></label>
+          <label>Статей <select value={manualCount} onChange={(event) => setManualCount(Number(event.target.value))}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}</select></label>
+          <button disabled={busy || !manualPage} onClick={() => copyNext({ action: "next", page: manualPage, count: manualCount, from: manualFrom || undefined })}>Сформировать и скопировать</button>
+        </div>
+        <p className="robotHint">Берутся свободные статьи (не в очереди, не в черновиках и не опубликованные), начиная с выбранной реплики.</p>
+      </details>
+    </div>
+
+    <div className="robotStep">
+      <h2>2. Ответ</h2>
+      <p className="robotHint">Статьи определяются по ссылкам в самом ответе, задание не нужно. Опубликованное и уже существующие черновики не затираются.</p>
+      <p><button disabled={busy} onClick={() => answerFlow(readClipboard)}>Вставить из буфера и сохранить</button></p>
+      <details><summary>Или вставить вручную</summary>
+        <textarea className="robotArea" value={manual} onChange={(event) => setManual(event.target.value)} placeholder="Ответ ChatGPT целиком (JSON-массив)" />
+        <p><button disabled={busy || !manual.trim()} onClick={() => answerFlow(async () => manual)}>Сохранить ответ из поля</button></p></details>
+      {outcomes.length > 0 && <ul className="robotOutcomes">{outcomes.map((item, index) => <li key={`${item.ref}-${index}`} className={item.ok ? "ok" : "bad"}><b>{item.ref || "ответ"}</b> {item.ok ? "принята" : item.error}</li>)}</ul>}
+      <p className="robotHint">Принятые статьи — синие квадраты. Выделите их и нажмите «Утвердить и опубликовать» или откройте лист двойным нажатием, чтобы прочитать и поправить.</p>
+    </div>
+  </section>;
+}

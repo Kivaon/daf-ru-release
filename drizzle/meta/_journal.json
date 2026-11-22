@@ -50,6 +50,20 @@
       "when": 1791500000000,
       "tag": "0008_lexicon_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1791600000000,
+      "tag": "0009_robot_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1791700000000,
+      "tag": "0010_robot_task_parts",
+      "breakpoints": true
     }
   ]
 }
