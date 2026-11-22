@@ -8,7 +8,7 @@ import type { AssetFetcher } from '../../batchSources';
 import { loadPageUnits } from '../../pageUnits';
 import { perakimOf, perekOf } from '../../perakim';
 import { planPage, planPerek, planSelected, submitAnswers, taskForSelection } from '../../robotService';
-import { DEFAULT_LIMITS, linkGroups, perekPages } from '../../robotPlan';
+import { DEFAULT_LIMITS, linkGroups, mergeLinkGroups, perekPages, savedLinkGroups } from '../../robotPlan';
 import { sourceIndex } from '../../sourceIndex';
 import { cancelQueued, cancelQueuedByRefs, mapStates, peekTask, taskById, releaseByRefs, releaseClaimed, retryFailed, tasksForRefs, toFirstRefs } from '../../../db/robotTaskStore';
 
@@ -80,9 +80,13 @@ export async function POST(request: Request) {
       // сцепленные реплики перека (фраза на двух листах): для значков на карте; сторона за стороной, чтобы не перегружать загрузку
       const { perek, pages: all } = perekOf(tractate, input.perek), pages = perekPages(perek, all);
       const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
+      // сначала то, что уже записано в базе (мгновенно и надёжно), затем ещё не переведённые фразы — по границам в источниках
+      const saved = savedLinkGroups((await env.DB.prepare('SELECT unit_ref, ref FROM articles WHERE tractate=? AND unit_ref IS NOT NULL').bind(tractate).all<{ unit_ref: string | null; ref: string }>()).results);
       const units = [];
-      for (let at = 0; at < pages.length; at += 4) units.push(...(await Promise.all(pages.slice(at, at + 4).map((page) => load(tractate, page)))).flat());
-      return Response.json({ links: linkGroups(units) }, noStore);
+      let problem = '';
+      try { for (let at = 0; at < pages.length; at += 4) units.push(...(await Promise.all(pages.slice(at, at + 4).map((page) => load(tractate, page)))).flat()); }
+      catch (error) { problem = error instanceof Error ? error.message : 'не удалось прочитать источники'; }
+      return Response.json({ links: mergeLinkGroups(saved, linkGroups(units)), ...(problem ? { problem } : {}) }, noStore);
     }
     if (action === 'next') {
       // «Скопировать задание»: ничего не занимается и не берётся; следующее ждущее после уже скопированного (after), по кругу

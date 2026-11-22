@@ -40,3 +40,16 @@ export function linkGroups(units: Unit[]): string[][] {
   }
   return groups;
 }
+
+/** Группы сцепленных реплик по сохранённым статьям (одинаковый unit_ref), по порядку; повторы не нужны. */
+export function savedLinkGroups(rows: { unit_ref: string | null; ref: string }[]): string[][] {
+  const byUnit = new Map<string, string[]>();
+  for (const row of rows) if (row.unit_ref) byUnit.set(row.unit_ref, [...(byUnit.get(row.unit_ref) ?? []), row.ref]);
+  return [...byUnit.values()].filter((refs) => refs.length > 1).map((refs) => [...refs].sort(refOrder));
+}
+/** Объединение групп без повторов (ключ — реплики по порядку). */
+export function mergeLinkGroups(...lists: string[][][]): string[][] {
+  const seen = new Set<string>(), out: string[][] = [];
+  for (const group of lists.flat()) { const key = group.join("+"); if (!seen.has(key)) { seen.add(key); out.push(group); } }
+  return out;
+}

@@ -36,6 +36,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
   const [message, setMessage] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [linksByPerek, setLinksByPerek] = useState<Record<number, string[][]>>({});
+  const [linksNote, setLinksNote] = useState("");
   const card = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
@@ -49,7 +50,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
   useEffect(() => { setCopied(null); setOutcomes([]); setSelected(new Set()); void reload(); }, [reload]);
   // сцепленные фразы выбранного перека (фраза на двух листах): подгружаются отдельно и не задерживают карту
   useEffect(() => { setLinksByPerek({}); }, [tractate]);
-  useEffect(() => { let live = true; if (!(perek in linksByPerek)) call<{ links: string[][] }>({ action: "links", tractate, perek }).then((data) => { if (live) setLinksByPerek((all) => ({ ...all, [perek]: data.links })); }).catch(() => undefined); return () => { live = false; }; }, [tractate, perek, linksByPerek]);
+  useEffect(() => { let live = true; if (!(perek in linksByPerek)) call<{ links: string[][]; problem?: string }>({ action: "links", tractate, perek }).then((data) => { if (!live) return; setLinksByPerek((all) => ({ ...all, [perek]: data.links })); setLinksNote(data.problem ? `Сцепки показаны не полностью: ${data.problem}` : ""); }).catch((error) => { if (live) setLinksNote(`Сцепки не загрузились: ${error instanceof Error ? error.message : "ошибка"}`); }); return () => { live = false; }; }, [tractate, perek, linksByPerek]);
 
   const run = async (work: () => Promise<void>) => { setBusy(true); setMessage(""); try { await work(); } catch (error) { setMessage(error instanceof Error ? error.message : "Ошибка"); } finally { setBusy(false); } };
   const [flash, setFlash] = useState(false);
@@ -183,6 +184,7 @@ export default function Pipeline({ tractate }: { tractate: string }) {
       <button disabled={busy} onClick={() => void releaseAll()}>Вернуть взятые в очередь</button>
     </div>
     {message && <p className="robotMessage" role="status">{message}</p>}
+    {linksNote && <p className="robotHint" role="status">{linksNote}</p>}
     {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} highlight={copied?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} />}
     {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
 
