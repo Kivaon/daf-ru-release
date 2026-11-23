@@ -123,7 +123,7 @@ function WordArticle({ entry, others, hit, card, plain, headForm, admin }: { ent
     <p className="entryHeadLine">
       <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
       {abbreviation && entry.expand && <span className={expandShown.length > 20 ? "entryEq entryEqLong" : "entryEq"}>= {/^\d/.test(entry.expand) ? <span className="entryNum">{entry.expand}</span> : <span lang="he" dir="rtl">{expandShown}</span>}</span>}
-      {!abbreviation && entry.pos && <i className="entryPos">{entry.pos}</i>}
+      {!abbreviation && (entry.pos || entry.lang) && <i className="entryPos">{[entry.pos, entry.lang === "оба" ? "иврит/арам." : entry.lang].filter(Boolean).join(" · ")}</i>}
       {entry.root && <span className="entryRoot" lang="he" dir="rtl">{entry.root}</span>}
       <EditPencil entry={entry} kind={(entry as { kind?: "word" | "abbr" }).kind} admin={admin} />
     </p>

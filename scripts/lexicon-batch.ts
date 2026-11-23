@@ -99,7 +99,7 @@ async function main() {
       for (const bad of rejected) problems.push(`${item.custom_id}/${bad.id}: ${bad.reason}`);
     }
     const out = join(root, "public", "lexicon", `auto-${job.name}.json`);
-    const entries = accepted.map(({ doubt, root: rootLetters, note, ...entry }) => ({ ...entry, ...(rootLetters ? { root: rootLetters } : {}), ...(note ? { note } : {}) }));
+    const entries = accepted.map(({ doubt, root: rootLetters, note, lang, ...entry }) => ({ ...entry, ...(lang ? { lang } : {}), ...(rootLetters ? { root: rootLetters } : {}), ...(note ? { note } : {}) }));
     writeFileSync(out, JSON.stringify({ v: 1, status: `Черновик, написан ${job.model} через Batch, не проверен человеком (${job.name})`, entries }, null, 1));
     const queue = accepted.filter((entry) => entry.doubt);
     if (queue.length) appendFileSync(join(root, "analysis", "lexicon", "REVIEW-QUEUE.csv"), queue.map((entry) => [`auto:${job.name}`, entry.id, entry.lemma, `"${entry.doubt.replace(/"/g, "'")}"`, "с"].join(",")).join("\n") + "\n");

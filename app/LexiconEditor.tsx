@@ -21,7 +21,7 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
     phrase: text(entry.phrase), forms: list(entry.forms).join("\n"), group: text(entry.group), short: text(entry.short), meaning: text(entry.meaning),
     role: text(entry.role), scheme: text(entry.scheme), contrast: text(entry.contrast), examples: JSON.stringify(entry.examples ?? [], null, 1),
   } : {
-    lemma: text(entry.lemma), pos: text(entry.pos), root: text(entry.root), forms: list(entry.forms).join(", "), ru: list(entry.ru).join("\n"), note: text(entry.note), expand: text(entry.expand),
+    lemma: text(entry.lemma), pos: text(entry.pos), lang: text(entry.lang), root: text(entry.root), forms: list(entry.forms).join(", "), ru: list(entry.ru).join("\n"), note: text(entry.note), expand: text(entry.expand),
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
       return next;
     }
     const next: Record<string, unknown> = { ...rest, lemma: fields.lemma.trim(), pos: fields.pos.trim(), forms: split(fields.forms), ru: lines(fields.ru) };
-    for (const key of ["root", "note", "expand"]) { if (fields[key].trim()) next[key] = fields[key].trim(); else delete next[key]; }
+    for (const key of ["lang", "root", "note", "expand"]) { if (fields[key].trim()) next[key] = fields[key].trim(); else delete next[key]; }
     return next;
   };
   const run = async (after?: "publish" | "unpublish") => {
@@ -62,7 +62,7 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
         {field("phrase", "Оборот")}{field("forms", "Написания", 3, "по одному в строке")}{field("group", "Группа")}{field("short", "Коротко", 2)}{field("meaning", "Значение", 3)}
         {field("role", "Роль", 3)}{field("scheme", "Схема", 2)}{field("contrast", "Чем отличается", 3)}{field("examples", "Примеры (JSON)", 8)}
       </> : <>
-        {field("lemma", "Основа (лемма)")}{field("pos", "Часть речи")}{field("root", "Корень", 1, "например ע־ב־ד")}{field("forms", "Формы", 2, "через запятую")}
+        {field("lemma", "Основа (лемма)")}{field("pos", "Часть речи")}{field("lang", "Язык", 1, "иврит, арам. или оба")}{field("root", "Корень", 1, "например ע־ב־ד")}{field("forms", "Формы", 2, "через запятую")}
         {field("ru", "Перевод", 5, "первое — главное, остальные списком")}{field("note", "Примечание", 3)}{field("expand", "Расшифровка", 1, "только для сокращений")}
       </>}
       {error && <p className="lexError" role="alert">{error}</p>}

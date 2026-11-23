@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { batchCost, chunk, readPack, systemPrompt, userPrompt, validateEntries } from "../scripts/lexiconBatchCore.ts";
 
-const entry = (over: Record<string, unknown> = {}) => ({ id: "ets", lemma: "עץ", pos: "сущ.", root: "", forms: ["עץ", "עצים"], ru: ["дерево"], note: "", doubt: "", ...over });
+const entry = (over: Record<string, unknown> = {}) => ({ id: "ets", lemma: "עץ", pos: "сущ.", lang: "иврит", root: "", forms: ["עץ", "עצים"], ru: ["дерево"], note: "", doubt: "", ...over });
 const taken = () => ({ ids: new Set<string>(["old"]), lemmas: new Set<string>(["מים"]) });
 
 test("пакеты обоих видов приводятся к одному виду", () => {

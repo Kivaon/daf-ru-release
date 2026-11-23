@@ -1,7 +1,7 @@
 // Чистые части пакетной подготовки словаря: разбор пакета слов, запрос к модели, проверка ответа. Без сети и без ключа.
 
 export type PackWord = { form: string; also: string[]; count: number; examples: { at: string; text: string }[] };
-export type BatchEntry = { id: string; lemma: string; pos: string; root: string; forms: string[]; ru: string[]; note: string; doubt: string };
+export type BatchEntry = { id: string; lemma: string; pos: string; lang: string; root: string; forms: string[]; ru: string[]; note: string; doubt: string };
 
 const HEBREW = /^[א-ת]+$/;
 export const letters = (value: string) => value.replace(/[^א-ת]/g, "");
@@ -28,11 +28,11 @@ export const ENTRY_SCHEMA = {
       items: {
         type: "object",
         properties: {
-          id: { type: "string" }, lemma: { type: "string" }, pos: { type: "string" }, root: { type: "string" },
+          id: { type: "string" }, lemma: { type: "string" }, pos: { type: "string" }, lang: { type: "string", enum: ["иврит", "арам.", "оба", ""] }, root: { type: "string" },
           forms: { type: "array", items: { type: "string" } }, ru: { type: "array", items: { type: "string" } },
           note: { type: "string" }, doubt: { type: "string" },
         },
-        required: ["id", "lemma", "pos", "root", "forms", "ru", "note", "doubt"],
+        required: ["id", "lemma", "pos", "lang", "root", "forms", "ru", "note", "doubt"],
         additionalProperties: false,
       },
     },
@@ -46,7 +46,7 @@ export function systemPrompt(samples: Record<string, unknown>[]): string {
 
 Правила:
 1. На каждое слово из запроса — одна статья об основе (лемме), без приставок. Слова одной основы из запроса объединяй в одну статью. В forms перечисли написания из запроса и обычные родственные формы, без огласовок.
-2. lemma — только ивритские буквы, без огласовок и знаков. pos — часть речи по-русски («сущ.», «глагол», «прил.», «предлог», «союз», «числительное», «имя», «наречие»); для арамейского добавляй «(арам.)». root — корень с дефисами между буквами («ע־ב־ד») или пустая строка.
+2. lemma — только ивритские буквы, без огласовок и знаков. pos — часть речи по-русски («сущ.», «глагол», «прил.», «предлог», «союз», «числительное», «имя», «наречие»); язык не пиши в pos. lang — язык слова: «иврит», «арам.» (арамейский: Вавилонский Талмуд) или «оба» (слово одинаково в обоих языках); для имён собственных lang оставь пустой строкой. root — корень с дефисами между буквами («ע־ב־ד») или пустая строка.
 3. ru — список значений: первое — главное, остальные — другие значения и омографы (разные слова, пишущиеся одинаково; для таких слов дай каждое значение отдельной строкой). Приставки и суффиксы поясняй в скобках («его сын (בן + его)»). Не выдумывай значения: если не уверен, дай осторожный перевод и отметь это в doubt.
 4. note — одна короткая цитата из примеров запроса: ивритский фрагмент и перевод в русских кавычках-ёлочках: «…» — «…». Не придумывай цитат, которых нет в запросе. Если подходящего примера нет, оставь пустую строку.
 5. Не используй прямые двойные кавычки внутри текста (для сокращений пиши ״); русские кавычки только «ёлочки». Не копируй толкования Штейнзальца и других комментаторов: формулируй своими словами.
@@ -84,7 +84,7 @@ export function validateEntries(raw: unknown, taken: { ids: Set<string>; lemmas:
     for (let n = 2; taken.ids.has(finalId); n++) finalId = `${entry.id}-${n}`;
     taken.ids.add(finalId);
     taken.lemmas.add(entry.lemma);
-    ok.push({ id: finalId, lemma: entry.lemma, pos: String(entry.pos ?? ""), root: String(entry.root ?? ""), forms: [...new Set(entry.forms.map(letters))], ru: entry.ru.map((text) => text.trim()), note: String(entry.note ?? "").trim(), doubt: String(entry.doubt ?? "").trim() });
+    ok.push({ id: finalId, lemma: entry.lemma, pos: String(entry.pos ?? ""), lang: ["иврит", "арам.", "оба"].includes(String(entry.lang)) ? String(entry.lang) : "", root: String(entry.root ?? ""), forms: [...new Set(entry.forms.map(letters))], ru: entry.ru.map((text) => text.trim()), note: String(entry.note ?? "").trim(), doubt: String(entry.doubt ?? "").trim() });
   }
   return { ok, rejected };
 }
