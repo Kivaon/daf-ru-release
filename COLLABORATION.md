@@ -16,7 +16,7 @@
 
 ## Текущее состояние (03.11.2026)
 
-- Прод: Cloudflare Worker `daf-ru` (https://daf-ru.kivaon.workers.dev), база D1 `daf-ru`, вход через Cloudflare Access (One-time PIN). Подробности — `MIGRATION-CLOUDFLARE.md` и `HANDOFF.md`. Публикация: `npm run build:cloudflare && npx wrangler deploy --config dist/server/wrangler.json` (только с подтверждения пользователя; миграции D1 — `wrangler d1 migrations apply daf-ru --remote --config wrangler.cloudflare.jsonc`).
+- Прод: Cloudflare Worker `daf-ru` (https://daf-ru.com), база D1 `daf-ru`, вход через Cloudflare Access (One-time PIN). Подробности — `MIGRATION-CLOUDFLARE.md` и `HANDOFF.md`. Публикация: `npm run build:cloudflare && npx wrangler deploy --config dist/server/wrangler.json` (только с подтверждения пользователя; миграции D1 — `wrangler d1 migrations apply daf-ru --remote --config wrangler.cloudflare.jsonc`).
 - Секреты Worker (`DAFRU_ADMIN_EMAIL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`) вводит только пользователь командой `wrangler secret put`.
 - Старый Sites (v81) остаётся до окончательной сверки и подтверждения пользователя, затем закрывается им. Публикации в Sites больше не делаем.
 - Роли разделены прежние: Claude Code и Codex оба работают в этом checkout по правилам выше; доступа к Cloudflare Zero Trust у агентов нет.
