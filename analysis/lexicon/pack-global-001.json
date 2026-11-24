@@ -1,0 +1,1802 @@
+[
+ {
+  "form": "שלם",
+  "count": 186,
+  "where": "Bava_Kamma 97; Menachot 11; Nazir 8",
+  "ex": "מני רבי טרפון היא דאמר משונה קרן בחצר הניזק נזק שלם משלם"
+ },
+ {
+  "form": "זימנא",
+  "count": 182,
+  "where": "Bava_Batra 20; Pesachim 16; Chullin 11",
+  "ex": "הא אמרה חדא זימנא דא\"ר גידל א\"ר האומר ערך כלי זה עלי נותן דמיו"
+ },
+ {
+  "form": "בידך",
+  "count": 181,
+  "where": "Shevuot 43; Bava_Metzia 18; Bava_Batra 16",
+  "ex": "אמר רבא זאת אומרת מנה לי בידך והלה אומר איני יודע פטור"
+ },
+ {
+  "form": "ידיה",
+  "count": 170,
+  "where": "Ketubot 59; Pesachim 14; Yevamot 11",
+  "ex": "מאי טעמא לאו משום דזהיר ולא נגע לא דזריז קדים ומשי ידיה מעיקרא"
+ },
+ {
+  "form": "בחזקת",
+  "count": 168,
+  "where": "Niddah 34; Ketubot 30; Bava_Batra 20",
+  "ex": "איכא למימר הכי ואיכא למימר הכי אוקי ממונא בחזקת מריה"
+ },
+ {
+  "form": "חוטא",
+  "count": 161,
+  "where": "Menachot 70; Zevachim 13; Ketubot 7",
+  "ex": "שלא יהא חוטא נשכר"
+ },
+ {
+  "form": "אשכחן",
+  "count": 158,
+  "where": "Zevachim 33; Kiddushin 15; Shevuot 12",
+  "ex": "ותסברא לר' אלעזר נזק שלם מגופיה מי אשכחן"
+ },
+ {
+  "form": "הביא",
+  "count": 153,
+  "where": "Menachot 40; Bava_Kamma 14; Nazir 14",
+  "ex": "ובדודורין אע\"פ שהיין מזלף עליהן מותר א\"ל הביא קאמרת אנא לכתחלה קאמינא"
+ },
+ {
+  "form": "אזלינן",
+  "count": 147,
+  "where": "Bava_Batra 26; Menachot 14; Chullin 10",
+  "ex": "למעוטי מצורע עני ומדירו עשיר סד\"א הואיל ואמר רבי בתר חיובא דגברא אזלינן קמ\"ל:"
+ },
+ {
+  "form": "גיטא",
+  "count": 147,
+  "where": "Gittin 85; Yevamot 15; Ketubot 12",
+  "ex": "אמר ליה אנן משום דלאו כרות גיטא מתנינן לה"
+ },
+ {
+  "form": "בהדיה",
+  "count": 146,
+  "where": "Ketubot 16; Bava_Metzia 15; Pesachim 13",
+  "ex": "זוזא מאכא בהדיה דלא נפיק תקע ליה אחרינא ויהביה ניהליה:"
+ },
+ {
+  "form": "לכדתניא",
+  "count": 145,
+  "where": "Menachot 15; Kiddushin 14; Zevachim 13",
+  "ex": "והא להכי הוא דאתא האי מיבעי ליה לכדתניא"
+ },
+ {
+  "form": "איפכא",
+  "count": 145,
+  "where": "Bava_Metzia 12; Bava_Batra 11; Bava_Kamma 10",
+  "ex": "ממאי דלמא איפכא הא לא קשיא כל תנא בתרא לטפויי מילתא קא אתי"
+ },
+ {
+  "form": "קונם",
+  "count": 144,
+  "where": "Nedarim 119; Shevuot 6; Gittin 5",
+  "ex": "האומר לבנו קונם אי אתה נהנה משלי אם מת ירשנו"
+ },
+ {
+  "form": "סהדי",
+  "count": 143,
+  "where": "Bava_Batra 35; Bava_Metzia 25; Bava_Kamma 15",
+  "ex": "וניחוש דלמא זייף וכתב מאי דבעי וחתימי סהדי"
+ },
+ {
+  "form": "רואין",
+  "count": 142,
+  "where": "Bava_Kamma 26; Eruvin 20; Zevachim 17",
+  "ex": "אלא הכא ברואין קמיפלגי לחזקיה לית ליה רואין לרבי יוחנן אית ליה"
+ },
+ {
+  "form": "אבידה",
+  "count": 142,
+  "where": "Bava_Metzia 71; Bava_Kamma 20; Ketubot 8",
+  "ex": "איתמר שומר אבידה רבה אמר כשומר חנם דמי רב יוסף אמר כש\"ש דמי"
+ },
+ {
+  "form": "סברא",
+  "count": 141,
+  "where": "Bava_Batra 12; Zevachim 12; Yevamot 11",
+  "ex": "ודלמא שאני התם דמצוה לשמוע דברי חכמים אלא סברא הוא אגב אונסיה גמר ומקנה"
+ },
+ {
+  "form": "אסיפא",
+  "count": 141,
+  "where": "Chullin 15; Bava_Kamma 14; Ketubot 14",
+  "ex": "גמ׳ איבעיא להו אבא שאול ארישא קאי או אסיפא קאי"
+ },
+ {
+  "form": "טעונין",
+  "count": 140,
+  "where": "Menachot 52; Pesachim 26; Zevachim 25",
+  "ex": "איכא למיפרך מה לבכורים שכן טעונין קרייה והנחה"
+ },
+ {
+  "form": "טעונה",
+  "count": 139,
+  "where": "Menachot 48; Zevachim 33; Sotah 9",
+  "ex": "שומרת יום כנגד יום תוכיח שמטמאה משכב ומושב ואינה טעונה ספירת שבעה"
+ },
+ {
+  "form": "עולין",
+  "count": 137,
+  "where": "Nazir 28; Eruvin 13; Niddah 13",
+  "ex": "גמ׳ לא עולין באילן גזרה שמא יתלוש"
+ },
+ {
+  "form": "שטרא",
+  "count": 137,
+  "where": "Bava_Batra 47; Bava_Metzia 23; Ketubot 20",
+  "ex": "ההוא שטרא דהוה כתיב ביה"
+ },
+ {
+  "form": "אשכחיה",
+  "count": 132,
+  "where": "Chullin 19; Shabbat 14; Gittin 12",
+  "ex": "אמר רב אשי השתא דאמרת משום מסמך דעתא אפילו אשכחיה בשוקא וא\"ל סמכא דעתיה:"
+ },
+ {
+  "form": "הבאין",
+  "count": 130,
+  "where": "Pesachim 29; Zevachim 21; Sanhedrin 9",
+  "ex": "מידי איריא הכא בגידולין הבאין לאחר מכאן עסקינן וקא סבר אין מעילה בגידולין"
+ },
+ {
+  "form": "חומר",
+  "count": 129,
+  "where": "Bava_Kamma 16; Arakhin 15; Chullin 10",
+  "ex": "זה חומר בבנות מבבנים שהבנות נזונות על הבנים ואין נזונות על הבנות:"
+ },
+ {
+  "form": "הימנה",
+  "count": 128,
+  "where": "Gittin 21; Chullin 13; Shabbat 12",
+  "ex": "נתיאש הימנה ולא גדרה ה\"ז קידש וחייב באחריותה"
+ },
+ {
+  "form": "שכיב",
+  "count": 125,
+  "where": "Bava_Batra 61; Gittin 13; Ketubot 13",
+  "ex": "ההוא דהוה קא שכיב אמרו ליה אתתיה למאן  אמר להו חזיא לכהנא רבה"
+ },
+ {
+  "form": "פורתא",
+  "count": 125,
+  "where": "Bava_Metzia 14; Shabbat 13; Bava_Kamma 12",
+  "ex": "ה\"נ לימא משום הנאה פורתא לא מפסיד טובא התם יצרו תוקפו"
+ },
+ {
+  "form": "והביא",
+  "count": 124,
+  "where": "Menachot 42; Meilah 10; Nazir 9",
+  "ex": "ת\"ש להביא לתך חטין והביא"
+ },
+ {
+  "form": "תיהוי",
+  "count": 124,
+  "where": "Yevamot 15; Eruvin 12; Menachot 11",
+  "ex": "לימא תיהוי תיובתא דרב שיזבי"
+ },
+ {
+  "form": "טענת",
+  "count": 124,
+  "where": "Bava_Kamma 67; Ketubot 34; Shevuot 12",
+  "ex": "היכי דמי כגון שטען טענת גנב ונשבע וחזר וטען טענת אבד ונשבע"
+ },
+ {
+  "form": "מוצא",
+  "count": 123,
+  "where": "Zevachim 11; Eruvin 9; Menachot 8",
+  "ex": "במי אתה מוצא חמאה של תורה במי שמקיא חלב שינק משדי אמו עליה"
+ },
+ {
+  "form": "הב",
+  "count": 123,
+  "where": "Bava_Kamma 17; Bava_Metzia 16; Bava_Batra 15",
+  "ex": "נרה איצטריך ליה סלקא דעתך אמינא אמרינן ליה הב ליה דמיה וליסק קמ\"ל:"
+ },
+ {
+  "form": "כתיבי",
+  "count": 122,
+  "where": "Chullin 14; Zevachim 10; Pesachim 9",
+  "ex": "גמ׳ מופנה דאי לא מופנה איכא למיפרך כדפרכינן שנה שנה יתירי כתיבי"
+ },
+ {
+  "form": "יצתה",
+  "count": 121,
+  "where": "Shabbat 15; Pesachim 13; Yevamot 11",
+  "ex": "א\"ל יצתה מכלל חיה ולכלל מתה לא באת"
+ },
+ {
+  "form": "קמייתא",
+  "count": 121,
+  "where": "Shabbat 11; Yevamot 9; Bava_Metzia 8",
+  "ex": "אלא אמר רבא שתא קמייתא מחיל איניש תרתי מחיל תלת לא מחיל"
+ },
+ {
+  "form": "לחבריה",
+  "count": 120,
+  "where": "Bava_Metzia 25; Bava_Batra 24; Shevuot 14",
+  "ex": "ההוא דאמר לחבריה מאי בעית בהאי ארעא א\"ל מינך זבינתה והא שטרא"
+ },
+ {
+  "form": "תאכלו",
+  "count": 120,
+  "where": "Chullin 32; Pesachim 26; Keritot 14",
+  "ex": "אם כן תאכלו מאי אהני ליה"
+ },
+ {
+  "form": "נכסיו",
+  "count": 119,
+  "where": "Bava_Batra 46; Ketubot 14; Arakhin 13",
+  "ex": "אמר רב יהודה אמר שמואל הכותב כל נכסיו לאשתו לא עשאה אלא אפוטרופא"
+ },
+ {
+  "form": "בהדיא",
+  "count": 119,
+  "where": "Kiddushin 10; Bava_Kamma 9; Shabbat 9",
+  "ex": "לאתויי עבדים ולמאן דתני עבדים בהדיא לאתויי מאי לאתויי מנוה היפה לנוה הרעה"
+ },
+ {
+  "form": "כתבו",
+  "count": 119,
+  "where": "Gittin 64; Bava_Batra 20; Ketubot 6",
+  "ex": "אילימא רשב\"ג דגיטין דתנן הבריא שאמר כתבו גט לאשתי רצה לשחק בה"
+ },
+ {
+  "form": "שבועת",
+  "count": 118,
+  "where": "Shevuot 81; Bava_Metzia 9; Temurah 7",
+  "ex": "כיצד אלו ואלו באין לידי שבועת שוא"
+ },
+ {
+  "form": "קאמרינן",
+  "count": 118,
+  "where": "Niddah 12; Zevachim 12; Bava_Kamma 9",
+  "ex": "אלא לענין תוקפא וניחותא קאמרינן:"
+ },
+ {
+  "form": "שדהו",
+  "count": 118,
+  "where": "Bava_Metzia 20; Gittin 19; Bava_Kamma 16",
+  "ex": "הדרן עלך המקדיש שדהו"
+ },
+ {
+  "form": "לוה",
+  "count": 118,
+  "where": "Bava_Metzia 31; Shevuot 16; Kiddushin 14",
+  "ex": "ולא היא לא מיפטר לוה מיניה דמלוה עד שישא ויתן ביד"
+ },
+ {
+  "form": "עומדת",
+  "count": 118,
+  "where": "Chullin 26; Niddah 13; Shabbat 11",
+  "ex": "מ\"מ קשיא א\"ר ששת הא מני ב\"ש היא דאמרי שינוי במקומו עומדת ולא קני"
+ },
+ {
+  "form": "משרשיא",
+  "count": 117,
+  "where": "Chullin 13; Bava_Batra 10; Eruvin 10",
+  "ex": "רב משרשיא אמר בנותן להם דרך עקלתון"
+ },
+ {
+  "form": "סוטה",
+  "count": 117,
+  "where": "Sotah 30; Shevuot 13; Yevamot 13",
+  "ex": "והא הלכתא מסוטה גמרינן לה מה סוטה רשות היחיד אף טומאה רשות היחיד"
+ },
+ {
+  "form": "יוכיח",
+  "count": 117,
+  "where": "Kiddushin 18; Zevachim 16; Menachot 12",
+  "ex": "מה לבהמה שכן בעלת חיים הר יוכיח"
+ },
+ {
+  "form": "שינוי",
+  "count": 117,
+  "where": "Bava_Kamma 49; Pesachim 15; Zevachim 15",
+  "ex": "הא ר\"מ דאמר שינוי קונה והא רבי יהודה דאמר שינוי אינו קונה"
+ },
+ {
+  "form": "לוקין",
+  "count": 117,
+  "where": "Makkot 22; Shevuot 13; Pesachim 12",
+  "ex": "טעמו ולא ממשו אסור ואין לוקין עליו ואם ריבה טעם לפגם מותר"
+ },
+ {
+  "form": "ביבי",
+  "count": 116,
+  "where": "Eruvin 14; Shabbat 13; Bava_Batra 8",
+  "ex": "אמר רב ביבי בר אביי דקאזיל מיניה מיניה"
+ },
+ {
+  "form": "קאמינא",
+  "count": 115,
+  "where": "Ketubot 16; Zevachim 10; Sanhedrin 9",
+  "ex": "א\"ל אנא קאמינא לחומרא ואת אמרת לקולא קולא וחומרא לחומרא פרכינן"
+ },
+ {
+  "form": "גוונא",
+  "count": 115,
+  "where": "Ketubot 13; Pesachim 12; Yoma 8",
+  "ex": "ותנן נמי גבי סוכה כי האי גוונא קטן שאין צריך לאמו חייב בסוכה"
+ },
+ {
+  "form": "ניהליה",
+  "count": 115,
+  "where": "Bava_Metzia 19; Bava_Kamma 14; Gittin 12",
+  "ex": "אי מיפק לא נפיק ביה למאי יהביה ניהליה"
+ },
+ {
+  "form": "תקנתא",
+  "count": 115,
+  "where": "Bava_Kamma 18; Gittin 10; Yevamot 9",
+  "ex": "אביי אמר הוצא לית ליה תקנתא אלא בשטרא:"
+ },
+ {
+  "form": "עירובו",
+  "count": 114,
+  "where": "Eruvin 79; Shabbat 10; Pesachim 9",
+  "ex": "נאכל בראשון עירובו לראשון ואין עירובו לשני"
+ },
+ {
+  "form": "אחריתי",
+  "count": 113,
+  "where": "Bava_Batra 15; Ketubot 10; Bava_Kamma 7",
+  "ex": "וליתי מגילתא אחריתי ולמחוק ולידמי לא דמי מחקא דהא מגילתא למחקא דהא מגילתא"
+ },
+ {
+  "form": "עשרון",
+  "count": 113,
+  "where": "Menachot 106; Nazir 3; Zevachim 2",
+  "ex": "חצי עשרון יביא עשרון שלם מאי לאו דלא אמר מנחה לא דאמר מנחה"
+ },
+ {
+  "form": "מצטרף",
+  "count": 113,
+  "where": "Pesachim 23; Chullin 19; Nazir 12",
+  "ex": "שלשה אחים ואחד מצטרף עמהם הרי אלו שלש עדיות והן עדות אחת להזמה:"
+ },
+ {
+  "form": "חבורה",
+  "count": 113,
+  "where": "Pesachim 40; Bava_Kamma 27; Eruvin 12",
+  "ex": "תא שמע המכה אביו ואמו ולא עשה בהן חבורה והחובל בחבירו ביום הכפורים"
+ },
+ {
+  "form": "מעלין",
+  "count": 112,
+  "where": "Ketubot 21; Eruvin 10; Arakhin 9",
+  "ex": "הכל מעלין לא\"י לאתויי מאי"
+ },
+ {
+  "form": "למיפרך",
+  "count": 112,
+  "where": "Zevachim 19; Keritot 15; Yevamot 12",
+  "ex": "גמ׳ מופנה דאי לא מופנה איכא למיפרך כדפרכינן שנה שנה יתירי כתיבי"
+ },
+ {
+  "form": "אהא",
+  "count": 112,
+  "where": "Ketubot 16; Nazir 12; Shabbat 10",
+  "ex": "מאן דמתני לה אהא כ\"ש אקמייתא ומאן דמתני לה אקמייתא אבל אהא פטור לגמרי:"
+ },
+ {
+  "form": "ארישא",
+  "count": 112,
+  "where": "Ketubot 20; Bava_Kamma 12; Shabbat 12",
+  "ex": "גמ׳ איבעיא להו אבא שאול ארישא קאי או אסיפא קאי"
+ },
+ {
+  "form": "כופין",
+  "count": 111,
+  "where": "Bava_Batra 21; Ketubot 14; Yevamot 12",
+  "ex": "דמר סבר כופין ומר סבר אין כופין"
+ },
+ {
+  "form": "סבא",
+  "count": 110,
+  "where": "Pesachim 12; Chullin 10; Berakhot 9",
+  "ex": "אמר ליה רב אחא סבא לרב אשי רב המנונא הכי קא קשיא ליה"
+ },
+ {
+  "form": "פירי",
+  "count": 110,
+  "where": "Ketubot 20; Bava_Batra 18; Bava_Metzia 18",
+  "ex": "כמאן כי האי תנא (דתניא) ר\"א אומר המעמיד בשרף הערלה אסור מפני שהוא פירי"
+ },
+ {
+  "form": "יאוש",
+  "count": 109,
+  "where": "Bava_Kamma 67; Gittin 18; Bava_Metzia 12",
+  "ex": "א\"ל הא איתמר עלה אמר רבי אבהו משום יאוש בעלים נגעו בה:"
+ },
+ {
+  "form": "קם",
+  "count": 108,
+  "where": "Bava_Batra 11; Berakhot 9; Shabbat 8",
+  "ex": "קם ערק אתא לבבל איכא דאמרי מהאי מעשה ואיכא דאמרי ממעשה דברוריא:"
+ },
+ {
+  "form": "ברוקה",
+  "count": 108,
+  "where": "Bava_Batra 24; Pesachim 12; Bava_Kamma 11",
+  "ex": "הוא מותיב לה והוא מפרק לה בראוי ליורשו ור' יוחנן בן ברוקה היא"
+ },
+ {
+  "form": "ראית",
+  "count": 108,
+  "where": "Zevachim 13; Yevamot 12; Kiddushin 9",
+  "ex": "ומה ראית מסתברא קאי בראיות ממעט ראיות קאי בראיות ממעט ימים"
+ },
+ {
+  "form": "העלם",
+  "count": 108,
+  "where": "Shevuot 34; Horayot 20; Zevachim 16",
+  "ex": "ולא בעבודת כוכבים אלא על העלם דבר עם שגגת מעשה: מנלן"
+ },
+ {
+  "form": "סמיכה",
+  "count": 108,
+  "where": "Menachot 59; Zevachim 18; Pesachim 5",
+  "ex": "שאין בה סמיכה עמידה שיש בה סמיכה נוחה הימנה"
+ },
+ {
+  "form": "קרבנו",
+  "count": 107,
+  "where": "Menachot 41; Keritot 11; Nazir 11",
+  "ex": "רבא אמר מהכא קרבנו ולא הגזול אימת אילימא לפני יאוש פשיטא למה לי קרא"
+ },
+ {
+  "form": "ופליגא",
+  "count": 107,
+  "where": "Shabbat 15; Berakhot 9; Pesachim 8",
+  "ex": "ופליגא דר' אלעזר דא\"ר אלעזר כדרך שתקנו משיכה בלקוחות כך תקנו משיכה בשומרים"
+ },
+ {
+  "form": "איתתא",
+  "count": 107,
+  "where": "Kiddushin 20; Ketubot 17; Bava_Batra 10",
+  "ex": "ההיא איתתא דבעיא למימר לחברתה תאי דאוכליך חלבא אמרה לה שלוכתי תוכליך לביא"
+ },
+ {
+  "form": "לידה",
+  "count": 107,
+  "where": "Niddah 41; Gittin 15; Kiddushin 9",
+  "ex": "מודה סומכוס היכא דאיכא שבועה דאורייתא ודקטעה לידה כדרבא:"
+ },
+ {
+  "form": "חלות",
+  "count": 107,
+  "where": "Menachot 69; Pesachim 7; Shabbat 7",
+  "ex": "אבל רבנן דאמרי מחצה חלות ומחצה רקיקין לא יביא מביא שתי מנחות משני מינין:"
+ },
+ {
+  "form": "לוג",
+  "count": 107,
+  "where": "Menachot 53; Zevachim 14; Bava_Metzia 6",
+  "ex": "שיעורן בכדי סיכת קטן ועד לוג מאי לאו לוג כלמטה לא לוג כלמעלה"
+ },
+ {
+  "form": "אחוזה",
+  "count": 106,
+  "where": "Arakhin 51; Kiddushin 20; Bava_Batra 12",
+  "ex": "אימת אילימא ביובל ראשון אמאי אינה נגאלת אחוזה נמי הויא אלא פשיטא ביובל שני"
+ },
+ {
+  "form": "הנהו",
+  "count": 106,
+  "where": "Bava_Batra 18; Gittin 9; Eruvin 8",
+  "ex": "אי הכי פחות מכאן נמי הנהו נגאני דארעא מיקרו שידרי דארעא מיקרו:"
+ },
+ {
+  "form": "איהי",
+  "count": 106,
+  "where": "Ketubot 27; Kiddushin 13; Gittin 11",
+  "ex": "אבל היכא דזבינו תרוייהו לעלמא א\"נ זבנה איהי לדידיה זבינה זביני"
+ },
+ {
+  "form": "איקרי",
+  "count": 105,
+  "where": "Menachot 15; Pesachim 10; Bava_Batra 9",
+  "ex": "שבת דחלוקה בקרבנותיה לימא לא איקרי מועד"
+ },
+ {
+  "form": "עצמות",
+  "count": 105,
+  "where": "Nazir 31; Pesachim 14; Zevachim 9",
+  "ex": "יהודה בן נקוסא אומר משום רבי יעקב היאך שני עצמות מצטרפין לכזית"
+ },
+ {
+  "form": "כופר",
+  "count": 105,
+  "where": "Bava_Kamma 71; Sanhedrin 8; Ketubot 7",
+  "ex": "אלא לאו ש\"מ מכופר דרגל מייתי לה אלמא איכא כופר ברגל ש\"מ"
+ },
+ {
+  "form": "ראיתי",
+  "count": 104,
+  "where": "Niddah 12; Sanhedrin 12; Arakhin 10",
+  "ex": "גמ׳ ת\"ר טועה שאמרה יום אחד טמא ראיתי פתחה שבעה עשר"
+ },
+ {
+  "form": "ועדיין",
+  "count": 104,
+  "where": "Shabbat 13; Sanhedrin 11; Pesachim 9",
+  "ex": "אמר ליה אנא (במדבר ה, ח) מאשר יכפר בו נפקא ליה ועדיין לא כיפר:"
+ },
+ {
+  "form": "קיימת",
+  "count": 104,
+  "where": "Bava_Kamma 19; Sanhedrin 13; Bava_Batra 11",
+  "ex": "שאני התם דעיקר עבודת כוכבים קיימת"
+ },
+ {
+  "form": "נתנה",
+  "count": 104,
+  "where": "Ketubot 17; Sanhedrin 10; Bava_Batra 8",
+  "ex": "ת\"ל והיה ביום הנחילו את בניו התורה נתנה רשות לאב להנחיל לכל מי שירצה"
+ },
+ {
+  "form": "יימר",
+  "count": 103,
+  "where": "Bava_Batra 16; Shabbat 11; Bava_Metzia 9",
+  "ex": "הכי השתא התם ודאי איכא רמאי הכא מי יימר דערובי עריב"
+ },
+ {
+  "form": "מגורשת",
+  "count": 103,
+  "where": "Gittin 68; Bava_Metzia 8; Ketubot 8",
+  "ex": "כאשת איש לכל דבריה רבי יוסי אומר מגורשת ואינה מגורשת:"
+ },
+ {
+  "form": "עבדא",
+  "count": 103,
+  "where": "Gittin 16; Bava_Batra 15; Bava_Metzia 12",
+  "ex": "אלא אמר רב ששת הא מני ר\"מ היא דאמר עבדא כמטלטלין דמי"
+ },
+ {
+  "form": "יכולין",
+  "count": 102,
+  "where": "Bava_Batra 14; Ketubot 13; Sanhedrin 8",
+  "ex": "יין ונמצא חומץ שניהן יכולין לחזור בהן: לימא מתניתין רבי היא ולא רבנן דתניא"
+ },
+ {
+  "form": "ישנה",
+  "count": 102,
+  "where": "Chullin 12; Ketubot 10; Shabbat 9",
+  "ex": "אלמא קסבר ישנה לשכירות מתחלה ועד סוף:"
+ },
+ {
+  "form": "הנודר",
+  "count": 102,
+  "where": "Nedarim 66; Arakhin 10; Sanhedrin 5",
+  "ex": "אמר רב אדא בר אהבה ואין ידו משגת לרבות את הנודר"
+ },
+ {
+  "form": "עדי",
+  "count": 102,
+  "where": "Gittin 34; Ketubot 15; Kiddushin 10",
+  "ex": "ורבן שמעון בן גמליאל סבר לה כרבי מאיר דאמר עדי חתימה כרתי"
+ },
+ {
+  "form": "גרמא",
+  "count": 102,
+  "where": "Kiddushin 23; Eruvin 10; Berakhot 8",
+  "ex": "זה הכלל כל שהוא לדעת אסור: לאיתויי מאי לאיתויי גרמא:"
+ },
+ {
+  "form": "להקל",
+  "count": 100,
+  "where": "Eruvin 19; Niddah 18; Arakhin 12",
+  "ex": "א\"ר טבי א\"ר יאשיה הלכה כדברי שניהם להקל:"
+ },
+ {
+  "form": "תיפוק",
+  "count": 100,
+  "where": "Zevachim 11; Kiddushin 9; Bava_Batra 8",
+  "ex": "טעמא דאיכא האי פירכא הא לאו הכי הוה אמינא אח עדיף תיפוק ליה"
+ },
+ {
+  "form": "הושעיא",
+  "count": 100,
+  "where": "Bava_Metzia 11; Bava_Batra 8; Chullin 8",
+  "ex": "ונחזי תברא בשמא דמאן דכתיב אמר רב הושעיא במשולשין בשטר ואין משולשין בשובר"
+ },
+ {
+  "form": "איקא",
+  "count": 99,
+  "where": "Bava_Kamma 14; Sanhedrin 13; Chullin 6",
+  "ex": "אבוה דרב אחא בריה דרב איקא"
+ },
+ {
+  "form": "למדנו",
+  "count": 98,
+  "where": "Zevachim 17; Chullin 10; Sanhedrin 10",
+  "ex": "אלא דלא אפקרינהו לשמואל דאמר כולם מבורו למדנו היינו בור"
+ },
+ {
+  "form": "עברי",
+  "count": 98,
+  "where": "Kiddushin 36; Bava_Metzia 13; Gittin 11",
+  "ex": "לא ס\"ד דגמר {ויקרא כה } גאולה {ויקרא כה } גאולה מעבד עברי"
+ },
+ {
+  "form": "תמצא",
+  "count": 98,
+  "where": "Bava_Kamma 14; Bava_Metzia 13; Bava_Batra 9",
+  "ex": "אמר ליה אין ואם תמצא לומר פליגי בקושיא דרבי זירא ובפירוקא דאביי פליגי"
+ },
+ {
+  "form": "שום",
+  "count": 98,
+  "where": "Shabbat 10; Sanhedrin 9; Arakhin 8",
+  "ex": "מתני׳ שום היתומים שלשים יום ושום ההקדש ששים יום ומכריזין בבקר ובערב:"
+ },
+ {
+  "form": "ידעינן",
+  "count": 98,
+  "where": "Bava_Kamma 17; Chullin 12; Bava_Batra 9",
+  "ex": "דלא כתיב בה אנן ידעינן ביה באונסא דפלניא לאו מודעא היא"
+ },
+ {
+  "form": "יתירה",
+  "count": 98,
+  "where": "Bava_Kamma 9; Bava_Metzia 8; Menachot 8",
+  "ex": "ר\"מ אומר השאור בודה להן מתוכן ומחמיצן [וכו'] מאי חסירה או יתירה"
+ },
+ {
+  "form": "שטרות",
+  "count": 98,
+  "where": "Gittin 25; Bava_Metzia 22; Bava_Batra 20",
+  "ex": "התינח גיטין שטרות מאי איכא למימר כדי שלא תחלק בין גיטין לשטרות"
+ },
+ {
+  "form": "אבינו",
+  "count": 98,
+  "where": "Bava_Batra 13; Sotah 12; Shabbat 8",
+  "ex": "וכשמת אומרים לו אי עניו אי חסיד מתלמידיו של אברהם אבינו"
+ },
+ {
+  "form": "מודי",
+  "count": 98,
+  "where": "Bava_Batra 9; Yevamot 9; Avodah_Zarah 8",
+  "ex": "ואי איתמר בהא בהך קאמר שמואל אבל בהא אימא מודי ליה לרב צריכא"
+ },
+ {
+  "form": "פפי",
+  "count": 98,
+  "where": "Ketubot 15; Bava_Batra 10; Chullin 9",
+  "ex": "מעצרא זיירא רב פפי שרי רב אשי ואיתימא רב שימי בר אשי אסר"
+ },
+ {
+  "form": "מלמדין",
+  "count": 97,
+  "where": "Kiddushin 22; Zevachim 13; Chullin 8",
+  "ex": "ואידך קסבר שני כתובין הבאין כאחד מלמדין ואיצטריך הוא למעוטינהו:"
+ },
+ {
+  "form": "תיתי",
+  "count": 97,
+  "where": "Zevachim 15; Yevamot 13; Chullin 10",
+  "ex": "אלא תיתי מגזלן ומחד מהנך"
+ },
+ {
+  "form": "היאך",
+  "count": 97,
+  "where": "Pesachim 8; Bava_Batra 7; Bava_Metzia 7",
+  "ex": "הואיל ועומר ושתי הלחם ולחם הפנים שלנו הם היאך הם נאכלין"
+ },
+ {
+  "form": "קאתי",
+  "count": 97,
+  "where": "Gittin 13; Kiddushin 12; Megillah 6",
+  "ex": "מחתך בעפר הוא אמר רב פפא הכא בחטאת העוף עסקינן דכולהו בהדי הדדי קאתי"
+ },
+ {
+  "form": "עופות",
+  "count": 97,
+  "where": "Chullin 16; Zevachim 10; Niddah 8",
+  "ex": "דהא כל חד וחד כלל ופרט באפי נפשיה דרשינן ליה אבל עופות לא"
+ },
+ {
+  "form": "גלותא",
+  "count": 97,
+  "where": "Shabbat 14; Bava_Kamma 13; Berakhot 11",
+  "ex": "אמר רב הונא ממך אפילו מריש גלותא ואפילו משבור מלכא"
+ },
+ {
+  "form": "סופרים",
+  "count": 97,
+  "where": "Kiddushin 13; Sanhedrin 11; Yevamot 11",
+  "ex": "קנאת סופרים תרבה חכמה"
+ },
+ {
+  "form": "ליהוי",
+  "count": 97,
+  "where": "Bava_Batra 12; Gittin 11; Nedarim 10",
+  "ex": "אלא דלא ליהוי פסידא לתגרא"
+ },
+ {
+  "form": "סאתים",
+  "count": 97,
+  "where": "Eruvin 70; Bava_Batra 6; Bava_Metzia 6",
+  "ex": "ובגנה בית חצי קב לאו דזבין ליה סאתים לא דזבין ליה סאה"
+ },
+ {
+  "form": "לחודיה",
+  "count": 96,
+  "where": "Pesachim 9; Yevamot 9; Bava_Batra 7",
+  "ex": "אלא מעתה פרצוף אדם לחודיה תשתרי אלמה תניא כל הפרצופות מותרין חוץ מפרצוף אדם"
+ },
+ {
+  "form": "כתיבא",
+  "count": 96,
+  "where": "Chullin 14; Sanhedrin 13; Menachot 12",
+  "ex": "אמרי אטו סכין כתיבא באורייתא והתנן השוחט במגל יד בצור ובקנה שחיטתו כשירה"
+ },
+ {
+  "form": "רובע",
+  "count": 96,
+  "where": "Bava_Batra 27; Nazir 18; Temurah 9",
+  "ex": "וכדברי ר\"ע בית רובע מאי לאו דזבין ליה סאה לא דזבין ליה חצי סאה"
+ },
+ {
+  "form": "אבד",
+  "count": 96,
+  "where": "Shevuot 27; Bava_Kamma 14; Sanhedrin 12",
+  "ex": "מתקיף לה רבה אי הכי נגנב או אבד נמי"
+ },
+ {
+  "form": "סופו",
+  "count": 95,
+  "where": "Yoma 9; Chullin 8; Megillah 6",
+  "ex": "אלא מעתה (ויקרא ה, א) והוא עד עד שיהא כשר מתחלתו ועד סופו"
+ },
+ {
+  "form": "יורש",
+  "count": 95,
+  "where": "Bava_Batra 28; Temurah 15; Arakhin 11",
+  "ex": "הכל סומכין לאתויי מאי לאתויי יורש ודלא כרבי יהודה"
+ },
+ {
+  "form": "מוטב",
+  "count": 95,
+  "where": "Berakhot 10; Sanhedrin 10; Niddah 7",
+  "ex": "אלא הנח להם לישראל מוטב שיהיו שוגגין ואל יהיו מזידין:"
+ },
+ {
+  "form": "שנינו",
+  "count": 95,
+  "where": "Chullin 14; Meilah 11; Gittin 10",
+  "ex": "אמר אביי ואיתימא רב יהודה מכותל בורו שנינו"
+ },
+ {
+  "form": "ימצא",
+  "count": 95,
+  "where": "Pesachim 38; Sanhedrin 12; Bava_Kamma 11",
+  "ex": "א\"נ זכר נמי שמא ימצא סריס חמה מאי בינייהו אמר רבא"
+ },
+ {
+  "form": "חנניא",
+  "count": 94,
+  "where": "Eruvin 16; Pesachim 9; Bava_Metzia 6",
+  "ex": "רבי חנניא אמר כדי שיביא בהמה אחרת וישחוט יביא אפילו מעלמא נתת דבריך לשיעורין"
+ },
+ {
+  "form": "נכתוב",
+  "count": 94,
+  "where": "Keritot 29; Bava_Kamma 14; Kiddushin 12",
+  "ex": "א\"כ נכתוב קרא ואת המת מאי וגם ש\"מ תרתי:"
+ },
+ {
+  "form": "ליתי",
+  "count": 94,
+  "where": "Gittin 35; Shabbat 14; Berakhot 6",
+  "ex": "א\"ל נסמוך אשיתוף א\"ל הא לא שתפינן נימרו ליה לנכרי ליתי ליה"
+ },
+ {
+  "form": "שעתא",
+  "count": 94,
+  "where": "Bava_Metzia 14; Berakhot 10; Avodah_Zarah 9",
+  "ex": "וההיא שעתא אמיה לא הות"
+ },
+ {
+  "form": "נפשה",
+  "count": 94,
+  "where": "Kiddushin 18; Chullin 15; Ketubot 13",
+  "ex": "ומאי שנא הכא חדא היא התם תרתי כל חדא וחדא באפי נפשה"
+ },
+ {
+  "form": "סומכוס",
+  "count": 94,
+  "where": "Bava_Metzia 27; Bava_Kamma 26; Chullin 6",
+  "ex": "ואמר סומכוס אפי' בהא דאיצטריך לאשמועינן דלא"
+ },
+ {
+  "form": "שקר",
+  "count": 94,
+  "where": "Shevuot 34; Sanhedrin 9; Shabbat 9",
+  "ex": "אמר רבא באומר עדות שקר העדתי כל כמיניה כיון שהגיד שוב אינו חוזר ומגיד"
+ },
+ {
+  "form": "ביתא",
+  "count": 93,
+  "where": "Bava_Metzia 16; Bava_Batra 12; Berakhot 9",
+  "ex": "פשיטא נפל ליה ביתא א\"ל לא עדיפת מינאי"
+ },
+ {
+  "form": "שכבת",
+  "count": 93,
+  "where": "Niddah 40; Bava_Kamma 11; Nazir 7",
+  "ex": "ולטעמיך שכבת זרע תטמא לח ויבש אלמה תנן מטמאין לחין ואין מטמאין יבשין"
+ },
+ {
+  "form": "יורשין",
+  "count": 92,
+  "where": "Ketubot 23; Bava_Batra 17; Bava_Kamma 12",
+  "ex": "פשוט מהא חדא דתנן דמי עלי ומת לא יתנו יורשין שאין דמים למתים"
+ },
+ {
+  "form": "ואכתי",
+  "count": 92,
+  "where": "Yevamot 13; Zevachim 10; Bava_Kamma 9",
+  "ex": "ואכתי איכא חד יומא סברי איתחזויי איתחזי ואנן לאו אדעתין"
+ },
+ {
+  "form": "גולה",
+  "count": 92,
+  "where": "Makkot 49; Bava_Batra 12; Sanhedrin 5",
+  "ex": "מתני׳ הרג באותה העיר גולה משכונה לשכונה ובן לוי גולה מעיר לעיר:"
+ },
+ {
+  "form": "מותיב",
+  "count": 92,
+  "where": "Bava_Batra 9; Menachot 9; Bava_Metzia 8",
+  "ex": "הוא מותיב לה והוא מפרק לה בראוי ליורשו ור' יוחנן בן ברוקה היא"
+ },
+ {
+  "form": "תנופה",
+  "count": 92,
+  "where": "Menachot 65; Nazir 6; Sukkah 6",
+  "ex": "אמר עולא בעו במערבא תנופה עושה זיקה או אינו עושה זיקה"
+ },
+ {
+  "form": "ענבים",
+  "count": 91,
+  "where": "Bava_Metzia 13; Avodah_Zarah 9; Pesachim 9",
+  "ex": "דאמר רבא סוחט אדם אשכול של ענבים ואומר עליו קידוש היום"
+ },
+ {
+  "form": "נתינה",
+  "count": 91,
+  "where": "Chullin 18; Gittin 13; Kiddushin 11",
+  "ex": "מאי טעמא אתיא תחת נתינה ישלם כסף"
+ },
+ {
+  "form": "תדע",
+  "count": 91,
+  "where": "Bava_Batra 10; Berakhot 9; Bava_Metzia 8",
+  "ex": "תדע דקתני סיפא ע\"י נפשות אסורה לבעלה ותו לא מידי"
+ },
+ {
+  "form": "עשיר",
+  "count": 90,
+  "where": "Arakhin 17; Eruvin 15; Yoma 9",
+  "ex": "אבל מדירו עשיר הכי נמי דמייתי בעשירות"
+ },
+ {
+  "form": "נעשית",
+  "count": 90,
+  "where": "Ketubot 17; Berakhot 9; Yoma 9",
+  "ex": "הותרה לו ס\"ד אלא אימא נעשית לו כהיתר"
+ },
+ {
+  "form": "שכיחי",
+  "count": 90,
+  "where": "Gittin 11; Bava_Metzia 9; Bava_Kamma 8",
+  "ex": "והא איכא צפרא ופניא בנהרדעא טייעי שכיחי ומידא לידא משלמי:"
+ },
+ {
+  "form": "גברי",
+  "count": 90,
+  "where": "Chullin 10; Eruvin 10; Pesachim 7",
+  "ex": "איבעיא להו ארץ ישראל לשבטים איפלוג או דלמא לקרקף גברי איפלוג"
+ },
+ {
+  "form": "כותב",
+  "count": 90,
+  "where": "Gittin 22; Nedarim 11; Ketubot 9",
+  "ex": "איתיביה כשהוא כותב רואה וכותב מה שכתוב בטבלא אימא כמה שכתוב בטבלא"
+ },
+ {
+  "form": "קיימין",
+  "count": 90,
+  "where": "Bava_Batra 19; Nedarim 10; Gittin 8",
+  "ex": "איסור לא אמר בו דהא קיימין מחיצות"
+ },
+ {
+  "form": "ישבע",
+  "count": 90,
+  "where": "Bava_Metzia 40; Shevuot 15; Gittin 12",
+  "ex": "זה אומר גדול וזה אומר קטן ישבע המוכר שהקטן מכר"
+ },
+ {
+  "form": "פרים",
+  "count": 90,
+  "where": "Zevachim 24; Menachot 20; Horayot 17",
+  "ex": "אמר רבה משכחת לה בארבעה פרים וארבעה שעירים"
+ },
+ {
+  "form": "קמיבעיא",
+  "count": 89,
+  "where": "Yevamot 11; Zevachim 10; Temurah 9",
+  "ex": "פציעה ס\"ד אפילו רבי אלעזר לא קמיבעיא ליה אלא חבלה"
+ },
+ {
+  "form": "הותר",
+  "count": 89,
+  "where": "Nedarim 20; Nazir 19; Menachot 8",
+  "ex": "איכא למיפרך מה לטמא שכן הותר מכללו בעבודת צבור"
+ },
+ {
+  "form": "נפחא",
+  "count": 89,
+  "where": "Gittin 10; Megillah 7; Sanhedrin 7",
+  "ex": "מאי שנא רישא ומאי שנא סיפא א\"ר יצחק נפחא רישא במטהר חמריו ופועליו לכך"
+ },
+ {
+  "form": "כור",
+  "count": 89,
+  "where": "Bava_Batra 22; Bava_Metzia 13; Shabbat 12",
+  "ex": "ואמאי לקדשו באנפי נפשייהו וכי תימא כיון דלא הוי בית כור לא קדשי"
+ },
+ {
+  "form": "וליטעמיך",
+  "count": 89,
+  "where": "Yevamot 10; Zevachim 10; Sanhedrin 9",
+  "ex": "אמרי וליטעמיך לישני ליה בשותף שטבח שלא מדעת חבירו אלא חדא מתרי ותלתא נקט"
+ },
+ {
+  "form": "בתרא",
+  "count": 89,
+  "where": "Pesachim 9; Yevamot 8; Bava_Kamma 7",
+  "ex": "הדרן עלך גט פשוט וסליקא לה מסכת בבא בתרא"
+ },
+ {
+  "form": "תחליפא",
+  "count": 89,
+  "where": "Moed_Katan 8; Eruvin 7; Avodah_Zarah 6",
+  "ex": "תני רב תחליפא בר מערבא קמיה דרבי אבהו מכרו אין מכור הקדישו מוקדש"
+ },
+ {
+  "form": "מזיד",
+  "count": 89,
+  "where": "Shevuot 14; Keritot 11; Shabbat 10",
+  "ex": "האי אשפה ה\"ד אי דשכיחי רבים מזיד הוא ואי לא שכיחי רבים אנוס הוא"
+ },
+ {
+  "form": "ראובן",
+  "count": 88,
+  "where": "Sotah 11; Bava_Batra 10; Gittin 9",
+  "ex": "דכתיב ראובן בן בחד דרא ויעקב עד עלוויה"
+ },
+ {
+  "form": "תמות",
+  "count": 88,
+  "where": "Temurah 15; Bava_Kamma 8; Sukkah 8",
+  "ex": "אבל מועד לגמרי לא משכחת ביה צד תמות כלל:"
+ },
+ {
+  "form": "שנהגו",
+  "count": 88,
+  "where": "Bava_Batra 27; Pesachim 18; Bava_Metzia 16",
+  "ex": "ואני אומר אף למכירה מקום שנהגו למכור מוכרין שלא למכור אין מוכרין"
+ },
+ {
+  "form": "גמרא",
+  "count": 88,
+  "where": "Bava_Batra 12; Eruvin 8; Bava_Metzia 7",
+  "ex": "ואין מלינין בה את המת גמרא:"
+ },
+ {
+  "form": "בההיא",
+  "count": 88,
+  "where": "Bava_Metzia 12; Ketubot 12; Gittin 11",
+  "ex": "גמ׳ צריכא דאי אשמועינן קמייתא בההיא קאמר ר' עקיבא דתרי מחדא"
+ },
+ {
+  "form": "צלי",
+  "count": 88,
+  "where": "Pesachim 54; Berakhot 9; Bava_Metzia 7",
+  "ex": "אבל הכא כי אם צלי אש למאי אתא ש\"מ ללאו"
+ },
+ {
+  "form": "שמעיה",
+  "count": 88,
+  "where": "Pesachim 13; Yoma 7; Taanit 6",
+  "ex": "שלח ליה רבא לאביי ביד רב שמעיה בר זירא ומי נתנה כתובה לגבות מחיים"
+ },
+ {
+  "form": "יודעין",
+  "count": 88,
+  "where": "Shevuot 21; Sanhedrin 10; Gittin 9",
+  "ex": "לא צריכא דקא אמרי אין אנו יודעין"
+ },
+ {
+  "form": "כמותו",
+  "count": 88,
+  "where": "Bava_Metzia 20; Ketubot 12; Bava_Batra 7",
+  "ex": "ואם תמצא לומר פליגי אפי' ברוב כנענים הלכה כמותו או אין הלכה כמותו"
+ },
+ {
+  "form": "עגלה",
+  "count": 88,
+  "where": "Sotah 19; Sanhedrin 11; Keritot 10",
+  "ex": "ורבא צרורות אתא לאשמועינן לא רבא עגלה מושכת בקרון קא משמע לן"
+ },
+ {
+  "form": "טרח",
+  "count": 87,
+  "where": "Bava_Metzia 15; Avodah_Zarah 9; Bava_Kamma 8",
+  "ex": "איחלופי כיון דאיכא חותם אחד לא טרח ומזייף"
+ },
+ {
+  "form": "תלויה",
+  "count": 87,
+  "where": "Eruvin 12; Arakhin 9; Kiddushin 9",
+  "ex": "זה הכלל דבר שהנשמה תלויה בו כו': לאתויי מן הארכובה ולמעלה:"
+ },
+ {
+  "form": "אימור",
+  "count": 87,
+  "where": "Bava_Batra 16; Bava_Metzia 10; Pesachim 10",
+  "ex": "אימור דשמעת ליה לרבי מאיר לדבר שישנו בעולם לדבר שאינו בעולם מי שמעת ליה"
+ },
+ {
+  "form": "אוי",
+  "count": 87,
+  "where": "Bava_Batra 13; Pesachim 11; Berakhot 10",
+  "ex": "כדר\"ש בן פזי דאמר ר' שמעון בן פזי אוי לי מיוצרי אוי לי מיצרי"
+ },
+ {
+  "form": "מניומי",
+  "count": 87,
+  "where": "Gittin 13; Bava_Batra 10; Chullin 9",
+  "ex": "אמר ליה רב נחומי ואית דאמר רב חנניה בר מניומי לאביי"
+ },
+ {
+  "form": "לדידך",
+  "count": 87,
+  "where": "Bava_Batra 9; Pesachim 8; Yevamot 7",
+  "ex": "אמר ליה אביי לרבה לדידך קשיא לרב נחמן קשיא לדידך קשיא"
+ },
+ {
+  "form": "קום",
+  "count": 87,
+  "where": "Sanhedrin 12; Shabbat 9; Ketubot 8",
+  "ex": "מכלל דתנא קמא סבר לאו בני אהדורי נינהו לא מאי קום עשה לקרוע שטרא"
+ },
+ {
+  "form": "שמונים",
+  "count": 87,
+  "where": "Menachot 20; Keritot 18; Chullin 8",
+  "ex": "לא לעולם רבנן היא והכא במאי עסקינן ליולדת זכר מתוך שמונים של נקבה"
+ },
+ {
+  "form": "אכול",
+  "count": 87,
+  "where": "Chullin 21; Pesachim 18; Kiddushin 11",
+  "ex": "והאי חרמש מיבעי ליה בשעת חרמש אכול שלא בשעת חרמש לא תיכול"
+ },
+ {
+  "form": "אכלתי",
+  "count": 87,
+  "where": "Shevuot 37; Temurah 13; Chullin 10",
+  "ex": "ולא ברכתי לפני כהן ולא אכלתי מבהמה שלא הורמו מתנותיה"
+ },
+ {
+  "form": "לידיה",
+  "count": 86,
+  "where": "Bava_Kamma 26; Bava_Metzia 18; Bava_Batra 7",
+  "ex": "אמר רב הונא לא קשיא הא דאתי לידיה הא דלא אתי לידיה"
+ },
+ {
+  "form": "זקנים",
+  "count": 86,
+  "where": "Eruvin 11; Sanhedrin 11; Shabbat 9",
+  "ex": "ת\"ש נפלו לה גפנים וזיתים זקנים"
+ },
+ {
+  "form": "לימד",
+  "count": 86,
+  "where": "Zevachim 12; Pesachim 11; Menachot 10",
+  "ex": "כשהוא אומר ואם עז הפסיק הענין לימד על העז שאינה טעונה אליה"
+ },
+ {
+  "form": "ותיפוק",
+  "count": 85,
+  "where": "Berakhot 6; Bava_Batra 5; Bava_Metzia 5",
+  "ex": "ותיפוק ליה דערב דכתובה לא משתעבד"
+ },
+ {
+  "form": "באתרא",
+  "count": 85,
+  "where": "Bava_Metzia 27; Nedarim 8; Ketubot 7",
+  "ex": "הניחא למ\"ד דון מינה ואוקי באתרא אלא למ\"ד דון מינה ומינה מאי איכא למימר"
+ },
+ {
+  "form": "קאמרת",
+  "count": 85,
+  "where": "Shabbat 11; Chullin 8; Ketubot 6",
+  "ex": "והאי מיבעי ליה עד שיהו שניהן שוין דברי רבי יאשיה כי קאמרת מגם:"
+ },
+ {
+  "form": "מגלח",
+  "count": 85,
+  "where": "Nazir 71; Chullin 4; Sotah 3",
+  "ex": "ואגלח ממעות מעשר שני מהו א\"ל נדור ואינו יוצא נזיר ואינו מגלח:"
+ },
+ {
+  "form": "עירבו",
+  "count": 85,
+  "where": "Eruvin 79; Shabbat 6",
+  "ex": "ולא עירבו אם יש לפניהם דקה ארבעה אינה אוסרת ואם לאו אוסרת"
+ },
+ {
+  "form": "נהנה",
+  "count": 84,
+  "where": "Nedarim 25; Bava_Kamma 9; Berakhot 9",
+  "ex": "יהודי שנמצא שם מה יעשה יניח נמצא נהנה לא יניח נמצא מהנה"
+ },
+ {
+  "form": "מינך",
+  "count": 84,
+  "where": "Bava_Batra 28; Bava_Kamma 8; Gittin 8",
+  "ex": "אמר ליה רב חסדא לרבה פוק עיין בה דלאורתא בעי לה רב הונא מינך"
+ },
+ {
+  "form": "מקומות",
+  "count": 84,
+  "where": "Yevamot 9; Shabbat 7; Zevachim 7",
+  "ex": "שלשה כללות בארבע מקומות"
+ },
+ {
+  "form": "ידה",
+  "count": 84,
+  "where": "Gittin 13; Sotah 10; Chullin 9",
+  "ex": "ידה על העליונה רצה נוטלתן רצה נוטלת כתובתה"
+ },
+ {
+  "form": "אזלי",
+  "count": 84,
+  "where": "Bava_Metzia 14; Bava_Batra 9; Zevachim 6",
+  "ex": "אדרבה בתר ערבא אזלי"
+ },
+ {
+  "form": "סברת",
+  "count": 83,
+  "where": "Bava_Batra 10; Shabbat 10; Bava_Metzia 9",
+  "ex": "מי סברת אחר יובל ממש מאי אחר יובל"
+ },
+ {
+  "form": "אחיך",
+  "count": 83,
+  "where": "Bava_Metzia 19; Yevamot 10; Sanhedrin 9",
+  "ex": "גמ׳ מאי בכלל כל אלו אמר רבא בכלל (דברים כב, ג) כל אבדת אחיך"
+ },
+ {
+  "form": "והוינן",
+  "count": 83,
+  "where": "Shabbat 11; Chullin 7; Sanhedrin 6",
+  "ex": "והוינן בה אטו דעובד כוכבים לאו נבלה היא"
+ },
+ {
+  "form": "תורא",
+  "count": 83,
+  "where": "Bava_Kamma 35; Sanhedrin 8; Chullin 6",
+  "ex": "אמר אביי האי חמרא דימא שרי תורא דימא אסיר וסימניך טמא טהור טהור טמא"
+ },
+ {
+  "form": "גורם",
+  "count": 83,
+  "where": "Niddah 9; Pesachim 9; Sanhedrin 8",
+  "ex": "ר' יוסי לדבריהם דרבנן אמר להו לדידי זה וזה גורם מותר"
+ },
+ {
+  "form": "גזלן",
+  "count": 83,
+  "where": "Bava_Kamma 35; Bava_Batra 19; Bava_Metzia 17",
+  "ex": "רב אשי אמר לעולם שמיה גזלן ומאי לא שמיה גזלן שלא ניתן להשבון:"
+ },
+ {
+  "form": "רעהו",
+  "count": 82,
+  "where": "Bava_Kamma 20; Bava_Metzia 16; Sanhedrin 12",
+  "ex": "על לשון הרע דכתיב (תהלים קא, ה) מלשני בסתר רעהו אותו אצמית"
+ },
+ {
+  "form": "מתכפר",
+  "count": 82,
+  "where": "Temurah 27; Horayot 12; Keritot 11",
+  "ex": "אבל לפני כפרה טעון לחם אלמא קסבר מתכפר בשבח הקדש"
+ },
+ {
+  "form": "ענן",
+  "count": 82,
+  "where": "Ketubot 19; Bava_Batra 9; Chullin 9",
+  "ex": "אמר רב הונא לירתי ואפי' לירתי ירתי ורב ענן אמר לירתי ולא לירתי ירתי"
+ },
+ {
+  "form": "אתאי",
+  "count": 82,
+  "where": "Ketubot 11; Niddah 10; Bava_Batra 8",
+  "ex": "אמר רבא כי אתאי לפומבדיתא אקפן נחמני שמעתתא ומתניתא דאסיר"
+ },
+ {
+  "form": "איפוך",
+  "count": 82,
+  "where": "Ketubot 9; Pesachim 7; Bava_Batra 6",
+  "ex": "אלא דרבנן אדרבנן קשיא איפוך"
+ },
+ {
+  "form": "חטאו",
+  "count": 82,
+  "where": "Horayot 23; Pesachim 11; Shabbat 10",
+  "ex": "וכי כהנים חטאו מזבח בטל אמר רבא ה\"ק לא יקריבו הן אבל אחרים יקריבו"
+ },
+ {
+  "form": "הבאים",
+  "count": 81,
+  "where": "Kiddushin 28; Ketubot 7; Gittin 4",
+  "ex": "ורמינהי כל הכתמים הבאים מרקם טהורים רבי יהודה מטמא מפני שהן גרים וטועים"
+ },
+ {
+  "form": "להחמיר",
+  "count": 81,
+  "where": "Niddah 13; Eruvin 11; Sanhedrin 6",
+  "ex": "אמרת וכי דנין קל מחמור להחמיר (עליו אם החמיר במועד החמור תחמיר בתם הקל"
+ },
+ {
+  "form": "חטאתו",
+  "count": 81,
+  "where": "Keritot 19; Horayot 15; Meilah 9",
+  "ex": "מיתיבי חטאתו ואשמו של פלוני עלי"
+ },
+ {
+  "form": "חזית",
+  "count": 81,
+  "where": "Bava_Batra 9; Berakhot 9; Bava_Metzia 7",
+  "ex": "א\"ל אביי לרב יוסף מאי חזית דקנסינן ליה ללוקח נקנסיה למוכר"
+ },
+ {
+  "form": "צער",
+  "count": 81,
+  "where": "Bava_Kamma 20; Bava_Metzia 18; Shabbat 10",
+  "ex": "ורבנן אי מההיא הוה אמינא צער לחודיה אבל ריפוי ושבת אימא ליתן ליה קמ\"ל:"
+ },
+ {
+  "form": "מודו",
+  "count": 81,
+  "where": "Yevamot 12; Niddah 11; Eruvin 7",
+  "ex": "אלא בפרה דדמיה יקרין אבל בשאר קרבנות מודו ליה"
+ },
+ {
+  "form": "קושיא",
+  "count": 81,
+  "where": "Bava_Batra 9; Eruvin 9; Sanhedrin 9",
+  "ex": "ומאי קושיא דלמא מצי אמר מכח אבוה דאבא קאתינא ובמקום אב קאימנא"
+ },
+ {
+  "form": "אתאן",
+  "count": 81,
+  "where": "Bava_Kamma 10; Shabbat 7; Zevachim 7",
+  "ex": "סיפא אתאן לתינוקות של בית רבן ומתקנת יהושע בן גמלא ואילך"
+ },
+ {
+  "form": "שחיטתו",
+  "count": 81,
+  "where": "Chullin 66; Yoma 4; Zevachim 4",
+  "ex": "אמרי אטו סכין כתיבא באורייתא והתנן השוחט במגל יד בצור ובקנה שחיטתו כשירה"
+ },
+ {
+  "form": "לוגין",
+  "count": 81,
+  "where": "Menachot 25; Zevachim 14; Makkot 7",
+  "ex": "גמ׳ אמר ר\"ל אין מועלין בכולן אבל מועלין בשלש לוגין"
+ },
+ {
+  "form": "מחיצות",
+  "count": 81,
+  "where": "Eruvin 49; Shabbat 13; Bava_Metzia 5",
+  "ex": "ב\"ש אומרים לחי וקורה למימרא דקא סברי ב\"ש ארבע מחיצות דאורייתא"
+ },
+ {
+  "form": "נכתב",
+  "count": 81,
+  "where": "Gittin 66; Bava_Metzia 3; Kiddushin 3",
+  "ex": "מתני׳ המביא גט ממדינת הים צריך שיאמר בפני נכתב ובפני נחתם"
+ },
+ {
+  "form": "חזרו",
+  "count": 80,
+  "where": "Bava_Metzia 12; Sanhedrin 10; Shabbat 8",
+  "ex": "מאי תא שמע חזרו לדברי חכמים"
+ },
+ {
+  "form": "הקדיש",
+  "count": 80,
+  "where": "Arakhin 19; Bava_Batra 15; Temurah 11",
+  "ex": "אמר מר הקדיש אילנות פודה בשווין אמאי וליקדשו אגב ארעייהו וליפרקוה אגב ארעייהו"
+ },
+ {
+  "form": "גמור",
+  "count": 80,
+  "where": "Pesachim 13; Berakhot 9; Gittin 8",
+  "ex": "ולא והכתיב (יחזקאל כא, ח) והכרתי ממך צדיק ורשע בצדיק שאינו גמור"
+ },
+ {
+  "form": "תכלת",
+  "count": 80,
+  "where": "Menachot 36; Avodah_Zarah 6; Yoma 5",
+  "ex": "אמר רב חבי\"ת אסור בחותם אחד חמפ\"ג מותר בחותם אחד חלב בשר יין תכלת"
+ },
+ {
+  "form": "תחתיה",
+  "count": 80,
+  "where": "Temurah 13; Menachot 12; Shabbat 10",
+  "ex": "ולא יעבור תחתיה ואם עבר טמא: מ\"ט אי אפשר דליכא תקרובת עבודת כוכבים"
+ },
+ {
+  "form": "תאנים",
+  "count": 80,
+  "where": "Nedarim 18; Eruvin 9; Menachot 8",
+  "ex": "הבכורות והדוד (ה) אחד תאנים רעות מאד אשר לא תאכלנה מרוע"
+ },
+ {
+  "form": "משלמין",
+  "count": 80,
+  "where": "Bava_Kamma 52; Bava_Metzia 6; Makkot 6",
+  "ex": "תנו רבנן תרנגולים שהיו מחטטין בחבל דלי ונפסק החבל ונשבר הדלי משלמין נזק שלם"
+ },
+ {
+  "form": "ללמוד",
+  "count": 79,
+  "where": "Kiddushin 9; Berakhot 7; Eruvin 7",
+  "ex": "רבי יוסי אומר אפילו בזמן שמוצא ללמוד יטמא לפי שאין אדם זוכה ללמוד מכל"
+ },
+ {
+  "form": "לשלם",
+  "count": 79,
+  "where": "Bava_Kamma 49; Bava_Metzia 8; Bava_Batra 3",
+  "ex": "ואידך כי לא נגח מאי לשלם הכא כיון דאכלה תלת שני קיימא לה ברשותיה"
+ },
+ {
+  "form": "מינין",
+  "count": 79,
+  "where": "Menachot 16; Shabbat 12; Chullin 8",
+  "ex": "אבל הכא מי סגיא דלא כתיב דגן למעוטי שאר מינין"
+ },
+ {
+  "form": "ממעט",
+  "count": 79,
+  "where": "Eruvin 17; Menachot 6; Bava_Batra 5",
+  "ex": "ומה ראית מסתברא קאי בראיות ממעט ראיות קאי בראיות ממעט ימים"
+ },
+ {
+  "form": "טעמיה",
+  "count": 79,
+  "where": "Kiddushin 8; Shevuot 8; Bava_Kamma 6",
+  "ex": "הכא במאי עסקינן דמפסיק צונמא אי הכי מאי טעמיה דרבי דהדרי ערבי"
+ },
+ {
+  "form": "זוזא",
+  "count": 79,
+  "where": "Bava_Metzia 20; Bava_Kamma 17; Berakhot 5",
+  "ex": "אילימא דבבירא שויא זוזא ואגודא שויא ארבע כי טרח בדנפשיה טרח"
+ },
+ {
+  "form": "ירך",
+  "count": 79,
+  "where": "Chullin 24; Sotah 14; Temurah 11",
+  "ex": "הוה לן פתחון פה קמיה דרב הונא ושאילניה ואמר לן שמוטת ירך בעוף כשירה"
+ },
+ {
+  "form": "שיעורא",
+  "count": 79,
+  "where": "Shabbat 13; Bava_Batra 9; Chullin 9",
+  "ex": "דלית בה שיעורא כדתנן חרס כדי ליתן בין פצים לחבירו"
+ },
+ {
+  "form": "מפורש",
+  "count": 79,
+  "where": "Bava_Kamma 17; Menachot 8; Chullin 7",
+  "ex": "מאי טעמא דמאן דאמר יש לו מפורש אמר לך מיניה הוא דקא משתרו כלים"
+ },
+ {
+  "form": "דל",
+  "count": 78,
+  "where": "Sanhedrin 11; Shabbat 9; Arakhin 8",
+  "ex": "דל תלתין ושיתא בשיתא פשו ליה תריסר דל תמניא שתותי פשו להו ארבעה"
+ },
+ {
+  "form": "מקדיש",
+  "count": 78,
+  "where": "Arakhin 18; Temurah 17; Bava_Batra 9",
+  "ex": "דאמר לכשיבא שכרו יקדש והא אין אדם מקדיש דבר שלא בא לעולם"
+ },
+ {
+  "form": "כליו",
+  "count": 78,
+  "where": "Bava_Batra 11; Shabbat 11; Bava_Kamma 9",
+  "ex": "ותיקני ליה כליו שמעת מינה כליו של לוקח ברשות מוכר לא קנה לוקח"
+ },
+ {
+  "form": "עליכם",
+  "count": 78,
+  "where": "Shevuot 29; Sanhedrin 9; Yoma 8",
+  "ex": "רבי יהודה אומר בלשון אחר מהרו ועשו צרכיכם במבוי עד שלא יוציא ויאסר עליכם:"
+ },
+ {
+  "form": "לחירות",
+  "count": 78,
+  "where": "Gittin 36; Kiddushin 21; Bava_Kamma 7",
+  "ex": "אמר רבי זירא א\"ר יוחנן הלכה כרשב\"ג ואפילו היו בהן עבדים והוציאן לחירות"
+ },
+ {
+  "form": "ממילא",
+  "count": 78,
+  "where": "Bava_Kamma 11; Shabbat 7; Bava_Metzia 5",
+  "ex": "והשתא דאוקי אשן רגל דאזלה ממילא מנלן"
+ },
+ {
+  "form": "קניא",
+  "count": 78,
+  "where": "Bava_Metzia 21; Avodah_Zarah 8; Bava_Batra 8",
+  "ex": "גמ׳ במאי קמיפלגי ר' יוסי סבר אסמכתא קניא ורבי יהודה סבר אסמכתא לא קניא"
+ },
+ {
+  "form": "אדרבי",
+  "count": 78,
+  "where": "Gittin 12; Bava_Batra 7; Shabbat 7",
+  "ex": "קשיא דרבנן אדרבנן קשיא דר' יוסי אדרבי יוסי"
+ },
+ {
+  "form": "איזה",
+  "count": 78,
+  "where": "Sanhedrin 10; Bava_Metzia 9; Keritot 8",
+  "ex": "מתני׳ שנים שלקחו פרה ובנה איזה שלקח ראשון ישחוט ראשון ואם קדם השני זכה:"
+ },
+ {
+  "form": "שלישית",
+  "count": 78,
+  "where": "Niddah 7; Sanhedrin 7; Yevamot 7",
+  "ex": "איכא דאמרי בישן תעשה זילוף ובחדש תשפך הכל אמרו לו אין הכרעה שלישית מכרעת:"
+ },
+ {
+  "form": "ישלם",
+  "count": 78,
+  "where": "Bava_Kamma 37; Bava_Metzia 20; Gittin 5",
+  "ex": "אמר קרא ישלם תשלומין מעליא"
+ },
+ {
+  "form": "מיפר",
+  "count": 78,
+  "where": "Nedarim 40; Nazir 15; Yevamot 8",
+  "ex": "רב נחמן אמר אפי' ניסת ניסת ודאי מיפר לה בעל דמדרינן לה ברבים"
+ },
+ {
+  "form": "הודו",
+  "count": 77,
+  "where": "Pesachim 12; Berakhot 9; Shabbat 8",
+  "ex": "וכן ביצה שנולדה בראשון תאכל בשני ולא הודו לו חכמים"
+ },
+ {
+  "form": "קרבנות",
+  "count": 77,
+  "where": "Menachot 13; Temurah 9; Zevachim 9",
+  "ex": "אלא בפרה דדמיה יקרין אבל בשאר קרבנות מודו ליה"
+ },
+ {
+  "form": "חסורי",
+  "count": 77,
+  "where": "Bava_Batra 6; Gittin 6; Nedarim 6",
+  "ex": "אלא אמר רבינא חסורי מחסרא והכי קתני חמשה תמים הן ואם הועדו חמשתן מועדין"
+ },
+ {
+  "form": "תחילה",
+  "count": 77,
+  "where": "Sotah 16; Bava_Metzia 12; Bava_Kamma 10",
+  "ex": "אמרי הכא במאי עסקינן כגון שהוזמו על הטביחה תחילה"
+ },
+ {
+  "form": "תבא",
+  "count": 77,
+  "where": "Bava_Metzia 18; Pesachim 7; Bava_Batra 6",
+  "ex": "והשתא דנפקא לן מחרמש ומקמה כי תבא בכרם רעך למה לי"
+ },
+ {
+  "form": "נצרכה",
+  "count": 77,
+  "where": "Chullin 8; Sanhedrin 8; Avodah_Zarah 6",
+  "ex": "מחתך בבשר הוא אמר רבה לא נצרכה להביא סכין דרך רשות הרבים"
+ },
+ {
+  "form": "עלייה",
+  "count": 77,
+  "where": "Bava_Metzia 15; Bava_Batra 10; Nedarim 7",
+  "ex": "גמ׳ מאי עלייה אמר רבי אלעזר במעולה שבנכסיו"
+ },
+ {
+  "form": "גיטה",
+  "count": 77,
+  "where": "Gittin 46; Kiddushin 18; Yevamot 7",
+  "ex": "איתיביה התקבלי גיטך והשאר לכתובתך נתקבלה גיטה והשאר לכתובתה"
+ },
+ {
+  "form": "ותסברא",
+  "count": 76,
+  "where": "Yevamot 8; Arakhin 6; Gittin 6",
+  "ex": "ותסברא לרבי עקיבא מאי איריא חודש"
+ },
+ {
+  "form": "קטינא",
+  "count": 76,
+  "where": "Berakhot 8; Niddah 8; Bava_Metzia 7",
+  "ex": "לישנא אחרינא רב פפא ורב הונא בריה דרב יהושע שמו דקלא אגב קטינא דארעא"
+ },
+ {
+  "form": "יהבינן",
+  "count": 76,
+  "where": "Ketubot 19; Bava_Metzia 12; Bava_Kamma 8",
+  "ex": "פשיטא מהו דתימא א\"ל למיעבד איסורא לא יהבינן לך קא משמע לן"
+ },
+ {
+  "form": "ברזל",
+  "count": 76,
+  "where": "Yevamot 8; Bava_Metzia 7; Sotah 6",
+  "ex": "אמר אביי אם אמרו בנכסי מלוג יאמרו בנכסי צאן ברזל"
+ },
+ {
+  "form": "סיני",
+  "count": 76,
+  "where": "Shevuot 12; Shabbat 10; Berakhot 6",
+  "ex": "והכתיב (דברים ה, כו) למען ייטב להם ולבניהם וגו' לאותן העומדים על הר סיני"
+ },
+ {
+  "form": "אילעא",
+  "count": 76,
+  "where": "Ketubot 10; Bava_Kamma 6; Menachot 6",
+  "ex": "וכן כי אתא רבין אמר ר' אילעא כותבין שובר"
+ },
+ {
+  "form": "ערלה",
+  "count": 76,
+  "where": "Pesachim 29; Kiddushin 8; Avodah_Zarah 6",
+  "ex": "ואידך ההוא מיבעי ליה למעוטי ערלה וכלאי הכרם שאם מכרן וקידש בדמיהן מקודשת"
+ },
+ {
+  "form": "פירא",
+  "count": 76,
+  "where": "Bava_Metzia 28; Bava_Batra 11; Berakhot 9",
+  "ex": "מי דמי הכא אוקומי אילנא ושרי התם פטומי פירא ואסור"
+ },
+ {
+  "form": "מגו",
+  "count": 76,
+  "where": "Ketubot 16; Bava_Metzia 14; Eruvin 7",
+  "ex": "תרי מגו תלתא ואי נמי תרי סהדי דפלגת באפי בי תלתא"
+ },
+ {
+  "form": "עשוי",
+  "count": 76,
+  "where": "Bava_Kamma 11; Bava_Batra 7; Sanhedrin 7",
+  "ex": "אמר רבא אסור לעשות כדברי רבי ואם עשה עשוי קא סבר מטין איתמר"
+ },
+ {
+  "form": "כיפר",
+  "count": 76,
+  "where": "Zevachim 43; Sanhedrin 7; Yevamot 7",
+  "ex": "אמר ליה אנא (במדבר ה, ח) מאשר יכפר בו נפקא ליה ועדיין לא כיפר:"
+ },
+ {
+  "form": "הילכתא",
+  "count": 75,
+  "where": "Eruvin 10; Kiddushin 10; Nazir 8",
+  "ex": "תמורת אשם נמי הילכתא היא כל שבחטאת מתה באשם רועה"
+ },
+ {
+  "form": "טמאים",
+  "count": 75,
+  "where": "Shabbat 13; Chullin 7; Zevachim 7",
+  "ex": "תנן התם הותזו ראשיהן אע\"פ שמפרכסין טמאים כזנב הלטאה שמפרכסת"
+ },
+ {
+  "form": "בתוכה",
+  "count": 75,
+  "where": "Eruvin 11; Shabbat 11; Bava_Kamma 6",
+  "ex": "ודלמא אדמויי אדמוה ועיילוה אלא כל שאין ראש צפור דרור יכול ליכנס בתוכה"
+ },
+ {
+  "form": "ראתה",
+  "count": 75,
+  "where": "Niddah 49; Berakhot 6; Sanhedrin 6",
+  "ex": "ואומר (במדבר כב, לב) כי ירט הדרך לנגדי יראתה ראתה נטתה"
+ },
+ {
+  "form": "חציה",
+  "count": 75,
+  "where": "Menachot 13; Temurah 12; Bava_Metzia 9",
+  "ex": "ואמר רבא הרי אמרו חבית שניקבה וסתמוה שמרים הצילוה בעי רבא אגף חציה מהו"
+ },
+ {
+  "form": "עירב",
+  "count": 75,
+  "where": "Eruvin 70; Shabbat 3; Bava_Batra 2",
+  "ex": "וכן שמעתי הימנו אנשי חצר ששכח אחד ולא עירב ביתו אסור:"
+ },
+ {
+  "form": "המקדיש",
+  "count": 74,
+  "where": "Arakhin 20; Temurah 15; Bava_Batra 9",
+  "ex": "הדרן עלך המקדיש שדהו"
+ },
+ {
+  "form": "ערופה",
+  "count": 74,
+  "where": "Keritot 11; Sotah 10; Chullin 9",
+  "ex": "ושור הנסקל ועגלה ערופה"
+ },
+ {
+  "form": "תוכיח",
+  "count": 74,
+  "where": "Menachot 14; Zevachim 9; Bava_Kamma 8",
+  "ex": "מה להר שכן מחובר בהמה תוכיח"
+ },
+ {
+  "form": "יתירא",
+  "count": 74,
+  "where": "Bava_Batra 11; Bava_Kamma 8; Bava_Metzia 5",
+  "ex": "ואי איכא מילתא יתירא (דהוי) לתשעת קבין הדרי"
+ },
+ {
+  "form": "סומא",
+  "count": 74,
+  "where": "Bava_Kamma 10; Sanhedrin 10; Shabbat 6",
+  "ex": "לאיתויי סומא באחת מעיניו ודלא כי האי תנא"
+ },
+ {
+  "form": "אדום",
+  "count": 74,
+  "where": "Niddah 16; Bava_Kamma 12; Avodah_Zarah 6",
+  "ex": "אמר רבא ככוחלא כשרה כדיותא טרפה דא\"ר חנינא שחור אדום הוא אלא שלקה"
+ },
+ {
+  "form": "חזרה",
+  "count": 74,
+  "where": "Bava_Batra 16; Bava_Kamma 9; Chullin 8",
+  "ex": "כאן קודם חזרה כאן לאחר חזרה ומשנה לא זזה ממקומה"
+ },
+ {
+  "form": "נפשו",
+  "count": 74,
+  "where": "Bava_Metzia 17; Bava_Kamma 11; Nazir 6",
+  "ex": "ור' ישמעאל בנו של רבי יוחנן בן ברוקה סבר ונתן פדיון נפשו כתיב"
+ },
+ {
+  "form": "נגע",
+  "count": 74,
+  "where": "Chullin 16; Niddah 15; Menachot 5",
+  "ex": "ונקצצה טהור קצצה מתכוין רבי אליעזר אומר לכשיולד לו נגע אחר יטהר הימנו"
+ },
+ {
+  "form": "דיבור",
+  "count": 74,
+  "where": "Kiddushin 18; Shabbat 13; Bava_Kamma 9",
+  "ex": "וסברוה דכולי עלמא תוך כדי דיבור כדיבור דמי"
+ },
+ {
+  "form": "ימין",
+  "count": 74,
+  "where": "Zevachim 19; Menachot 13; Chullin 8",
+  "ex": "אמר רב מועד לקרן ימין אינו מועד לקרן שמאל"
+ },
+ {
+  "form": "חתיכה",
+  "count": 74,
+  "where": "Niddah 20; Keritot 16; Chullin 12",
+  "ex": "וכן חתיכה של נבלה [וכו']: ותבטיל ברובא"
+ },
+ {
+  "form": "עבודות",
+  "count": 74,
+  "where": "Pesachim 17; Zevachim 17; Sotah 13",
+  "ex": "וכן אתה מוצא גבי עבודת כוכבים דקתני שגגת עבודת כוכבים וזדון עבודות"
+ },
+ {
+  "form": "זבחי",
+  "count": 73,
+  "where": "Menachot 26; Pesachim 11; Chullin 7",
+  "ex": "מיעט רחמנא גבי זבחי שלמי צבור אותם אותם למעוטי זבחי שלמי יחיד"
+ },
+ {
+  "form": "ים",
+  "count": 73,
+  "where": "Shabbat 14; Pesachim 9; Eruvin 7",
+  "ex": "אמר ליה לשון ים קאמרת קל הוא שהקלו חכמים במים"
+ },
+ {
+  "form": "רחבה",
+  "count": 73,
+  "where": "Eruvin 30; Sanhedrin 7; Bava_Batra 6",
+  "ex": "ת\"ש הקורה שאמרו רחבה כדי לקבל אריח והאריח חצי לבינה של ג' טפחים"
+ },
+ {
+  "form": "נחית",
+  "count": 73,
+  "where": "Bava_Metzia 10; Kiddushin 8; Shabbat 7",
+  "ex": "אמדוהו מאליו נחית לאומדנא דמי עלי לא נחית לאומדנא:"
+ },
+ {
+  "form": "עצה",
+  "count": 73,
+  "where": "Bava_Batra 13; Sanhedrin 10; Ketubot 8",
+  "ex": "אמר אביי איזהו רשע ערום זה המשיא עצה למכור בנכסים כרבן שמעון בן גמליאל"
+ },
+ {
+  "form": "אתון",
+  "count": 73,
+  "where": "Sanhedrin 10; Taanit 6; Bava_Metzia 5",
+  "ex": "ולימא להו אי לאו אתון בדידי לא הוה מיתבר"
+ },
+ {
+  "form": "אשתי",
+  "count": 73,
+  "where": "Bava_Batra 16; Nedarim 11; Gittin 9",
+  "ex": "ונמלך ומצאו בן עירו ואמר שמך כשמי ושם אשתך כשם אשתי פסול לגרש בו"
+ },
+ {
+  "form": "שחיטת",
+  "count": 73,
+  "where": "Chullin 36; Zevachim 15; Pesachim 6",
+  "ex": "ואמר שמואל חדא קתני קיבת שחיטת עובד כוכבים נבלה אסורה"
+ },
+ {
+  "form": "גיד",
+  "count": 73,
+  "where": "Chullin 50; Pesachim 9; Makkot 4",
+  "ex": "וצריכא דאי אשמעינן גיד משום דבריה היא אבל חתיכה אימא לא"
+ },
+ {
+  "form": "וסימניך",
+  "count": 72,
+  "where": "Chullin 19; Yoma 9; Avodah_Zarah 8",
+  "ex": "אמר אביי האי חמרא דימא שרי תורא דימא אסיר וסימניך טמא טהור טהור טמא"
+ },
+ {
+  "form": "גיהנם",
+  "count": 72,
+  "where": "Eruvin 11; Bava_Batra 8; Nedarim 8",
+  "ex": "ותו ליכא והאיכא גיהנם גיא שעמוקה (בגיהנם) שהכל יורד לה על עסקי (הנם)"
+ },
+ {
+  "form": "גבר",
+  "count": 72,
+  "where": "Shabbat 14; Pesachim 9; Nazir 6",
+  "ex": "וכד הוה שאיל באושפיזא אמר הכי גבר פום דין חי מה זו טובה יש"
+ },
+ {
+  "form": "מניחין",
+  "count": 72,
+  "where": "Shabbat 9; Moed_Katan 6; Sukkah 6",
+  "ex": "דתנן הצנועין מניחין את המעות ואומרים כל הנלקט מזה יהא מחולל על המעות האלו"
+ }
+]
