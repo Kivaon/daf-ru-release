@@ -59,6 +59,42 @@ export async function approveDraft(db: D1Database, tractate: string, refs: strin
   return result[1].meta.changes === refs.length;
 }
 
+/** Статьи-черновики по списку refs: составная статья — одной группой всех своих частей. Всего два запроса к базе, сколько бы refs ни было. */
+export async function draftGroups(db: D1Database, tractate: string, refs: string[]): Promise<string[][]> {
+  if (!refs.length) return [];
+  const rows = (await db.prepare("SELECT ref,unit_ref FROM articles WHERE status='draft' AND tractate=? AND ref IN (SELECT value FROM json_each(?))").bind(tractate, JSON.stringify(refs)).all<{ ref: string; unit_ref: string | null }>()).results;
+  const composites = [...new Set(rows.map((row) => row.unit_ref).filter((value): value is string => !!value))];
+  const parts = composites.length ? (await db.prepare("SELECT ref,unit_ref FROM articles WHERE status='draft' AND tractate=? AND unit_ref IN (SELECT value FROM json_each(?)) ORDER BY ref").bind(tractate, JSON.stringify(composites)).all<{ ref: string; unit_ref: string }>()).results : [];
+  const groups = new Map<string, string[]>();
+  for (const row of rows) if (!row.unit_ref) groups.set(row.ref, [row.ref]);
+  for (const part of parts) groups.set(part.unit_ref, [...(groups.get(part.unit_ref) ?? []), part.ref]);
+  return [...groups.values()];
+}
+
+/** Максимум статей за один вызов: у вызова Worker ограничено число запросов к базе (50 на бесплатном тарифе). */
+export const BULK_UNITS = 500, BULK_CHUNK = 20;
+/** Массовое утверждение: пачки по BULK_CHUNK статей в одном пакете запросов. Возвращает число опубликованных реплик и сколько статей осталось (не поместилось в вызов). */
+export async function approveDrafts(db: D1Database, tractate: string, refs: string[]): Promise<{ done: number; rest: number }> {
+  const groups = await draftGroups(db, tractate, refs);
+  const todo = groups.slice(0, BULK_UNITS);
+  let done = 0;
+  for (let i = 0; i < todo.length; i += BULK_CHUNK) {
+    const chunk = todo.slice(i, i + BULK_CHUNK);
+    const result = await db.batch(chunk.flatMap((group) => [
+      queueMail(db, tractate, group),
+      db.prepare("UPDATE articles SET status='published' WHERE status='draft' AND tractate=? AND ref IN (SELECT value FROM json_each(?))").bind(tractate, JSON.stringify(group)),
+    ]));
+    chunk.forEach((group, index) => { const changes = result[index * 2 + 1].meta.changes; if (changes === group.length) done += group.length; });
+  }
+  return { done, rest: Math.max(0, groups.length - todo.length) };
+}
+/** Массовое отклонение: черновики удаляются одним запросом. */
+export async function rejectDrafts(db: D1Database, tractate: string, refs: string[]): Promise<number> {
+  const all = (await draftGroups(db, tractate, refs)).flat();
+  if (!all.length) return 0;
+  return rejectDraft(db, tractate, all);
+}
+
 /** Отклонить: черновик удаляется, ref возвращается в очередь заданий. */
 export async function rejectDraft(db: D1Database, tractate: string, refs: string[]): Promise<number> {
   if (!refs.length) return 0;

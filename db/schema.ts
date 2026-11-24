@@ -79,8 +79,35 @@ export const robotTasks = sqliteTable('robot_tasks', {
   claimToken: text('claim_token'), leaseUntil: text('lease_until'), error: text('error'),
   // ref первой части статьи → refs всех её частей (заполняется при первом чтении карты из текста задания)
   partsJson: text('parts_json'),
+  // запуск перека на сервере: run_id — задание принадлежит запуску (ручной работе недоступно), batch_id — отправлено провайдеру
+  runId: integer('run_id'), batchId: integer('batch_id'),
   createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
 });
 export const robotTaskUnits = sqliteTable('robot_task_units', {
   tractate: text('tractate').notNull(), firstRef: text('first_ref').notNull(), taskId: integer('task_id').notNull(),
 }, (table) => [uniqueIndex('robot_task_units_ref').on(table.tractate, table.firstRef)]);
+
+// Запуски перека на сервере (волнами), пакеты у провайдера и журнал для экрана /robot.
+export const robotRuns = sqliteTable('robot_runs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  tractate: text('tractate').notNull(), perek: integer('perek').notNull(),
+  status: text('status', { enum: ['active', 'stopping', 'done', 'stopped'] }).notNull().default('active'),
+  provider: text('provider').notNull(), waveSize: integer('wave_size').notNull(), totalTasks: integer('total_tasks').notNull().default(0),
+  createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(), finishedAt: text('finished_at'),
+});
+export const robotBatches = sqliteTable('robot_batches', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  runId: integer('run_id').notNull(), provider: text('provider').notNull(), providerBatchId: text('provider_batch_id').notNull(),
+  status: text('status', { enum: ['submitting', 'submitted', 'processing', 'done', 'failed'] }).notNull().default('submitted'),
+  taskIdsJson: text('task_ids_json').notNull(), requestsJson: text('requests_json').notNull(),
+  submittedAt: text('submitted_at').notNull(), checkedAt: text('checked_at'), completedAt: text('completed_at'),
+  doneCount: integer('done_count').notNull().default(0), totalCount: integer('total_count').notNull().default(0),
+  okCount: integer('ok_count').notNull().default(0), failedCount: integer('failed_count').notNull().default(0),
+  inputTokens: integer('input_tokens').notNull().default(0), outputTokens: integer('output_tokens').notNull().default(0),
+  error: text('error'),
+});
+export const robotLog = sqliteTable('robot_log', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  at: text('at').notNull(), level: text('level', { enum: ['info', 'ok', 'error'] }).notNull(),
+  runId: integer('run_id'), tractate: text('tractate'), perek: integer('perek'), message: text('message').notNull(),
+});

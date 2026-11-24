@@ -8,7 +8,7 @@ import { pageIdentity } from "./batchSources.ts";
 import type { Unit } from "./batchModel.ts";
 
 export type LoadUnits = (tractate: string, page: string) => Promise<Unit[]>;
-export const MAX_PAGES_PER_CALL = 6;
+export const MAX_PAGES_PER_CALL = 3; // ≈ 6 запросов за сторону: у бесплатного Cloudflare лимит 50 внешних запросов на вызов
 
 /** Статьи стороны, которые начинаются на ней и в переке, ещё не заняты (опубликованы, черновик, очередь). */
 async function freeUnits(db: D1Database, load: LoadUnits, tractate: string, perek: Perek, page: string): Promise<{ free: Unit[]; total: number }> {
@@ -156,6 +156,7 @@ export async function taskForSelection(db: D1Database, load: LoadUnits, tractate
   const taken = await takenRefs(db, tractate, chosen.flatMap((unit) => unit.parts.map((part) => part.ref)));
   if (chosen.some((unit) => unit.parts.some((part) => taken.has(part.ref)))) return { task: null, reason: 'Среди выбранных есть уже сделанные статьи (черновики или опубликованные).', regrouped: false };
   const firstRefs = chosen.map((unit) => unit.parts[0].ref);
+  if ((await tasksForRefs(db, tractate, firstRefs, 'queued')).some((task) => task.runId)) return { task: null, reason: 'Эти реплики в запуске перека на сервере: остановите запуск (■ у перека), чтобы работать с ними вручную.', regrouped: false };
   const same = (await tasksForRefs(db, tractate, firstRefs, 'queued')).find((task) => task.refs.length === firstRefs.length && firstRefs.every((ref) => task.refs.includes(ref)));
   if (same) return { task: same, regrouped: false };
   const claimed = await tasksForRefs(db, tractate, firstRefs, 'claimed');

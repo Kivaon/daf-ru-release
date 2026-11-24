@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import RobotMap, { STATES, sheetHref, stateLabel, type RefState } from "./RobotMap";
+import RobotMap, { STATES, sheetHref, stateLabel, type RefState, type RunInfo } from "./RobotMap";
+import RobotLog, { type LogEntry } from "./RobotLog";
 import { inPerek } from "../robotPlan";
 
 type Perek = { n: number; he: string; en: string; start: string; end: string };
@@ -18,8 +19,16 @@ const refPage = (ref: string) => ref.split(":")[0];
 const pageKey = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith("b") ? 1 : 0);
 
 /** Робот: карта, общее «Задание» (из очереди перека или вручную по стороне), общий «Ответ». Одобрение черновиков — на листе или кнопкой стороны. */
-export default function Pipeline({ tractate, onTractate }: { tractate: string; onTractate: (name: string) => void }) {
+const WAVE = 10; // заданий в одной волне запуска перека
+export default function Pipeline({ tractate, onTractate, labels = {} }: { tractate: string; onTractate: (name: string) => void; labels?: Record<string, string> }) {
   const [perakim, setPerakim] = useState<Perek[]>([]);
+  const [runs, setRuns] = useState<RunInfo[]>([]);
+  const [provider, setProvider] = useState<{ name: string; label: string; dryRun: boolean } | null>(null);
+  const [logRows, setLogRows] = useState<LogEntry[]>([]);
+  const [ask, setAsk] = useState<{ text: string; yes: () => void } | null>(null); // подтверждение прямо на странице (системные окна Safari могут быть заблокированы)
+  const [runLimit, setRunLimit] = useState(0); // 0 — весь перек; N — пробный запуск: первые N заданий
+  const [kick, setKick] = useState(0); // толчок: опросить сервер сейчас
+  const logSince = useRef(0), wasActive = useRef(false);
   const [pages, setPages] = useState<Record<string, string[]>>({});
   const [states, setStates] = useState<Record<string, RefState>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -55,6 +64,26 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
   }, [tractate]);
   useEffect(() => { setCustom(null); setQueueTask(null); setOutcomes([]); setSelected(new Set()); void reload(); }, [reload]);
   useEffect(() => { setCustom(null); }, [perek]);
+  // ход работы сервера: запуски и журнал; пока что-то идёт — каждые 5 с, иначе реже (заодно это «тик» движка при открытом экране)
+  const polls = useRef(0);
+  useEffect(() => {
+    let stopped = false, timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const data = await call<{ provider: { name: string; label: string; dryRun: boolean }; runs: RunInfo[]; log: LogEntry[] }>({ action: "monitor", tractate, sinceLogId: logSince.current });
+        if (stopped) return;
+        setProvider(data.provider); setRuns(data.runs);
+        if (data.log.length) { logSince.current = data.log[data.log.length - 1].id; setLogRows((prev) => [...prev, ...data.log].slice(-500)); }
+        const active = data.runs.some((item) => item.status === "active" || item.status === "stopping");
+        polls.current++;
+        if (data.log.length || active !== wasActive.current || (active && polls.current % 6 === 0)) void reload(); // карта обновляется по событиям журнала и изредка, а не при каждом опросе: каждое обновление читает сотни строк базы
+        wasActive.current = active;
+        timer = setTimeout(() => void poll(), active ? 10000 : 60000);
+      } catch { if (!stopped) timer = setTimeout(() => void poll(), 60000); }
+    };
+    void poll();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [tractate, reload, kick]);
   // следующее за очередным: загружается заранее (текст уже на странице, когда нажмут ⌘V)
   useEffect(() => {
     if (!queueTask) { setUpcoming(null); return; }
@@ -106,6 +135,36 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
     setMessage(tasks ? `Создано заданий: ${tasks} (статей ${articles}). Уже занятых пропущено: ${skipped}.` : `Новых заданий нет: всё уже в очереди, переведено или в черновиках (пропущено ${skipped}).`);
     await reload();
   });
+  /** ▶ у перека: сводка и подтверждение на странице, затем подготовка недостающих заданий и запуск на сервере. */
+  const startPerek = (p: Perek) => {
+    if (busy) { setMessage("Подождите: сейчас выполняется другая операция."); return; }
+    setPerek(p.n); setAsk(null); setMessage(`Готовим сводку по переку ${p.n}…`);
+    void run(async () => {
+      const pre = await call<{ need: number; queuedTasks: number; queuedChars: number; running: boolean; provider: { label: string; dryRun: boolean } }>({ action: "runPreview", tractate, perek: p.n });
+      if (pre.running) { setMessage("Для этого перека запуск уже идёт."); return; }
+      if (!pre.need && !pre.queuedTasks) { setMessage("В этом переке нечего запускать."); return; }
+      setMessage("");
+      setAsk({
+        text: `Запустить перек ${p.n} на сервере?\nПровайдер: ${pre.provider.label}.\nРеплик без перевода: ${pre.need}. Заданий уже в очереди: ${pre.queuedTasks} (≈ ${Math.round(pre.queuedChars / 3000)} тыс. токенов на входе).\nНедостающие задания подготовятся сами; отправка волнами по ${WAVE} заданий.${runLimit ? `\nПРОБНЫЙ ЗАПУСК: уйдут только первые ${runLimit} заданий.` : ""}`,
+        yes: () => { setAsk(null); void run(async () => {
+          if (pre.need > 0) { let from: number | null = 0; while (from !== null) { const part: { next: number | null } = await call({ action: "plan", tractate, perek: p.n, from, maxArticles, maxChars }); from = part.next; setMessage("Готовим задания…"); } }
+          const started = await call<{ runId: number; tasks: number }>({ action: "runStart", tractate, perek: p.n, waveSize: WAVE, limit: runLimit || undefined });
+          setMessage(`Запущено заданий: ${started.tasks}. Ход — в логе внизу.`);
+          await reload(); setKick((n) => n + 1);
+        }); },
+      });
+    });
+  };
+  const stopPerek = (runId: number) => {
+    setAsk({ text: "Остановить запуск?\nЕщё не отправленные задания вернутся в ручную очередь, уже отправленные доработают.", yes: () => { setAsk(null); void run(async () => {
+      await call({ action: "runStop", runId });
+      setMessage("Запуск останавливается: ждём, пока доработают отправленные задания."); await reload(); setKick((n) => n + 1);
+    }); } });
+  };
+  const checkProvider = () => run(async () => {
+    const data = await call<{ ok: boolean; message: string }>({ action: "providerCheck", tractate });
+    setMessage(data.ok ? data.message : `Подключение не работает: ${data.message}`);
+  });
   const cancel = () => run(async () => {
     if (!window.confirm("Убрать из очереди все ждущие задания этого перека? Взятые и готовые не затрагиваются.")) return;
     const data = await call<{ cancelled: number }>({ action: "cancel", tractate, perek });
@@ -127,7 +186,8 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
         task = data.task; regrouped = !!data.regrouped; return data.task.text;
       } catch (error) { failure = error instanceof Error ? error.message : "Ошибка"; throw error; }
     })();
-    void writeClipboard(text).then(async (ok) => {
+    const stuck = new Promise<boolean>((resolve) => setTimeout(() => { clipError.current = "нет ответа от браузера"; resolve(false); }, 8000));
+    void Promise.race([writeClipboard(text), stuck]).then(async (ok) => {
       if (task) { setCustom(task); setMessage(ok ? `Задание № ${task.id} (${task.page}) скопировано в буфер.${regrouped ? " Выбранные статьи собраны в одно задание, прежние ждущие задания сокращены." : ""} Вставьте его в ChatGPT.` : `Задание № ${task.id} получено, но браузер не дал записать в буфер: нажмите «Скопировать» у карточки.`); card.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }
       else setMessage(failure || "Не удалось получить задание.");
       await reload(); setBusy(false);
@@ -138,7 +198,13 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
   for (const ref of chosen) { const key = states[ref] ?? "n"; groups.set(key, [...(groups.get(key) ?? []), ref]); }
   const apply = (op: string, ok: (data: Record<string, number>) => string, confirm?: string) => run(async () => {
     if (confirm && !window.confirm(confirm)) return;
-    const data = await call<Record<string, number>>({ action: "apply", op, tractate, refs: chosen });
+    let data = await call<Record<string, number>>({ action: "apply", op, tractate, refs: chosen });
+    // утверждение идёт частями (предел статей за вызов): повторяем, пока что-то подвигается, а остаток не кончился
+    for (let total = data.done; op === "approve" && data.rest > 0;) {
+      const next = await call<Record<string, number>>({ action: "apply", op, tractate, refs: chosen });
+      total += next.done; data = { ...next, done: total };
+      if (!next.done) break;
+    }
     setSelected(new Set()); setMessage(ok(data)); await reload();
   });
   const copySelected = () => copyNext({ action: "apply", op: "copy", refs: chosen });
@@ -257,9 +323,10 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
     const verb: Record<string, () => React.ReactNode> = {
       n: () => <><button disabled={busy} onClick={() => copySelected()}>Скопировать задание</button>{" "}<button disabled={busy} onClick={() => void apply("prepare", (d) => d.tasks ? `Создано заданий: ${d.tasks} (статей ${d.articles}). Пропущено: ${d.skipped}.` : `Новых заданий нет (пропущено ${d.skipped}).`)}>Только поставить в очередь</button></>,
       q: () => <><button disabled={busy} onClick={() => copySelected()}>Скопировать задание</button>{" "}<button disabled={busy} onClick={() => void apply("unqueue", (d) => `Убрано заданий из очереди: ${d.tasks}.`, "Убрать из очереди задания, в которые входят выбранные реплики? Задание убирается целиком, реплики станут «не подготовлено».")}>Убрать из очереди</button></>,
-      w: () => <button disabled={busy} onClick={() => void apply("release", (d) => `Возвращено в очередь заданий: ${d.tasks}.`)}>Вернуть в очередь</button>,
+      p: () => <span className="robotHint">Ждёт отправки сервером. Остановите запуск (■ у перека), чтобы вернуть реплики в ручную очередь.</span>,
+      w: () => <button disabled={busy} onClick={() => void apply("release", (d) => d.tasks ? `Возвращено в очередь заданий: ${d.tasks}.` : "Эти задания обрабатывает сервер (пакет у провайдера): дождитесь результата или остановите запуск (■ у перека).")}>Вернуть в очередь</button>,
       e: () => <button disabled={busy} onClick={() => void apply("retry", (d) => `Поставлено на повтор заданий: ${d.tasks}.`)}>Повторить (поставить в очередь)</button>,
-      d: () => <><button disabled={busy} onClick={() => void apply("approve", (d) => `Опубликовано реплик: ${d.done}.`, `Утвердить и опубликовать статей: ${articleCount(refs)}? Статьи станут видны всем читателям сайта, письмо о готовой статье уйдёт.`)}>Утвердить и опубликовать</button>{" "}
+      d: () => <><button disabled={busy} onClick={() => void apply("approve", (d) => `Опубликовано реплик: ${d.done}.${d.rest ? ` Осталось статей: ${d.rest}; выделите их и нажмите ещё раз.` : ""}`, `Утвердить и опубликовать статей: ${articleCount(refs)}? Статьи станут видны всем читателям сайта, письмо о готовой статье уйдёт.`)}>Утвердить и опубликовать</button>{" "}
         <button disabled={busy} onClick={() => void apply("reject", (d) => `Черновиков удалено: ${d.done}. Реплики снова «не подготовлено».`, `Отклонить черновиков: ${articleCount(refs)}? Они будут удалены, реплики вернутся в «не подготовлено».`)}>Отклонить и удалить черновик</button></>,
       a: () => <span className="robotHint">Уже опубликовано. Правка — на листе (двойное нажатие).</span>,
     };
@@ -269,8 +336,11 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
   }
   return <section className="robotPipeline">
     {message && <p className="robotMessage" role="status">{message}</p>}
+    {ask && <div className="robotAsk" role="alertdialog"><pre>{ask.text}</pre><button onClick={ask.yes}>Да, продолжить</button> <button onClick={() => setAsk(null)}>Отмена</button></div>}
+    <p className="robotHint">▶ у перека запускает: <select value={runLimit} onChange={(event) => setRunLimit(Number(event.target.value))}><option value={0}>весь перек</option><option value={3}>пробно: первые 3 задания</option><option value={10}>пробно: первые 10 заданий</option><option value={20}>пробно: первые 20 заданий</option></select>{provider && <> · провайдер: {provider.label} <button disabled={busy} onClick={() => void checkProvider()}>Проверить подключение</button></>}</p>
+    {provider?.dryRun && <p className="robotSim"><b>Режим имитации.</b> Кнопка ▶ у перека запускает сервер «понарошку»: волны отправляются и принимаются, точки мигают, лог идёт, но ответы лишь проверяются и не сохраняются, а задания возвращаются в ручную очередь. Настоящий перевод включится после подключения провайдера.</p>}
     {linksNote && <p className="robotHint" role="status">{linksNote}</p>}
-    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} />}
+    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} runs={runs} onRun={startPerek} onStop={stopPerek} busy={busy} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} />}
     {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
 
     <div className="robotStep" ref={card}>
@@ -313,5 +383,6 @@ export default function Pipeline({ tractate, onTractate }: { tractate: string; o
       {outcomes.length > 0 && <ul className="robotOutcomes">{outcomes.map((item, index) => <li key={`${item.ref}-${index}`} className={item.ok ? "ok" : "bad"}><b>{item.ref || "ответ"}</b> {item.ok ? "принята" : item.error}</li>)}</ul>}
       <p className="robotHint">После сохранения следующее задание из очереди само попадает в буфер (если заданий больше нет, будет сообщение). Принятые статьи — синие квадраты. Выделите их и нажмите «Утвердить и опубликовать» или откройте лист двойным нажатием, чтобы прочитать и поправить.</p>
     </div>
+    <RobotLog rows={logRows} labelOf={(name) => labels[name] ?? name} />
   </section>;
 }

@@ -31,17 +31,54 @@ test('Mailjet payload uses fixed recipient and stable server-side deduplication;
 test('delivery suppresses existing complete articles and sends a new completion only once',async()=>{
  const {deliverMail}=await import('../db/mailDelivery.ts');
  const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0004_flashy_zaladane','0005_amazing_pet_avengers','0007_robot_drafts'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
- const db={prepare(query:string){let args:never[]=[];const stmt={bind(...values:never[]){args=values;return stmt},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}}};return stmt}} as unknown as D1Database;
+ const db={prepare(query:string){let args:never[]=[];const stmt={bind(...values:never[]){args=values;return stmt},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}}};return stmt},async batch(statements:{run():Promise<unknown>}[]){const out=[];for(const statement of statements)out.push(await statement.run());return out}} as unknown as D1Database;
  sql.prepare('INSERT INTO translation_map_sources VALUES(?,?,?,?)').run('Pesachim','2a',JSON.stringify([{ref:'2a:1',rashi:[],tosafot:[]}]),'now');
  await queueMail(db,'Pesachim',['2a:1']).run();
  sql.exec("INSERT INTO articles(tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at) VALUES('Pesachim','2a:1','Title','Translation','Explanation','AI','editor','now','now')");
  const original=globalThis.fetch;let calls=0;let sentBody='';globalThis.fetch=(async(_url:unknown,options:RequestInit)=>{calls++;sentBody=String(options.body);return Response.json({Messages:[{Status:'success',To:[{MessageUUID:'id'}]}]})}) as typeof fetch;
  try{
   const config={MAILJET_API_KEY:'test',MAILJET_SECRET_KEY:'test'};
-  await deliverMail(db,config,'https://reader.example.test');await deliverMail(db,config,'https://reader.example.test');assert.equal(calls,1);assert.ok(sentBody.includes('https://reader.example.test/?tractate=Pesachim&daf=2a'));assert.equal(sql.prepare('SELECT status FROM mail_jobs').get()!.status,'sent');
-  sql.exec('DELETE FROM mail_jobs');await queueMail(db,'Pesachim',['2a:1']).run();await deliverMail(db,config,'https://reader.example.test');assert.equal(calls,1);assert.equal(sql.prepare('SELECT status FROM mail_jobs').get()!.status,'suppressed');
+  await deliverMail(db,config,'https://reader.example.test',{minIntervalMs:0});await deliverMail(db,config,'https://reader.example.test',{minIntervalMs:0});assert.equal(calls,1);assert.ok(sentBody.includes('https://reader.example.test/?tractate=Pesachim&daf=2a'));assert.equal(sql.prepare('SELECT status FROM mail_jobs').get()!.status,'sent');
+  sql.exec('DELETE FROM mail_jobs');await queueMail(db,'Pesachim',['2a:1']).run();await deliverMail(db,config,'https://reader.example.test',{minIntervalMs:0});assert.equal(calls,1);assert.equal(sql.prepare('SELECT status FROM mail_jobs').get()!.status,'suppressed');
   sql.exec("DELETE FROM mail_jobs; UPDATE articles SET explanation=''");await queueMail(db,'Pesachim',['2a:1']).run();sql.exec("UPDATE articles SET explanation='Complete'");
-  globalThis.fetch=(async()=>Response.json({Messages:[{Status:'error'}]},{status:503})) as typeof fetch;await deliverMail(db,config,'https://reader.example.test');
+  globalThis.fetch=(async()=>Response.json({Messages:[{Status:'error'}]},{status:503})) as typeof fetch;await deliverMail(db,config,'https://reader.example.test',{minIntervalMs:0});
   const job=sql.prepare('SELECT status,attempts,next_at,lease FROM mail_jobs').get()!;assert.equal(job.status,'pending');assert.equal(job.attempts,1);assert.equal(job.lease,null);assert.ok(Number(job.next_at)>Date.now());assert.equal(sql.prepare('SELECT explanation FROM articles').get()!.explanation,'Complete');
+ }finally{globalThis.fetch=original;}
+});
+
+test('несколько готовых статей уходят одним письмом, сгруппированным по листам; неготовые остаются в очереди',async()=>{
+ const {deliverMail}=await import('../db/mailDelivery.ts');
+ const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0004_flashy_zaladane','0005_amazing_pet_avengers','0007_robot_drafts'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
+ const db={prepare(query:string){let args:never[]=[];const stmt={bind(...values:never[]){args=values;return stmt},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}}};return stmt},async batch(statements:{run():Promise<unknown>}[]){const out=[];for(const statement of statements)out.push(await statement.run());return out}} as unknown as D1Database;
+ for(const page of ['2a','2b'])sql.prepare('INSERT INTO translation_map_sources VALUES(?,?,?,?)').run('Pesachim',page,JSON.stringify([1,2,3].map(n=>({ref:`${page}:${n}`,rashi:[],tosafot:[]}))),'now');
+ for(const ref of ['2a:1','2a:2','2a:3','2b:1'])await queueMail(db,'Pesachim',[ref]).run();
+ await queueMail(db,'Pesachim',['2b:2']).run(); // эта статья не будет опубликована: письмо ждёт
+ for(const ref of ['2a:1','2a:2','2a:3','2b:1'])sql.prepare("INSERT INTO articles(tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at) VALUES('Pesachim',?,?,'T','E','AI','editor','now','now')").run(ref,`Тема ${ref}`);
+ const original=globalThis.fetch;const sent:string[]=[];globalThis.fetch=(async(_url:unknown,options:RequestInit)=>{sent.push(String(options.body));return Response.json({Messages:[{Status:'success',To:[{MessageUUID:'id'}]}]})}) as typeof fetch;
+ try{
+  await deliverMail(db,{MAILJET_API_KEY:'k',MAILJET_SECRET_KEY:'s'},'https://reader.example.test',{minIntervalMs:0});
+  assert.equal(sent.length,1,'одно письмо на все готовые статьи');
+  const mail=JSON.parse(sent[0]).Messages[0];assert.match(mail.Subject,/готово статей: 4/);
+  assert.ok(mail.TextPart.includes('Лист 2a: 3 статей')&&mail.TextPart.includes('Лист 2b: 1 статья')&&mail.TextPart.includes('daf=2a')&&mail.TextPart.includes('daf=2b'));
+  const rows=sql.prepare('SELECT status,COUNT(*) n FROM mail_jobs GROUP BY status').all().map(row=>`${row.status}:${row.n}`).sort();
+  assert.deepEqual(rows,['pending:1','sent:4']); // пятая статья осталась ждать
+  await deliverMail(db,{MAILJET_API_KEY:'k',MAILJET_SECRET_KEY:'s'},'https://reader.example.test',{minIntervalMs:0});assert.equal(sent.length,1,'повторно ничего не отправляется');
+ }finally{globalThis.fetch=original;}
+});
+
+test('пачки писем уходят не чаще одной в час; сообщения, не успевшие уйти, ждут следующей пачки',async()=>{
+ const {deliverMail}=await import('../db/mailDelivery.ts');
+ const sql=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0004_flashy_zaladane','0005_amazing_pet_avengers','0007_robot_drafts'])sql.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));
+ const db={prepare(query:string){let args:never[]=[];const stmt={bind(...values:never[]){args=values;return stmt},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}}},async first(){return sql.prepare(query).get(...args)||null},async all(){return {results:sql.prepare(query).all(...args)}}};return stmt},async batch(statements:{run():Promise<unknown>}[]){const out=[];for(const statement of statements)out.push(await statement.run());return out}} as unknown as D1Database;
+ sql.prepare('INSERT INTO translation_map_sources VALUES(?,?,?,?)').run('Pesachim','2a',JSON.stringify([1,2].map(n=>({ref:`2a:${n}`,rashi:[],tosafot:[]}))),'now');
+ const add=async(ref:string)=>{await queueMail(db,'Pesachim',[ref]).run();sql.prepare("INSERT INTO articles(tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at) VALUES('Pesachim',?,'Т','T','E','AI','editor','now','now')").run(ref);};
+ const original=globalThis.fetch;let sent=0;globalThis.fetch=(async()=>{sent++;return Response.json({Messages:[{Status:'success',To:[{MessageUUID:'id'}]}]})}) as typeof fetch;
+ try{
+  const config={MAILJET_API_KEY:'k',MAILJET_SECRET_KEY:'s'};
+  await add('2a:1');await deliverMail(db,config,'https://reader.example.test');assert.equal(sent,1);
+  await add('2a:2');await deliverMail(db,config,'https://reader.example.test');assert.equal(sent,1,'в течение часа новая пачка не уходит');
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM mail_jobs WHERE status='pending'").get()!.n,1);
+  sql.exec("UPDATE mail_jobs SET next_at=next_at-3700000 WHERE status='sent'");sql.exec("UPDATE mail_jobs SET next_at=0 WHERE status='pending'");
+  await deliverMail(db,config,'https://reader.example.test');assert.equal(sent,2,'через час уходит следующая');
  }finally{globalThis.fetch=original;}
 });

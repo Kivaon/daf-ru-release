@@ -34,12 +34,16 @@ export function readRobotResponse(units: Unit[], raw: unknown): RobotResult[] {
   return results;
 }
 
-/** Части каждой статьи задания (ref первой части → refs всех частей), прочитанные из текста задания. Нужны карте: у составной статьи в очереди значится только первая часть. */
-export function taskPartRefs(taskText: string): Record<string, string[]> | null {
+export type TaskArticle = { ref: string; sources: { ref: string }[]; template: Record<string, unknown> };
+/** Статьи задания, прочитанные из его текста: ref первой части, источники и пустой шаблон ответа. */
+export function taskArticles(taskText: string): TaskArticle[] | null {
   const start = taskText.indexOf("Статьи:\n"), end = taskText.indexOf("\nСхема одной статьи");
   if (start < 0 || end < start) return null;
-  try {
-    const articles = JSON.parse(taskText.slice(start + "Статьи:\n".length, end)) as { ref: string; sources: { ref: string }[] }[];
-    return Object.fromEntries(articles.map((article) => [article.ref, article.sources.map((part) => part.ref)]));
-  } catch { return null; }
+  try { return JSON.parse(taskText.slice(start + "Статьи:\n".length, end)) as TaskArticle[]; } catch { return null; }
+}
+
+/** Части каждой статьи задания (ref первой части → refs всех частей), прочитанные из текста задания. Нужны карте: у составной статьи в очереди значится только первая часть. */
+export function taskPartRefs(taskText: string): Record<string, string[]> | null {
+  const articles = taskArticles(taskText);
+  return articles ? Object.fromEntries(articles.map((article) => [article.ref, article.sources.map((part) => part.ref)])) : null;
 }

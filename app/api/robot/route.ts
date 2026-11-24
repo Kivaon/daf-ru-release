@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { peekIsAdmin } from '../../roles';
 import { BatchError } from '../../../db/batchStore';
-import { approveDraft, draftUnitRefs, listDrafts, rejectDraft } from '../../../db/robotStore';
+import { approveDraft, approveDrafts, draftUnitRefs, listDrafts, rejectDraft, rejectDrafts } from '../../../db/robotStore';
 import { pageIdentity } from '../../batchSources';
 import type { AssetFetcher } from '../../batchSources';
 import { loadPageUnits } from '../../pageUnits';
@@ -10,6 +10,10 @@ import { perakimOf, perekOf } from '../../perakim';
 import { planPage, planPerek, findNextWork, planSelected, submitAnswers, taskForSelection } from '../../robotService';
 import { DEFAULT_LIMITS, linkGroups, mergeLinkGroups, perekPages, savedLinkGroups } from '../../robotPlan';
 import { sourceIndex } from '../../sourceIndex';
+import { providerFor } from '../../robotProvider';
+import { runTick, startRun, stopRun } from '../../robotEngine';
+import { listLog, listRuns } from '../../../db/robotRunStore';
+import { inPerek } from '../../robotPlan';
 import { TRACTATES } from '../../talmudCatalog';
 import { cancelQueued, cancelQueuedByRefs, mapStates, peekTask, taskById, releaseByRefs, releaseClaimed, retryFailed, tasksForRefs, toFirstRefs } from '../../../db/robotTaskStore';
 
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
     if (action === 'apply') {
       // действие над выбранными репликами карты; допустимость проверяет каждая операция по фактическому состоянию
       const refs = Array.isArray(input.refs) ? input.refs.filter((ref): ref is string => typeof ref === 'string' && /^\d+[ab]:\d+$/.test(ref)) : [];
-      if (!refs.length || refs.length > 500) throw new BatchError('Выберите реплики');
+      if (!refs.length || refs.length > 1500) throw new BatchError(refs.length ? 'Выбрано слишком много реплик: не больше 1500 за раз' : 'Выберите реплики');
       const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
       const op = input.op;
       const queueRefs = (op === 'unqueue' || op === 'release' || op === 'retry') ? await toFirstRefs(env.DB, tractate, refs) : refs; // часть составной статьи → её первая часть
@@ -57,13 +61,8 @@ export async function POST(request: Request) {
         return Response.json(task ? { task: { id: task.id, tractate: task.tractate, perek: task.perek, page: task.page, refs: task.refs, text: task.taskText }, regrouped: made.regrouped } : { task: null, reason: made.reason ?? 'Не удалось получить задание.' }, noStore);
       }
       if (op === 'approve' || op === 'reject') {
-        let done = 0;
-        for (const ref of refs) {
-          const unitRefs = await draftUnitRefs(env.DB, tractate, ref); // составная статья обрабатывается целиком один раз
-          if (!unitRefs.length) continue;
-          if (op === 'approve') { if (await approveDraft(env.DB, tractate, unitRefs)) done += unitRefs.length; } else done += await rejectDraft(env.DB, tractate, unitRefs);
-        }
-        return Response.json({ ok: true, done }, noStore);
+        if (op === 'approve') { const result = await approveDrafts(env.DB, tractate, refs); return Response.json({ ok: true, ...result }, noStore); }
+        return Response.json({ ok: true, done: await rejectDrafts(env.DB, tractate, refs) }, noStore);
       }
       throw new BatchError('Неизвестное действие');
     }
@@ -107,6 +106,41 @@ export async function POST(request: Request) {
     if (action === 'answer') {
       if (typeof input.answer !== 'string' || !input.answer.trim()) throw new BatchError('Вставьте ответ ChatGPT');
       return Response.json(await submitAnswers(env.DB, (t, p) => loadPageUnits(env.DB, t, p, assetFetcher(request)), tractate, input.answer), noStore);
+    }
+    if (action === 'monitor') {
+      // состояние запусков и журнал для экрана; заодно «тик» движка (повторные вызовы безопасны)
+      const provider = providerFor(env as unknown as Record<string, unknown>);
+      const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
+      try { await runTick(env.DB, { provider, load, tasksPerTick: Number((env as unknown as Record<string, unknown>).ROBOT_TICK_TASKS) || undefined }); } catch (error) { console.error('Robot tick failed', error instanceof Error ? error.message : 'unknown'); }
+      const since = Number.isInteger(input.sinceLogId) ? input.sinceLogId as number : 0;
+      return Response.json({ provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun }, runs: await listRuns(env.DB), log: await listLog(env.DB, since) }, noStore);
+    }
+    if (action === 'providerCheck') {
+      // бесплатная проверка ключа и модели у провайдера (деньги не тратятся)
+      const provider = providerFor(env as unknown as Record<string, unknown>);
+      try { return Response.json({ ok: true, message: provider.check ? await provider.check() : 'Для этого провайдера проверка не предусмотрена.' }, noStore); }
+      catch (error) { return Response.json({ ok: false, message: error instanceof Error ? error.message : 'не удалось проверить' }, noStore); }
+    }
+    if (action === 'runPreview') {
+      const { perek } = perekOf(tractate, input.perek);
+      const provider = providerFor(env as unknown as Record<string, unknown>);
+      const states = (await mapStates(env.DB, tractate)).states, pages = sourceIndex.tractates[tractate]?.pages ?? {};
+      const need = Object.values(pages).flat().filter((ref) => inPerek(perek, ref) && (!states[ref] || states[ref] === 'e')).length;
+      const queued = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(length(task_text)),0) AS chars FROM robot_tasks WHERE tractate=? AND perek=? AND status='queued' AND run_id IS NULL").bind(tractate, perek.n).first<{ n: number; chars: number }>();
+      const running = await env.DB.prepare("SELECT COUNT(*) AS n FROM robot_runs WHERE tractate=? AND perek=? AND status IN ('active','stopping')").bind(tractate, perek.n).first<{ n: number }>();
+      return Response.json({ need, queuedTasks: queued?.n ?? 0, queuedChars: queued?.chars ?? 0, running: (running?.n ?? 0) > 0, provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun } }, noStore);
+    }
+    if (action === 'runStart') {
+      const { perek } = perekOf(tractate, input.perek);
+      const waveSize = Number.isInteger(input.waveSize) ? Math.max(1, Math.min(50, input.waveSize as number)) : 10;
+      const limit = Number.isInteger(input.limit) && (input.limit as number) > 0 ? Math.min(input.limit as number, 500) : undefined;
+      const created = await startRun(env.DB, providerFor(env as unknown as Record<string, unknown>), { tractate, perek: perek.n, waveSize, limit });
+      if (!created) throw new BatchError('Запускать нечего: в переке нет ждущих заданий или запуск уже идёт', 409);
+      return Response.json({ ok: true, runId: created.run.id, tasks: created.tasks }, noStore);
+    }
+    if (action === 'runStop') {
+      if (!Number.isInteger(input.runId)) throw new BatchError('Некорректный запрос');
+      return Response.json({ ok: await stopRun(env.DB, input.runId as number) }, noStore);
     }
     if (action === 'nextWork') {
       // ближайший перек с работой: дальше в этом трактате, затем следующие трактаты по списку, по кругу

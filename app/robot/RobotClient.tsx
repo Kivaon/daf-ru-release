@@ -10,6 +10,6 @@ export default function RobotClient({ catalog }: { catalog: Catalog }) {
     <p><a href="/">← К листу</a></p>
     <h1>Робот: переводы для ChatGPT</h1>
     <p><label>Трактат <select value={tractate} onChange={(event) => setTractate(event.target.value)}>{catalog.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}</select></label></p>
-    <Pipeline tractate={tractate} onTractate={setTractate} />
+    <Pipeline tractate={tractate} onTractate={setTractate} labels={Object.fromEntries(catalog.map((t) => [t.name, t.label]))} />
   </main>;
 }

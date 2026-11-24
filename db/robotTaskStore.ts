@@ -5,9 +5,9 @@ import { taskPartRefs } from '../app/robotModel.ts';
 export const MAX_ATTEMPTS = 3;
 export const LEASE_MS = 15 * 60 * 1000;
 
-export type TaskRow = { id: number; tractate: string; perek: number; page: string; refs: string[]; taskText: string; status: 'queued' | 'claimed' | 'done' | 'failed'; attempts: number; claimToken: string | null; leaseUntil: string | null; error: string | null };
-type Raw = { id: number; tractate: string; perek: number; page: string; refs_json: string; task_text: string; status: TaskRow['status']; attempts: number; claim_token: string | null; lease_until: string | null; error: string | null };
-const read = (row: Raw): TaskRow => ({ id: row.id, tractate: row.tractate, perek: row.perek, page: row.page, refs: JSON.parse(row.refs_json), taskText: row.task_text, status: row.status, attempts: row.attempts, claimToken: row.claim_token, leaseUntil: row.lease_until, error: row.error });
+export type TaskRow = { id: number; tractate: string; perek: number; page: string; refs: string[]; taskText: string; status: 'queued' | 'claimed' | 'done' | 'failed'; attempts: number; claimToken: string | null; leaseUntil: string | null; error: string | null; runId: number | null; batchId: number | null };
+type Raw = { id: number; tractate: string; perek: number; page: string; refs_json: string; task_text: string; status: TaskRow['status']; attempts: number; claim_token: string | null; lease_until: string | null; error: string | null; run_id: number | null; batch_id: number | null };
+const read = (row: Raw): TaskRow => ({ id: row.id, tractate: row.tractate, perek: row.perek, page: row.page, refs: JSON.parse(row.refs_json), taskText: row.task_text, status: row.status, attempts: row.attempts, claimToken: row.claim_token, leaseUntil: row.lease_until, error: row.error, runId: row.run_id, batchId: row.batch_id });
 
 /** Первые refs статей, которые уже стоят в очереди (в любом активном задании). */
 export async function queuedRefs(db: D1Database, tractate: string, refs: string[]): Promise<Set<string>> {
@@ -47,7 +47,7 @@ export async function claimTask(db: D1Database, token: string, now = new Date(),
   const iso = now.toISOString();
   await failExhausted(db, iso);
   const row = await db.prepare(`UPDATE robot_tasks SET status='claimed',attempts=attempts+1,claim_token=?,lease_until=?,updated_at=?
-    WHERE id=(SELECT id FROM robot_tasks WHERE (status='queued' OR (status='claimed' AND lease_until<? AND attempts<?)) AND (? IS NULL OR tractate=?) AND (? IS NULL OR perek=?) AND (? IS NULL OR id=?) ORDER BY id LIMIT 1) RETURNING *`)
+    WHERE id=(SELECT id FROM robot_tasks WHERE run_id IS NULL AND (status='queued' OR (status='claimed' AND lease_until<? AND attempts<?)) AND (? IS NULL OR tractate=?) AND (? IS NULL OR perek=?) AND (? IS NULL OR id=?) ORDER BY id LIMIT 1) RETURNING *`)
     .bind(token, new Date(now.getTime() + leaseMs).toISOString(), iso, iso, MAX_ATTEMPTS, scope.tractate ?? null, scope.tractate ?? null, scope.perek ?? null, scope.perek ?? null, scope.id ?? null, scope.id ?? null).first<Raw>();
   return row ? read(row) : null;
 }
@@ -74,7 +74,7 @@ export async function finishTask(db: D1Database, task: TaskRow, outcome: { remai
 
 /** Отмена ждущих заданий перека (взятые ботом не трогаются). Возвращает число отменённых. */
 export async function cancelQueued(db: D1Database, tractate: string, perek: number): Promise<number> {
-  const where = "status='queued' AND tractate=? AND perek=?";
+  const where = "status='queued' AND tractate=? AND perek=? AND run_id IS NULL";
   const results = await db.batch([freeUnits(db, where, tractate, perek), db.prepare(`DELETE FROM robot_tasks WHERE ${where}`).bind(tractate, perek)]);
   return results[1].meta.changes;
 }
@@ -91,32 +91,32 @@ export async function releaseTask(db: D1Database, id: number, token: string, now
   return result.meta.changes === 1;
 }
 
-export type RefState = 'a' | 'd' | 'q' | 'w' | 'e';
-/** Состояние каждой реплики трактата: a — опубликована, d — черновик, w — задание у бота, q — задание ждёт, e — задание не удалось. Остальные — «не подготовлено» (не возвращаются). */
+export type RefState = 'a' | 'd' | 'q' | 'w' | 'e' | 'p';
+/** Состояние каждой реплики трактата: a — опубликована, d — черновик, w — задание у бота или в пакете у провайдера, p — ждёт отправки в запуске перека, q — задание ждёт, e — задание не удалось. Остальные — «не подготовлено» (не возвращаются). */
 export async function mapStates(db: D1Database, tractate: string): Promise<{ states: Record<string, RefState>; notes: Record<string, string> }> {
   const [articles, units, failed] = await Promise.all([
     db.prepare('SELECT ref,status FROM articles WHERE tractate=?').bind(tractate).all<{ ref: string; status: 'published' | 'draft' }>(),
-    db.prepare('SELECT u.first_ref AS ref,t.status AS status,t.error AS error,t.attempts AS attempts FROM robot_task_units u JOIN robot_tasks t ON t.id=u.task_id WHERE u.tractate=?').bind(tractate).all<{ ref: string; status: 'queued' | 'claimed'; error: string | null; attempts: number }>(),
+    db.prepare('SELECT u.first_ref AS ref,t.status AS status,t.error AS error,t.attempts AS attempts,t.run_id AS run_id,t.batch_id AS batch_id FROM robot_task_units u JOIN robot_tasks t ON t.id=u.task_id WHERE u.tractate=?').bind(tractate).all<{ ref: string; status: 'queued' | 'claimed'; error: string | null; attempts: number; run_id: number | null; batch_id: number | null }>(),
     db.prepare("SELECT refs_json,error FROM robot_tasks WHERE tractate=? AND status='failed'").bind(tractate).all<{ refs_json: string; error: string | null }>(),
   ]);
   const states: Record<string, RefState> = {}, notes: Record<string, string> = {}, parts = await activeParts(db, tractate);
   const mark = (first: string, state: RefState, note?: string) => { for (const ref of parts[first] ?? [first]) { states[ref] = state; if (note) notes[ref] = note; } };
   for (const row of failed.results) for (const ref of JSON.parse(row.refs_json) as string[]) mark(ref, 'e', row.error ? row.error.slice(0, 200) : undefined);
-  for (const row of units.results) mark(row.ref, row.status === 'claimed' ? 'w' : 'q', row.error ? `попытка ${row.attempts}: ${row.error.slice(0, 200)}` : row.status === 'claimed' ? `попытка ${row.attempts}` : undefined);
+  for (const row of units.results) mark(row.ref, row.status === 'claimed' ? 'w' : row.run_id ? 'p' : 'q', row.error ? `попытка ${row.attempts}: ${row.error.slice(0, 200)}` : row.status === 'claimed' ? `попытка ${row.attempts}` : undefined);
   for (const row of articles.results) states[row.ref] = row.status === 'published' ? 'a' : 'd';
   return { states, notes };
 }
 
 /** Вернуть в очередь все взятые задания перека (потерянные токены, зависшие аренды); попытка не считается. */
 export async function releaseClaimed(db: D1Database, tractate: string, perek: number, now = new Date().toISOString()): Promise<number> {
-  const result = await db.prepare("UPDATE robot_tasks SET status='queued',attempts=MAX(attempts-1,0),claim_token=NULL,lease_until=NULL,updated_at=? WHERE status='claimed' AND tractate=? AND perek=?").bind(now, tractate, perek).run();
+  const result = await db.prepare("UPDATE robot_tasks SET status='queued',attempts=MAX(attempts-1,0),claim_token=NULL,lease_until=NULL,updated_at=? WHERE status='claimed' AND batch_id IS NULL AND tractate=? AND perek=?").bind(now, tractate, perek).run();
   return result.meta.changes;
 }
 
 const refsIn = (refs: string[]) => JSON.stringify(refs);
 /** Задания (в нужном состоянии), в которых стоит хоть одна из реплик. Для failed refs берутся из refs_json. */
-export async function tasksForRefs(db: D1Database, tractate: string, refs: string[], status: TaskRow['status']): Promise<TaskRow[]> {
-  const rows = (await db.prepare(`SELECT DISTINCT t.* FROM robot_tasks t WHERE t.tractate=? AND t.status=? AND (
+export async function tasksForRefs(db: D1Database, tractate: string, refs: string[], status: TaskRow['status'], onlyFree = false): Promise<TaskRow[]> {
+  const rows = (await db.prepare(`SELECT DISTINCT t.* FROM robot_tasks t WHERE t.tractate=? AND t.status=? ${onlyFree ? 'AND t.run_id IS NULL AND t.batch_id IS NULL' : ''} AND (
     EXISTS (SELECT 1 FROM robot_task_units u WHERE u.task_id=t.id AND u.first_ref IN (SELECT value FROM json_each(?)))
     OR EXISTS (SELECT 1 FROM json_each(t.refs_json) r WHERE r.value IN (SELECT value FROM json_each(?)))) ORDER BY t.id`).bind(tractate, status, refsIn(refs), refsIn(refs)).all<Raw>()).results;
   return rows.map(read);
@@ -124,7 +124,7 @@ export async function tasksForRefs(db: D1Database, tractate: string, refs: strin
 
 /** Убрать из очереди ждущие задания с этими репликами (целиком). Возвращает число заданий. */
 export async function cancelQueuedByRefs(db: D1Database, tractate: string, refs: string[]): Promise<number> {
-  const ids = (await tasksForRefs(db, tractate, refs, 'queued')).map((task) => task.id);
+  const ids = (await tasksForRefs(db, tractate, refs, 'queued', true)).map((task) => task.id);
   if (!ids.length) return 0;
   const list = refsIn(ids as unknown as string[]);
   const results = await db.batch([
@@ -136,7 +136,7 @@ export async function cancelQueuedByRefs(db: D1Database, tractate: string, refs:
 
 /** Вернуть в очередь взятые задания с этими репликами; попытка не считается. */
 export async function releaseByRefs(db: D1Database, tractate: string, refs: string[], now = new Date().toISOString()): Promise<number> {
-  const ids = (await tasksForRefs(db, tractate, refs, 'claimed')).map((task) => task.id);
+  const ids = (await tasksForRefs(db, tractate, refs, 'claimed', true)).map((task) => task.id);
   if (!ids.length) return 0;
   const result = await db.prepare("UPDATE robot_tasks SET status='queued',attempts=MAX(attempts-1,0),claim_token=NULL,lease_until=NULL,updated_at=? WHERE status='claimed' AND id IN (SELECT value FROM json_each(?))").bind(now, refsIn(ids as unknown as string[])).run();
   return result.meta.changes;
@@ -176,10 +176,10 @@ export async function toFirstRefs(db: D1Database, tractate: string, refs: string
 }
 
 /** Позиция реплики вида «3b:12» в трактате (для порядка заданий по листам, а не по номеру задания). */
-const refKey = (ref: string) => { const m = ref.match(/^(\d+)([ab]):(\d+)$/); return m ? (Number(m[1]) * 2 + (m[2] === 'b' ? 1 : 0)) * 1000 + Number(m[3]) : 0; };
+export const refKey = (ref: string) => { const m = ref.match(/^(\d+)([ab]):(\d+)$/); return m ? (Number(m[1]) * 2 + (m[2] === 'b' ? 1 : 0)) * 1000 + Number(m[3]) : 0; };
 /** Следующее ждущее задание (без взятия) в порядке листов: первое после реплики afterRef, по кругу; perek — только этот перек. Для кнопки «Следующее задание». */
 export async function peekTask(db: D1Database, tractate: string, perek: number | null, afterRef?: string): Promise<TaskRow | null> {
-  const rows = (await db.prepare("SELECT id,refs_json FROM robot_tasks WHERE status='queued' AND tractate=? AND (? IS NULL OR perek=?)").bind(tractate, perek, perek).all<{ id: number; refs_json: string }>()).results
+  const rows = (await db.prepare("SELECT id,refs_json FROM robot_tasks WHERE status='queued' AND run_id IS NULL AND tractate=? AND (? IS NULL OR perek=?)").bind(tractate, perek, perek).all<{ id: number; refs_json: string }>()).results
     .map((row) => ({ id: row.id, key: refKey((JSON.parse(row.refs_json) as string[])[0] ?? '') })).sort((a, b) => a.key - b.key || a.id - b.id);
   const after = afterRef ? refKey(afterRef) : 0;
   const pick = rows.find((row) => row.key > after) ?? rows[0];
@@ -217,7 +217,7 @@ export async function settleRefs(db: D1Database, tractate: string, saved: string
 /** Вынуть статьи из ждущих заданий (для пересборки по выделению): опустевшее задание удаляется, у остальных сокращается список и обновляется текст. Взятые ботом задания не трогаются. */
 export async function detachFromQueued(db: D1Database, tractate: string, firstRefs: string[], rebuild: (task: TaskRow, remaining: string[]) => Promise<string>, now = new Date().toISOString()): Promise<void> {
   if (!firstRefs.length) return;
-  const rows = (await db.prepare(`SELECT * FROM robot_tasks t WHERE t.tractate=? AND t.status='queued' AND EXISTS (SELECT 1 FROM json_each(t.refs_json) r WHERE r.value IN (SELECT value FROM json_each(?)))`).bind(tractate, JSON.stringify(firstRefs)).all<Raw>()).results.map(read);
+  const rows = (await db.prepare(`SELECT * FROM robot_tasks t WHERE t.tractate=? AND t.status='queued' AND t.run_id IS NULL AND EXISTS (SELECT 1 FROM json_each(t.refs_json) r WHERE r.value IN (SELECT value FROM json_each(?)))`).bind(tractate, JSON.stringify(firstRefs)).all<Raw>()).results.map(read);
   for (const task of rows) {
     const remaining = task.refs.filter((ref) => !firstRefs.includes(ref));
     if (!remaining.length) {
@@ -230,4 +230,14 @@ export async function detachFromQueued(db: D1Database, tractate: string, firstRe
       ]);
     }
   }
+}
+
+/** Задание не удалось окончательно: статьи освобождаются, запуск перека его больше не ведёт. */
+export async function failTask(db: D1Database, id: number, error: string, now = new Date().toISOString()): Promise<void> {
+  await db.batch([db.prepare('DELETE FROM robot_task_units WHERE task_id=?').bind(id), db.prepare("UPDATE robot_tasks SET status='failed',error=?,run_id=NULL,batch_id=NULL,claim_token=NULL,lease_until=NULL,updated_at=? WHERE id=?").bind(error.slice(0, 1000), now, id)]);
+}
+
+/** Задание из пакета вернулось в очередь (повтор в запуске: run_id сохраняется; иначе — в ручную очередь). */
+export async function requeueTask(db: D1Database, id: number, error: string | null, keepRun: boolean, now = new Date().toISOString(), restoreAttempt = false): Promise<void> {
+  await db.prepare(`UPDATE robot_tasks SET status='queued',batch_id=NULL,${keepRun ? '' : 'run_id=NULL,'}${restoreAttempt ? 'attempts=MAX(attempts-1,0),' : ''}claim_token=NULL,lease_until=NULL,error=?,updated_at=? WHERE id=? AND status='claimed'`).bind(error ? error.slice(0, 1000) : null, now, id).run();
 }
