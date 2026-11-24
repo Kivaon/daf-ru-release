@@ -3,7 +3,7 @@ import type {MailConfig} from './mailJobs.ts';
 
 export type UserMailKind='welcome'|'editor';
 type MailUser={userId:string;email:string;name:string};
-const CONTACT='pitronot@proton.me',MAX_ATTEMPTS=8;
+const CONTACT='info@daf-ru.com',MAX_ATTEMPTS=8;
 
 // Idempotent: a repeated key for the same letter is ignored. `key` lets a later promotion send again.
 export function queueUserMail(db:D1Database,kind:UserMailKind,user:MailUser,key=''){

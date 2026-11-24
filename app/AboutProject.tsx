@@ -55,7 +55,7 @@ export default function AboutProject() {
         </section>
         <footer className="aboutProjectFooter">
           <p>Предварительное понимание текста и контекста — основа для дальнейшего изучения с преподавателем или в хавруте.</p>
-          <div className="aboutProjectContact"><span>Связаться с нами</span><a href="mailto:pitronot@proton.me">pitronot@proton.me</a></div>
+          <div className="aboutProjectContact"><span>Связаться с нами</span><a href="mailto:info@daf-ru.com">info@daf-ru.com</a></div>
         </footer>
       </div>
     </dialog>

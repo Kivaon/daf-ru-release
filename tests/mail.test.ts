@@ -24,7 +24,7 @@ test('Mailjet payload uses fixed recipient and stable server-side deduplication;
  const payloads:Record<string,unknown>[]=[];const mock=(async(_url:unknown,options:RequestInit)=>{payloads.push(JSON.parse(options.body as string));return Response.json({Messages:[{Status:'success',To:[{MessageUUID:'uuid'}]}]});}) as typeof fetch;
  const config={MAILJET_API_KEY:'test',MAILJET_SECRET_KEY:'test'};
  assert.equal(await sendMail(config,'unit','subject','body',mock),'uuid');await sendMail(config,'unit','subject','body',mock);
- assert.deepEqual(payloads[0],payloads[1]);const message=(payloads[0].Messages as Record<string,unknown>[])[0];assert.equal(message.DeduplicateCampaign,true);assert.deepEqual(message.To,[{Email:'pitronot@proton.me'}]);
+ assert.deepEqual(payloads[0],payloads[1]);const message=(payloads[0].Messages as Record<string,unknown>[])[0];assert.equal(message.DeduplicateCampaign,true);assert.deepEqual(message.To,[{Email:'info@daf-ru.com'}]);
  await assert.rejects(sendMail(config,'unit','s','b',(async()=>Response.json({Messages:[{Status:'error',Errors:[{ErrorCode:'sender'}]}]},{status:400})) as typeof fetch),/sender/);
 });
 
