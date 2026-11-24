@@ -15,7 +15,7 @@ import { LEXICON_FILES } from "../app/lexicon.ts";
 
 type Kind = "word" | "abbr" | "term";
 /** Пакеты слов, ещё не проверенные: переносятся как черновики (после проверки — уже в базе, файлы остаются источником и копией). */
-const DRAFT_WORD_FILES = ["/lexicon/core-010.json", "/lexicon/core-011.json", "/lexicon/core-012.json", "/lexicon/core-013.json", "/lexicon/core-bekhorot-001.json", "/lexicon/core-bekhorot-002.json", "/lexicon/core-bekhorot-003.json", "/lexicon/core-taanit-001.json", "/lexicon/core-megillah-001.json", "/lexicon/core-avodah-zarah-001.json", "/lexicon/core-moed-katan-001.json", "/lexicon/core-shabbat-001.json", "/lexicon/core-berakhot-001.json", "/lexicon/core-chagigah-001.json"];
+const DRAFT_WORD_FILES = ["/lexicon/core-010.json", "/lexicon/core-011.json", "/lexicon/core-012.json", "/lexicon/core-013.json", "/lexicon/core-bekhorot-001.json", "/lexicon/core-bekhorot-002.json", "/lexicon/core-bekhorot-003.json", "/lexicon/core-taanit-001.json", "/lexicon/core-megillah-001.json", "/lexicon/core-avodah-zarah-001.json", "/lexicon/core-moed-katan-001.json", "/lexicon/core-shabbat-001.json", "/lexicon/core-berakhot-001.json", "/lexicon/core-chagigah-001.json", "/lexicon/core-sanhedrin-001.json"];
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 export function seedStatements(): { statements: string[]; counts: Record<Kind, number> } {
