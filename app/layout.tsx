@@ -5,17 +5,22 @@ import { debugBootScript } from "./debugBoot";
 import { DICTA_URL } from "./vocalized";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://daf-ru.mffkk78khq.chatgpt.site"),
-  title: "Daf-Ru — Бехорот 2а",
+  metadataBase: new URL("https://daf-ru.com"),
+  title: "Daf-Ru — Талмуд на русском",
   description: "Учимся читать оригинальный лист: Гемара, русский перевод и Раши.",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon-32.png", sizes: "32x32", type: "image/png" }],
+    shortcut: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
+  },
   openGraph: {
-    title: "Daf-Ru — Бехорот 2а",
+    title: "Daf-Ru — Талмуд на русском",
     description: "Учимся читать оригинальный лист: Гемара, русский перевод и Раши.",
     images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Daf-Ru — Бехорот 2а",
+    title: "Daf-Ru — Талмуд на русском",
     description: "Учимся читать оригинальный лист: Гемара, русский перевод и Раши.",
     images: ["/og.png"],
   },

@@ -1,5 +1,6 @@
 "use client";
 
+import { BARS, EDGE, LEFT_PAGE, PAPER, RIGHT_PAGE, SPINE_CAP, STACK, STACK_STEP, VIEW_BOX } from "./brandMark";
 import {sourceComments} from "./sefariaLinks";
 import {boundaryFlags,clean,fetchCommentSnapshot,fetchSideSnapshot,flagsContinue,flagsOf,linksFromCommentSnapshot,type BoundaryFlags} from "./sefariaSnapshot";
 import PrintedCommentary from "./PrintedCommentary";
@@ -129,6 +130,24 @@ type SiteTool = {
 type ModelContext = { registerTool:(tool:SiteTool, options?:{signal?:AbortSignal})=>Promise<void> };
 type UserRole = "guest"|"reader"|"editor"|"admin";
 
+// Знак сайта — раскрытая книга; рисунок и размеры в app/brandMark.ts (оттуда же строятся значки вкладки и телефона).
+function BrandPages() {
+  return (
+    <svg className="brandPages" viewBox={`${VIEW_BOX.x} ${VIEW_BOX.y} ${VIEW_BOX.width} ${VIEW_BOX.height}`} aria-hidden="true">
+      {STACK.map(({ k, fill }) => (
+        <g key={k} fill={fill} stroke={EDGE} strokeWidth={22} strokeLinejoin="round">
+          <path transform={`translate(${-STACK_STEP.x * k} ${STACK_STEP.y * k})`} d={LEFT_PAGE} />
+          <path transform={`translate(${STACK_STEP.x * k} ${STACK_STEP.y * k})`} d={RIGHT_PAGE} />
+        </g>
+      ))}
+      <path d={SPINE_CAP} fill="#f3e0ad" stroke={EDGE} strokeWidth={22} strokeLinejoin="round" />
+      <path d={LEFT_PAGE} fill={PAPER} stroke={EDGE} strokeWidth={26} strokeLinejoin="round" />
+      <path d={RIGHT_PAGE} fill={PAPER} stroke={EDGE} strokeWidth={26} strokeLinejoin="round" />
+      {BARS.map(([x1, x2, y, color], n) => <rect key={n} x={x1} y={y - 19} width={x2 - x1} height={38} rx={19} fill={color} />)}
+    </svg>
+  );
+}
+
 export default function HomeClient({user,signInHref,signOutHref}:{user:{name:string;email:string;role:UserRole}|null;signInHref:string;signOutHref:string}) {
   const [tractateTitle, setTractateTitle] = useState("Bekhorot");
   const [daf, setDaf] = useState(2);
@@ -224,6 +243,20 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     if (!restored) return;
     localStorage.setItem(POSITION_KEY, JSON.stringify({ tractate:tractateTitle, daf, side, savedAt:new Date().toISOString() }));
   }, [restored, tractateTitle, daf, side]);
+
+  // Адрес страницы повторяет текущее место: его можно скопировать из адресной строки и отправить.
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("prepare");
+      params.set("tractate", tractateTitle);
+      params.set("daf", `${daf}${side}`);
+      if (selectedBlock.startsWith(`${daf}${side}:`)) params.set("ref", selectedBlock); else params.delete("ref");
+      const next = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+      if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, "", next);
+    } catch { /* адрес не обновился — не страшно */ }
+  }, [restored, tractateTitle, daf, side, selectedBlock]);
 
   useEffect(() => {
     if (!restored) return;
@@ -642,7 +675,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const sheetViewer = (sheetZoom: number, onFocus?: (box: { left: number; top: number; width: number; height: number }) => void) => <PdfDafViewer zoom={sheetZoom} onFocus={onFocus} selectedBlock={selectedBlock} landingEdge={landingEdge} onSelect={selectWord} onBlockLocated={located} pdfUrl={pdfUrl} label={label} segments={status==="ready"?segments:EMPTY_SEGMENTS} commentary={status==="ready"&&commentsReady?comments:EMPTY_COMMENTS} neighborComments={status==="ready"&&linksReady?neighborComments:EMPTY_COMMENTS} onOpenPage={openComment} onWordClick={(hit)=>openWordCard(hit.word,hit.box,hit.blockId,"pdf")} openBy={dict} dataReady={status==="error"||(status==="ready"&&commentsReady&&(segments.length===0||segments[0].id.startsWith(`${pageKey}:`)))}/>;
 
   return <main className={canEditArticles?"editorMode":"readerMode"}>
-    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><span className="brandMark">דף</span><span>Daf-Ru</span></a><div className="mobileActions">{user?<><span className="mobileEmail" title={user.email}>{user.email}</span><a className="mobileIcon" href={signOutHref} target="_top" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></a></>:<a className="mobileIcon" href={signInHref} target="_top" aria-label="Войти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg></a>}<button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}>{user?<><span title={user.email}>{user.name}</span>{user.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}<a className="accountLink" href={signOutHref} target="_top">Выйти</a></>:<a className="signInButton" href={signInHref} target="_top">Войти</a>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<SettingsMenu dict={dict} onDictChange={setDict}/><AboutProject /></div></header>
+    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><BrandPages /><span>Daf-Ru</span></a><div className="mobileActions">{user?<><span className="mobileEmail" title={user.email}>{user.email}</span><a className="mobileIcon" href={signOutHref} target="_top" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></a></>:<a className="mobileIcon" href={signInHref} target="_top" aria-label="Войти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg></a>}<button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}>{user?<><span title={user.email}>{user.name}</span>{user.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}<a className="accountLink" href={signOutHref} target="_top">Выйти</a></>:<a className="signInButton" href={signInHref} target="_top">Войти</a>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<SettingsMenu dict={dict} onDictChange={setDict}/><AboutProject /></div></header>
     <section className="workspace"><aside className="sourcePane dafPane">
       <nav className="dafNavigation compactNavigation" aria-label="Навигация по Талмуду"><button disabled={isFirst} onClick={()=>move(-1)} aria-label="Предыдущая страница">←</button><label><select value={tractateTitle} aria-label="Трактат" onChange={(e)=>{setLandingEdge("start");setTractateTitle(e.target.value);setDaf(2);setSide("a");}}>{TRACTATES.map((item)=><option key={item.sefaria} value={item.sefaria}>{item.ru}</option>)}</select></label><label><select value={pageKey} aria-label="Страница" onChange={(e)=>choosePage(e.target.value)}>{pageOptions.map((value)=><option key={value} value={value}>{value.replace("a","а").replace("b","б")}</option>)}</select></label><button disabled={isLast} onClick={()=>move(1)} aria-label="Следующая страница">→</button><div className="zoomControls"><button onClick={()=>isMobile?panApi.current?.zoomBy(1/1.25):setZoom(v=>Math.max(.6,v-.15))} aria-label="Уменьшить">−</button><button className="zoomValue" onClick={()=>{if(isMobile)panApi.current?.fit();}} aria-label={isMobile?"Показать лист по ширине":undefined} title={isMobile?"Показать лист по ширине":undefined} disabled={!isMobile}>{isMobile?panPercent:Math.round(zoom*100)}%</button><button onClick={()=>isMobile?panApi.current?.zoomBy(1.25):setZoom(v=>Math.min(1.8,v+.15))} aria-label="Увеличить">+</button></div><a className="originalPdfPrint" href={pdfUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF оригинала страницы для печати" title="Печать оригинала страницы (PDF)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/></svg><span>PDF</span></a></nav>
       <div className="dafViewport">{isMobile?<PanZoom key={pdfUrl} apiRef={panApi} onScale={setPanPercent}>{(focus)=>sheetViewer(1.6,focus)}</PanZoom>:sheetViewer(zoom)}</div>
