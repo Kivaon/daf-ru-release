@@ -194,3 +194,19 @@ test('слово без знака сокращения не превращае�
   assert.equal(lookupWord(all, 'דנו').entries.length, 0);
   assert.equal(lookupWord(all, 'ונ"ו').entries[0]?.pos, 'сокращение');
 });
+
+import { matchesQuery, searchFields } from '../app/lexiconSearch.ts';
+
+test('поиск по словарю одинаково находит слово с огласовками и без них', () => {
+  const entry = searchFields('מעידו מעיד + ו не принимают его свидетельство אַתְּ', ['מעידו', 'מעידו']);
+  assert.ok(matchesQuery(entry, 'מעידו'));
+  assert.ok(matchesQuery(entry, 'מְעִידוֹ'));
+  assert.ok(matchesQuery(entry, 'свидетельство'));
+  assert.ok(matchesQuery(entry, 'את'), 'в тексте статьи стоит «אַתְּ» с огласовками');
+  assert.ok(matchesQuery(entry, ''));
+  assert.ok(!matchesQuery(entry, 'מעידות'));
+  const abbr = searchFields('ל"א другая версия', ['ל"א']);
+  assert.ok(matchesQuery(abbr, 'ל״א') && matchesQuery(abbr, 'ל"א') && matchesQuery(abbr, 'לא'));
+  // короткий запрос не находит слова, где эти буквы просто внутри
+  assert.ok(!matchesQuery(searchFields('слово', ['אלא']), 'לא'));
+});

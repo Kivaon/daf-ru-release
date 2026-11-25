@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LexiconEditor from "./LexiconEditor";
 import { buildIndex, hasAbbreviationMark, lookupWord, type LexEntry, type LexIndex } from "./lexicon";
+import { matchesQuery, searchFields, type SearchFields } from "./lexiconSearch";
 import { GROUPS, THEME_NAMES, groupOf, themeOf } from "./lexiconThemes";
 import { TRACTATES } from "./talmudCatalog";
 import { letters } from "./vocalized";
@@ -10,7 +11,7 @@ type Kind = "word" | "abbr" | "term";
 type Status = "draft" | "published";
 type Row = { kind: Kind; id: string; payload: Record<string, unknown>; status: Status; provider: string; source: string; updatedAt: string };
 type TokensFile = { tractates: string[]; total: number; tokens: [string, number, string][] };
-type Item = { key: string; checked: string; row: Row; entry: LexEntry; lemma: string; senses: string; group: string; theme: string; haystack: string };
+type Item = { key: string; search: SearchFields; checked: string; row: Row; entry: LexEntry; lemma: string; senses: string; group: string; theme: string };
 type Hit = { token: string; n: number; per: string; form: string; prefixed: boolean };
 type Ctx = { folder: string; daf: string; seg: number; left: string; word: string; right: string; form: string };
 
@@ -186,7 +187,7 @@ export default function LexiconWorkbench() {
       const lemma = String(payload.lemma ?? payload.phrase ?? row.id);
       const ru = row.kind === "term" ? [String(payload.short ?? ""), String(payload.meaning ?? "")].filter(Boolean) : strings(payload.ru);
       const input = { kind: row.kind, pos: String(payload.pos ?? ""), ru, note: String(payload.note ?? payload.role ?? "") };
-      return { key: `${row.kind}/${row.id}`, checked: typeof payload.checked === "string" ? payload.checked : "", row, entry, lemma, senses: ru.join("; "), group: groupOf(input), theme: themeOf(input), haystack: `${lemma} ${row.id} ${ru.join(" ")} ${strings(payload.forms).join(" ")} ${payload.root ?? ""}`.toLowerCase() };
+      return { key: `${row.kind}/${row.id}`, search: searchFields(`${lemma} ${row.id} ${ru.join(" ")} ${strings(payload.forms).join(" ")} ${payload.root ?? ""} ${payload.note ?? ""}`, [lemma, ...strings(payload.forms)]), checked: typeof payload.checked === "string" ? payload.checked : "", row, entry, lemma, senses: ru.join("; "), group: groupOf(input), theme: themeOf(input) };
     });
     const words = items.filter((item) => item.row.kind !== "term");
     const keyOf = new Map<LexEntry, string>(words.map((item) => [item.entry, item.key]));
@@ -222,14 +223,13 @@ export default function LexiconWorkbench() {
   // всё, кроме группы и тематики: от этого считаются числа в боковой панели
   const base = useMemo(() => {
     if (!model) return [];
-    const needle = query.trim().toLowerCase();
     return model.items.filter((item) => {
       if (status && item.row.status !== status) return false;
       if (kind && item.row.kind !== kind) return false;
       if (source && item.row.source !== source) return false;
       if (review === "yes" && !item.checked) return false;
       if (review === "no" && item.checked) return false;
-      if (needle && !item.haystack.includes(needle)) return false;
+      if (!matchesQuery(item.search, query)) return false;
       if (hideFrequent && total(item) > freqLimit) return false;
       if (onlyUnseen && total(item) !== 0) return false;
       return true;
