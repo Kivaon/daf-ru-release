@@ -1,0 +1,922 @@
+{
+ "tractate": "Taanit",
+ "coverageBefore": 84.5,
+ "gainIfAllAdded": 2.5,
+ "words": [
+  {
+   "form": "שענה",
+   "count": 17,
+   "examples": []
+  },
+  {
+   "form": "שגשמיה",
+   "count": 8,
+   "examples": []
+  },
+  {
+   "form": "וחמישי",
+   "count": 7,
+   "examples": [
+    {
+     "at": "Taanit 19b:6",
+     "text": "ואיזהו מיד שלהן שני וחמישי ושני ועל כולן אין מתריעין עליהן אלא באפרכיא שלהן"
+    }
+   ]
+  },
+  {
+   "form": "משלימין",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "בהון",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "פרנסה",
+   "count": 7,
+   "examples": [
+    {
+     "at": "Taanit 9a:13",
+     "text": "אלמא אשכחן פרנסה בשביל יחיד שאני משה כיון דלרבים הוא בעי כרבים דמי"
+    }
+   ]
+  },
+  {
+   "form": "העבים",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "נשיאת",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "חקר",
+   "count": 7,
+   "examples": [
+    {
+     "at": "Taanit 2a:9",
+     "text": "מאי משמע אמר רבה בר שילא אתיא חקר חקר מברייתו של עולם"
+    },
+    {
+     "at": "Taanit 2a:9",
+     "text": "מאי משמע אמר רבה בר שילא אתיא חקר חקר מברייתו של עולם"
+    }
+   ]
+  },
+  {
+   "form": "בעתו",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "ניסוך",
+   "count": 7,
+   "examples": []
+  },
+  {
+   "form": "לצעורי",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "ונועלין",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "יואל",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "רשאה",
+   "count": 6,
+   "examples": [
+    {
+     "at": "Taanit 13b:1",
+     "text": "אין הבוגרת רשאה לנוול את עצמה בימי אבל אביה הא נערה רשאה"
+    },
+    {
+     "at": "Taanit 13b:1",
+     "text": "אין הבוגרת רשאה לנוול את עצמה בימי אבל אביה הא נערה רשאה"
+    }
+   ]
+  },
+  {
+   "form": "אחרונות",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "לפניהן",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "המוריה",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "וחזן",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "שתויי",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "טוריינוס",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "גשם",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "נקדימון",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "הוות",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "בששי",
+   "count": 6,
+   "examples": [
+    {
+     "at": "Taanit 2b:13",
+     "text": "נאמר בשני (במדבר כט, ו) ונסכיהם ונאמר בששי ונסכיה ונאמר בשביעי כמשפטם"
+    }
+   ]
+  },
+  {
+   "form": "בתמוז",
+   "count": 6,
+   "examples": [
+    {
+     "at": "Taanit 26a:14",
+     "text": "חמשה דברים אירעו את אבותינו בשבעה עשר בתמוז וחמשה בתשעה באב בשבעה עשר בתמוז"
+    },
+    {
+     "at": "Taanit 26a:14",
+     "text": "חמשה דברים אירעו את אבותינו בשבעה עשר בתמוז וחמשה בתשעה באב בשבעה עשר בתמוז"
+    }
+   ]
+  },
+  {
+   "form": "מזכירין",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "גבורות",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "רמיזי",
+   "count": 6,
+   "examples": [
+    {
+     "at": "Taanit 2b:15",
+     "text": "ומאי שנא בשני דנקט דכי רמיזי להו בקרא בשני הוא דרמיזי הלכך בשני מדכרינן"
+    },
+    {
+     "at": "Taanit 2b:17",
+     "text": "ואימא תרוייהו דחמרא סבר לה כר' יהודה בן בתירה דאמר רמיזי מיא"
+    }
+   ]
+  },
+  {
+   "form": "ההודאות",
+   "count": 6,
+   "examples": [
+    {
+     "at": "Taanit 6b:17",
+     "text": "רוב ההודאות ולא כל ההודאות אמר רבא אימא אל ההודאות אמר רב פפא הלכך"
+    },
+    {
+     "at": "Taanit 6b:17",
+     "text": "רוב ההודאות ולא כל ההודאות אמר רבא אימא אל ההודאות אמר רב פפא הלכך"
+    }
+   ]
+  },
+  {
+   "form": "צמא",
+   "count": 6,
+   "examples": []
+  },
+  {
+   "form": "ובנעילת",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "רעבון",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "שבאלו",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "מטין",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "ממעטין",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "מאורתא",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "לרחוץ",
+   "count": 5,
+   "examples": [
+    {
+     "at": "Taanit 13a:13",
+     "text": "אמר רבא אבל מותר לרחוץ בצונן כל שבעה מידי דהוה אבשרא וחמרא מיתיבי"
+    }
+   ]
+  },
+  {
+   "form": "התרעה",
+   "count": 5,
+   "examples": [
+    {
+     "at": "Taanit 14a:13",
+     "text": "במאי אילימא בשופרות שופרות בשבת מי שרי אלא לאו בעננו וקרי לה התרעה ש\"מ:"
+    }
+   ]
+  },
+  {
+   "form": "ליפול",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "צעקה",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "פרועי",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "תמידא",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "ניקנור",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "כפנא",
+   "count": 5,
+   "examples": [
+    {
+     "at": "Taanit 19b:1",
+     "text": "בצורתא מדינתא אמדינתא כפנא וא\"ר חנינא סאה בסלע ושכיחא בצורתא ארבעה ולא שכיחא כפנא"
+    },
+    {
+     "at": "Taanit 19b:1",
+     "text": "בצורתא מדינתא אמדינתא כפנא וא\"ר חנינא סאה בסלע ושכיחא בצורתא ארבעה ולא שכיחא כפנא"
+    }
+   ]
+  },
+  {
+   "form": "רזיא",
+   "count": 5,
+   "examples": [
+    {
+     "at": "Taanit 3b:13",
+     "text": "ואמר רבא תלגא לטורי מטרא רזיא לאילני מטרא ניחא לפירי"
+    }
+   ]
+  },
+  {
+   "form": "אחל",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "גזעו",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "מכוער",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "לשוקא",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "אילפא",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "סיים",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "עובדך",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "מוריד",
+   "count": 5,
+   "examples": [
+    {
+     "at": "Taanit 3b:3",
+     "text": "א\"ר חנינא הלכך בימות החמה אמר משיב הרוח אין מחזירין אותו אמר מוריד הגשם מחזירין אותו"
+    }
+   ]
+  },
+  {
+   "form": "תהום",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "מעמדות",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "אומרות",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "נבט",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "ארצך",
+   "count": 5,
+   "examples": []
+  },
+  {
+   "form": "בעבים",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 3b:5",
+     "text": "תנא בעבים וברוחות לא חייבו חכמים להזכיר ואם בא להזכיר מזכיר מ\"ט משום דלא מיעצרי"
+    }
+   ]
+  },
+  {
+   "form": "ציבי",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "היחידים",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ובסיכה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "כסליו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ומשלים",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "אבוא",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ייסר",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 12a:7",
+     "text": "מאי לאו ייסר עצמו בצלו לא יאסר עצמו"
+    }
+   ]
+  },
+  {
+   "form": "יאסר",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 12a:7",
+     "text": "מאי לאו ייסר עצמו בצלו לא יאסר עצמו"
+    }
+   ]
+  },
+  {
+   "form": "נענו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "החנויות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "אבליו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "עוברות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "דמינן",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ריקם",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "זוכר",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "הנשכחות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ישלחו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "חגא",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "דשבועיא",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "בהספד",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 18b:1",
+     "text": "מותרין בהספד ותענית אימת אילימא בני חמיסר וקא קרו ליה בארביסר ומי שרי"
+    },
+    {
+     "at": "Taanit 18b:4",
+     "text": "אלא לאו דקא קרו ליה בחדיסר וקתני מותר בהספד ובתענית"
+    }
+   ]
+  },
+  {
+   "form": "לצמחין",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מתריעות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "לחוני",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "שאלתי",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "גשמי",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "חוני",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "פרנסתו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "כתיקנה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "גוריון",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "וזרחה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "דהוות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מתפללין",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "בתפלתך",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מצטריך",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "זויתא",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מצערו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "הרמתי",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "אפתורא",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "בטבת",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 28a:18",
+     "text": "באחד בטבת לא היה בו מעמד כו': אמר ליה מר קשישא בריה דרב חסדא לרב אשי"
+    }
+   ]
+  },
+  {
+   "form": "ונעילה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "בחרצן",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "אחוז",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "ידעיה",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 27a:12",
+     "text": "ת\"ר ארבעה משמרות עלו מן הגולה ואלו הן ידעיה [חרים] פשחור ואימר עמדו נביאים שביניהם"
+    }
+   ]
+  },
+  {
+   "form": "דולג",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 27b:13",
+     "text": "ושמואל אמר פוסק מ\"ט לא אמר דולג גזירה משום הנכנסין וגזירה משום היוצאין"
+    },
+    {
+     "at": "Taanit 27b:15",
+     "text": "למ\"ד דולג לידלוג ולמאן דאמר פוסק ליפסוק שאני התם"
+    }
+   ]
+  },
+  {
+   "form": "מתבקש",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "תחיית",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "הנחתו",
+   "count": 4,
+   "examples": [
+    {
+     "at": "Taanit 3a:10",
+     "text": "אלא ר' יהושע דברייתא האמר משעת הנחתו"
+    },
+    {
+     "at": "Taanit 4b:1",
+     "text": "רבי יהושע היא דאמר משעת הנחתו אמר רבא אפילו תימא רבי אליעזר שאלה לחוד והזכרה לחוד:"
+    }
+   ]
+  },
+  {
+   "form": "הסך",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "אבק",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "במוספין",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "יערף",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "לקחי",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "נמשלו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מתקיימין",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "קלקל",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "יתרון",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "עצירה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "פקידה",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "פורחות",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מעליותיו",
+   "count": 4,
+   "examples": []
+  },
+  {
+   "form": "מתמצית",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "עבי",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "שחקים",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "מדכרינן",
+   "count": 3,
+   "examples": [
+    {
+     "at": "Taanit 2b:15",
+     "text": "ומאי שנא בשני דנקט דכי רמיזי להו בקרא בשני הוא דרמיזי הלכך בשני מדכרינן"
+    }
+   ]
+  },
+  {
+   "form": "יחידים",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "להתענות",
+   "count": 3,
+   "examples": [
+    {
+     "at": "Taanit 19a:12",
+     "text": "גמ׳ סדר תעניות האלו האמור ברביעה ראשונה ורמינהי רביעה ראשונה ושניה לשאול שלישית להתענות"
+    },
+    {
+     "at": "Taanit 6a:13",
+     "text": "בשלמא רביעה ראשונה לשאול שלישית להתענות שניה למאי אמר ר' זירא לנדרים דתנן"
+    }
+   ]
+  },
+  {
+   "form": "פסיעה",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "והכניסו",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "נמות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "המצער",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "דייתי",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "גזרתנו",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "סעודתו",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "נים",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "תעניתו",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "ופורע",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "המרחצאות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "חשיכה",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "להושיט",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "אצבעו",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "לרופא",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "קובע",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "ראשונות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "שיורא",
+   "count": 3,
+   "examples": [
+    {
+     "at": "Taanit 14a:1",
+     "text": "והא שייר תיבה אי משום תיבה לאו שיורא הוא מילי דצינעא קתני מילי דבפרהסיא לא קתני"
+    }
+   ]
+  },
+  {
+   "form": "בראשונות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "באחרונות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "פורעניות",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "שהקיפוה",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "נינוה",
+   "count": 3,
+   "examples": []
+  },
+  {
+   "form": "תמוז",
+   "count": 3,
+   "examples": [
+    {
+     "at": "Taanit 29a:6",
+     "text": "אמר אביי תמוז דההיא שתא מלויי מליוה דכתיב (איכה א, טו) קרא עלי מועד לשבור בחורי"
+    }
+   ]
+  }
+ ]
+}
