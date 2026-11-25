@@ -53,6 +53,18 @@ function EditPencil({ entry, kind, admin }: { entry: unknown; kind: "word" | "ab
   </>;
 }
 
+/** Админ у слова без статьи: «Создать статью» открывает редактор с заготовкой; «Предложить перевод» заполняет поля по контексту. */
+function CreateArticle({ word, context, admin }: { word: string; context?: string; admin: AdminTools }) {
+  const [open, setOpen] = useState(false);
+  const bare = letters(word);
+  if (!bare) return null;
+  const entry = { id: `new-${bare}-${Date.now().toString(36)}`, lemma: bare, pos: "", forms: [bare], ru: [] as string[] };
+  return <>
+    <button type="button" className="entryCreate" onClick={() => setOpen(true)}>Создать статью</button>
+    {open && createPortal(<LexiconEditor create entry={entry} kind="word" suggest={{ word: bare, contexts: context ? [context.slice(0, 500)] : [] }} onClose={() => setOpen(false)} onSaved={admin.onSaved} />, document.body)}
+  </>;
+}
+
 /** Текст статьи: иврит жирным, перевод в «ёлочках» курсивом. */
 function Rich({ text }: { text: string }) {
   // точка в конце строки не нужна (многоточие остаётся)
@@ -153,6 +165,8 @@ export type WordCardData = {
   abbrFor?: (text: string) => LexHit["entries"];
   tractate: string;
   ref?: string;
+  /** Текст реплики, в которой стоит слово: контекст для «Предложить перевод» у новой статьи. */
+  context?: string;
   /** Откуда клик: подпись в карточке. */
   source: "text" | "pdf";
 };
@@ -248,7 +262,7 @@ export default function WordCard({ card, loading, saved, onSave, onClose, admin 
     <CopyEntryButton getText={() => entryText(root.current)} />
     <button type="button" className="wordCardClose" onClick={onClose} aria-label="Закрыть">×</button>
     {loading ? <p className="wordCardEmpty">Загружаем словарь…</p>
-      : hit.entries.length === 0 && terms.length === 0 ? <p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>
+      : hit.entries.length === 0 && terms.length === 0 ? <><p className="wordCardEmpty"><b className="entryWord" lang="he" dir="rtl">{headForm}</b> — {hasAbbreviationMark(card.word) ? "такого сокращения в словаре пока нет." : "в тестовом словаре этого слова пока нет."}</p>{admin && <CreateArticle word={card.word} context={card.context} admin={admin} />}</>
       : hit.entries.length > 0 && <WordArticle entry={entries[0]} others={entries.slice(1)} hit={hit} card={view} plain={plain} headForm={headForm} admin={admin} />}
     {!loading && (card.extraEntries ?? []).map((extra) => <WordArticle key={extra.id} entry={extra} others={[]} hit={{ ...hit, via: null }} card={view} plain={withoutNiqqud(extra.lemma)} headForm={extra.lemma} admin={admin} />)}
     {!loading && terms.map((match, index) => index === 0

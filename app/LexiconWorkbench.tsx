@@ -49,7 +49,7 @@ async function post(body: unknown) {
 }
 
 /** Контексты слова: ищутся по листам прямо в тексте, подгружаются порциями. */
-function Contexts({ item, hits, tractates, frequent }: { item: Item; hits: Hit[]; tractates: string[]; frequent: boolean }) {
+function Contexts({ isTerm, hits, tractates, frequent, onLoaded }: { isTerm: boolean; hits: Hit[]; tractates: string[]; frequent: boolean; onLoaded?: (texts: string[]) => void }) {
   const [tractate, setTractate] = useState("");
   const [form, setForm] = useState("");
   const [diverse, setDiverse] = useState(true);
@@ -113,6 +113,8 @@ function Contexts({ item, hits, tractates, frequent }: { item: Item; hits: Hit[]
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(true); }, [load]);
+  // первые найденные контексты нужны кнопке «Предложить перевод»
+  useEffect(() => { onLoaded?.(state.items.slice(0, 5).map((ctx) => `${ctx.left} ${ctx.word} ${ctx.right}`)); }, [state.items, onLoaded]);
 
   return <section className="lwBlock">
     <h3>Контексты</h3>
@@ -135,7 +137,7 @@ function Contexts({ item, hits, tractates, frequent }: { item: Item; hits: Hit[]
       })}
     </ol>
     {state.loading && <p className="lwHint">Ищем в тексте…</p>}
-    {!state.loading && state.items.length === 0 && <p className="lwHint">Контекстов не найдено{item.row.kind === "term" ? ": для терминов-оборотов поиск по тексту не делается" : "."}</p>}
+    {!state.loading && state.items.length === 0 && <p className="lwHint">Контекстов не найдено{isTerm ? ": для терминов-оборотов поиск по тексту не делается" : "."}</p>}
     {!state.loading && !state.done && state.items.length > 0 && <button className="lwMore" onClick={() => void load(false)}>Показать ещё</button>}
     {!state.loading && state.done && state.items.length > 0 && <p className="lwHint">Это все найденные контексты при выбранных настройках.</p>}
   </section>;
@@ -155,6 +157,10 @@ export default function LexiconWorkbench() {
   const [group, setGroup] = useState("");
   const [theme, setTheme] = useState("");
   const [source, setSource] = useState("");
+  const [listMode, setListMode] = useState<"entries" | "missing">("entries");
+  const [missingWord, setMissingWord] = useState("");
+  const [creating, setCreating] = useState<{ entry: Record<string, unknown>; kind: Kind } | null>(null);
+  const [ctxTexts, setCtxTexts] = useState<string[]>([]);
   const [review, setReview] = useState<"" | "yes" | "no">("");
   const [sort, setSort] = useState<"freq" | "alpha" | "updated" | "rare">("freq");
   const [hideFrequent, setHideFrequent] = useState(false);
@@ -196,6 +202,7 @@ export default function LexiconWorkbench() {
     const hits = new Map<string, Hit[]>();
     const totals = new Map<string, number>();
     let covAll = 0, covPub = 0;
+    const missing: { token: string; n: number; per: string }[] = [];
     for (const [token, n, per] of tokensFile.tokens) {
       const found = lookupWord(all, token);
       if (found.entries.length) {
@@ -210,11 +217,12 @@ export default function LexiconWorkbench() {
           totals.set(key, (totals.get(key) ?? 0) + n);
         }
       }
+      else if (missing.length < 3000 && letters(token).length >= 2) missing.push({ token, n, per });
       if (lookupWord(pub, token).entries.length) covPub += n;
     }
     const ranked = words.map((item) => item.key).sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0));
     const rank = new Map(ranked.map((key, index) => [key, index + 1]));
-    return { checkedCount: items.filter((item) => item.checked).length, items, byKey: new Map(items.map((item) => [item.key, item])), all, hits, totals, rank, covAll, covPub, wordCount: words.length };
+    return { missing, checkedCount: items.filter((item) => item.checked).length, items, byKey: new Map(items.map((item) => [item.key, item])), all, hits, totals, rank, covAll, covPub, wordCount: words.length };
   }, [rows, tokensFile]);
 
   const total = (item: Item) => (item.row.kind === "term" ? -1 : model?.totals.get(item.key) ?? 0);
@@ -339,6 +347,7 @@ export default function LexiconWorkbench() {
         </div>
         <label className="lwCheck"><input type="checkbox" checked={hideFrequent} onChange={(event) => setHideFrequent(event.target.checked)} /> скрыть очень частые (больше <input className="lwNum" type="number" min={10} value={freqLimit} onChange={(event) => setFreqLimit(Math.max(10, Number(event.target.value) || 2000))} /> встреч)</label>
         <label className="lwCheck"><input type="checkbox" checked={onlyUnseen} onChange={(event) => setOnlyUnseen(event.target.checked)} /> только без встреч в тексте</label>
+        {listMode === "missing" ? <p className="lwHint">Режим «Без статьи»: самые частые слова Талмуда, для которых в словаре нет статьи. Выберите слово, чтобы увидеть контексты и создать статью.</p> : <>
         <h2>Группа</h2>
         <ul className="lwFacets">
           <li><button className={!group ? "on" : ""} onClick={() => { setGroup(""); setTheme(""); }}>Все <span>{base.length}</span></button></li>
@@ -349,9 +358,16 @@ export default function LexiconWorkbench() {
           <li><button className={!theme ? "on" : ""} onClick={() => setTheme("")}>Все <span>{[...themeCounts.values()].reduce((a, b) => a + b, 0)}</span></button></li>
           {THEME_NAMES.filter((name) => themeCounts.get(name)).map((name) => <li key={name}><button className={theme === name ? "on" : ""} onClick={() => setTheme(name)}>{name} <span>{themeCounts.get(name)}</span></button></li>)}
         </ul>
+        </>}
       </aside>
 
       <section className="lwList">
+        <div className="lwModes"><button className={listMode === "entries" ? "on" : ""} onClick={() => setListMode("entries")}>Статьи</button><button className={listMode === "missing" ? "on" : ""} onClick={() => setListMode("missing")}>Без статьи ({model.missing.length})</button></div>
+        {listMode === "missing" ? <ul>
+          {model.missing.filter((entry) => matchesQuery(searchFields(entry.token, [entry.token]), query)).slice(0, shown).map((entry) => <li key={entry.token}><button className={entry.token === missingWord ? "on" : ""} onClick={() => { setMissingWord(entry.token); setSelected(""); }}>
+            <b dir="rtl" lang="he">{entry.token}</b><span className="lwSense">нет статьи</span><span className="lwMeta">{entry.n}</span>
+          </button></li>)}
+        </ul> : <>
         <div className="lwListBar"><span>{list.length} статей</span><select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="freq">сначала частые</option><option value="rare">сначала редкие</option><option value="alpha">по алфавиту</option><option value="updated">по дате правки</option></select></div>
         <ul>
           {list.slice(0, shown).map((entry) => <li key={entry.key}><button className={entry.key === selected ? "on" : ""} onClick={() => { setSelected(entry.key); setEditing(false); }}>
@@ -360,10 +376,23 @@ export default function LexiconWorkbench() {
           </button></li>)}
         </ul>
         {list.length > shown && <button className="lwMore" onClick={() => setShown((value) => value + 300)}>Показать ещё ({list.length - shown})</button>}
+        </>}
       </section>
 
       <section className="lwDetail">
-        {!item ? <p className="lwHint">Выберите статью слева. Здесь будут сама статья, статистика и контексты из текста.</p> : <>
+        {listMode === "missing" ? (() => {
+          const entry = model.missing.find((candidate) => candidate.token === missingWord);
+          if (!entry) return <p className="lwHint">Выберите слово слева. Здесь будут контексты из текста и кнопка «Создать статью».</p>;
+          const abbr = hasAbbreviationMark(entry.token);
+          const per = parsePer(entry.per).sort((a, b) => b[1] - a[1]);
+          return <>
+            <div className="lwTitle"><h2 dir="rtl" lang="he">{entry.token}</h2><span className="lwBadge unchecked">нет статьи</span></div>
+            <p className="lwSub">{entry.n} встреч в Талмуде · {per.length} масехт{abbr ? " · со знаком сокращения" : ""}</p>
+            <div className="lwActions"><button className="lwOk" disabled={busy} onClick={() => setCreating({ kind: abbr ? "abbr" : "word", entry: { id: `new-${letters(entry.token)}-${Date.now().toString(36)}`, lemma: entry.token, pos: abbr ? "сокращение" : "", forms: [entry.token], ru: [] } })}>Создать статью</button></div>
+            <section className="lwBlock"><h3>По масехтам</h3><div className="lwBars">{per.slice(0, 12).map(([index, count]) => <div key={index}><span>{trRu(tokensFile.tractates[index])}</span><i style={{ width: `${Math.max(2, 100 * count / per[0][1])}%` }} /><em>{count}</em></div>)}</div></section>
+            <Contexts key={entry.token} isTerm={false} onLoaded={setCtxTexts} hits={[{ token: entry.token, n: entry.n, per: entry.per, form: entry.token, prefixed: false }]} tractates={tokensFile.tractates} frequent={entry.n > freqLimit} />
+          </>;
+        })() : !item ? <p className="lwHint">Выберите статью слева. Здесь будут сама статья, статистика и контексты из текста.</p> : <>
           <div className="lwTitle"><h2 dir="rtl" lang="he">{item.lemma}</h2><span className={`lwBadge ${item.row.status}`}>{item.row.status === "draft" ? "черновик" : "опубликовано"}</span><span className={`lwBadge ${item.checked ? "checked" : "unchecked"}`}>{item.checked ? `проверено ${item.checked}` : "не проверено"}</span></div>
           <p className="lwSub">{item.row.kind === "term" ? "термин" : item.row.kind === "abbr" ? "сокращение" : "слово"} · {String(item.row.payload.pos ?? "")} {item.row.payload.lang ? `· ${String(item.row.payload.lang)}` : ""} {item.row.payload.root ? `· корень ${String(item.row.payload.root)}` : ""}</p>
           <p className="lwSub">Группа: {item.group} · тематика: {item.theme} · пакет {sourceLabel(item.row.source)} · {item.row.provider || "—"} · правка {item.row.updatedAt.slice(0, 10)} · id {item.row.id}</p>
@@ -399,11 +428,12 @@ export default function LexiconWorkbench() {
                 {perTractate.slice(0, 12).map((entry) => <div key={entry.folder}><span>{trRu(entry.folder)}</span><i style={{ width: `${Math.max(2, 100 * entry.count / perTractate[0].count)}%` }} /><em>{entry.count}</em></div>)}
               </div>
             </section>
-            <Contexts key={item.key} item={item} hits={model.hits.get(item.key) ?? []} tractates={tokensFile.tractates} frequent={itemTotal > freqLimit} />
+            <Contexts key={item.key} isTerm={false} onLoaded={setCtxTexts} hits={model.hits.get(item.key) ?? []} tractates={tokensFile.tractates} frequent={itemTotal > freqLimit} />
           </>}
         </>}
       </section>
     </div>
-    {editing && item && <LexiconEditor entry={{ ...item.row.payload, id: item.row.id, kind: item.row.kind, draft: item.row.status === "draft", provider: item.row.provider }} kind={item.row.kind} onClose={() => setEditing(false)} onSaved={() => void reload()} />}
+    {creating && <LexiconEditor create entry={creating.entry as { id: string }} kind={creating.kind} suggest={{ word: String(creating.entry.lemma), contexts: ctxTexts }} onClose={() => setCreating(null)} onSaved={() => { setMissingWord(""); void reload(); }} />}
+    {editing && item && <LexiconEditor suggest={item.row.kind === "term" ? undefined : { word: item.lemma, contexts: ctxTexts }} entry={{ ...item.row.payload, id: item.row.id, kind: item.row.kind, draft: item.row.status === "draft", provider: item.row.provider }} kind={item.row.kind} onClose={() => setEditing(false)} onSaved={() => void reload()} />}
   </main>;
 }

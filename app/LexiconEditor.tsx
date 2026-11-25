@@ -15,7 +15,8 @@ async function post(body: unknown) {
 }
 
 /** Правка словарной статьи админом: большое окно с полями; сохранение, публикация и возврат в черновик. */
-export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry: Entry; kind: Kind; onClose: () => void; onSaved: () => void }) {
+export type SuggestContext = { word: string; contexts: string[] };
+export default function LexiconEditor({ entry, kind, onClose, onSaved, create, suggest }: { entry: Entry; kind: Kind; onClose: () => void; onSaved: () => void; /** новая статья: сохраняется добавлением, а не правкой */ create?: boolean; /** слово и контексты для кнопки «Предложить перевод» (только слова и сокращения) */ suggest?: SuggestContext }) {
   const isTerm = kind === "term";
   const [fields, setFields] = useState<Record<string, string>>((): Record<string, string> => isTerm ? {
     phrase: text(entry.phrase), forms: list(entry.forms).join("\n"), group: text(entry.group), short: text(entry.short), meaning: text(entry.meaning),
@@ -25,7 +26,8 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const draft = entry.draft === true;
+  const draft = create ? true : entry.draft === true;
+  const [asking, setAsking] = useState(false);
   const set = (name: string, value: string) => setFields((current) => ({ ...current, [name]: value }));
 
   const build = (): Record<string, unknown> => {
@@ -44,10 +46,24 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
     for (const key of ["lang", "root", "note", "expand"]) { if (fields[key].trim()) next[key] = fields[key].trim(); else delete next[key]; }
     return next;
   };
+  const ask = async () => {
+    if (!suggest) return;
+    setAsking(true); setError("");
+    try {
+      const existing = create ? undefined : build();
+      const response = await fetch("/api/lexicon-suggest", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ word: suggest.word, contexts: suggest.contexts, existing }) });
+      const data = (await response.json()) as { error?: string; entry?: Record<string, unknown> };
+      if (!response.ok || !data.entry) throw new Error(data.error || "Не удалось получить перевод");
+      const got = data.entry;
+      setFields((current) => ({ ...current, lemma: text(got.lemma), pos: text(got.pos), lang: text(got.lang), root: text(got.root), forms: list(got.forms).join(", "), ru: list(got.ru).join("\n"), note: text(got.note) }));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setAsking(false); }
+  };
   const run = async (after?: "publish" | "unpublish") => {
     setBusy(true); setError("");
     try {
-      await post({ action: "update", kind, entry: build() });
+      if (create) await post({ action: "add", kind, entries: [build()] });
+      else await post({ action: "update", kind, entry: build() });
       if (after) await post({ action: after, kind, ids: [entry.id] });
       onSaved(); onClose();
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
@@ -57,7 +73,7 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
 
   return <div className="lexEditor" role="dialog" aria-label="Правка статьи словаря">
     <div className="lexEditorBox">
-      <h3>Правка статьи <small>{kind === "term" ? "термин" : kind === "abbr" ? "сокращение" : "слово"} · {entry.id} · {draft ? "черновик" : "опубликовано"}</small></h3>
+      <h3>{create ? "Новая статья" : "Правка статьи"} <small>{kind === "term" ? "термин" : kind === "abbr" ? "сокращение" : "слово"} · {entry.id} · {draft ? "черновик" : "опубликовано"}</small></h3>
       {isTerm ? <>
         {field("phrase", "Оборот")}{field("forms", "Написания", 3, "по одному в строке")}{field("group", "Группа")}{field("short", "Коротко", 2)}{field("meaning", "Значение", 3)}
         {field("role", "Роль", 3)}{field("scheme", "Схема", 2)}{field("contrast", "Чем отличается", 3)}{field("examples", "Примеры (JSON)", 8)}
@@ -67,7 +83,8 @@ export default function LexiconEditor({ entry, kind, onClose, onSaved }: { entry
       </>}
       {error && <p className="lexError" role="alert">{error}</p>}
       <div className="lexButtons">
-        <button disabled={busy} onClick={() => void run()}>Сохранить</button>
+        {suggest && !isTerm && <button disabled={busy || asking} className="lexSuggest" onClick={() => void ask()}>{asking ? "Думаю…" : "Предложить перевод"}</button>}
+        <button disabled={busy || asking} onClick={() => void run()}>{create ? "Сохранить черновик" : "Сохранить"}</button>
         {draft ? <button disabled={busy} onClick={() => void run("publish")}>Сохранить и опубликовать</button> : <button disabled={busy} onClick={() => void run("unpublish")}>Сохранить и вернуть в черновик</button>}
         <button disabled={busy} className="lexCancel" onClick={onClose}>Отмена</button>
       </div>

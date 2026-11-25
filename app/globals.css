@@ -305,3 +305,5 @@
 .wordCardCopy{right:28px}
 .wordCard>.wordEntry:first-of-type .entryHeadLine .entryEdit{position:absolute;top:2px;right:54px;width:26px;height:26px;display:grid;place-items:center;margin:0;padding:0;z-index:1}
 .wordCard>.wordEntry:first-of-type>.entryHeadLine:has(.entryEdit){padding-right:84px}
+.lexSuggest{background:#285c4d!important;color:#fff!important}.entryCreate{display:block;margin-top:8px;border:1px solid #9fbad1;border-radius:7px;background:#e1ecf7;color:#17324a;padding:5px 10px;cursor:pointer;font:inherit}
+.lwModes{display:flex;gap:6px;margin-bottom:8px}.lwModes button{flex:1;border:1px solid #cfc9bb;border-radius:7px;background:#fff;padding:6px 8px;cursor:pointer;color:#285c4d}.lwModes button.on{background:#285c4d;color:#fff;border-color:#285c4d}
