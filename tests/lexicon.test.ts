@@ -186,3 +186,11 @@ test('короткая приставка предпочтительнее дл�
   ] } as unknown as Lexicon);
   assert.equal(lookupWord(idx, 'ושמים').via, 'ו + שמים');
 });
+
+test('слово без знака сокращения не превращается в приставку + сокращение («דנו» не «ד» + נ"ו = 56)', () => {
+  const abbr = abbrFiles.flatMap((file) => file.entries);
+  const all = buildIndex({ v: 1, status: '', entries: abbr });
+  assert.ok(abbr.some((entry) => entry.lemma === 'נ"ו'));
+  assert.equal(lookupWord(all, 'דנו').entries.length, 0);
+  assert.equal(lookupWord(all, 'ונ"ו').entries[0]?.pos, 'сокращение');
+});

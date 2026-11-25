@@ -102,8 +102,9 @@ export function lookupWord(index: LexIndex, word: string): LexHit {
     if (key.length - prefix.length < 2 || !key.startsWith(prefix)) continue;
     // приставка «ש» («который») пишется с шином; буква с точкой сина («וְשָׂמִים») — часть корня, а не приставка
     if (prefix.endsWith("ש") && sinAt.has(prefix.length - 1)) continue;
-    const found = index.get(key.slice(prefix.length));
-    if (found) return { letters: key, entries: found, via: `${prefix} + ${key.slice(prefix.length)}` };
+    // без знака сокращения «דנו» — это «ד» + «נו», а не «ד» + сокращение נ"ו (56): сокращения после приставки ищутся только у слова со знаком
+    const found = index.get(key.slice(prefix.length))?.filter((entry) => entry.pos !== "сокращение");
+    if (found?.length) return { letters: key, entries: found, via: `${prefix} + ${key.slice(prefix.length)}` };
   }
   return { letters: key, entries: [], via: null };
 }

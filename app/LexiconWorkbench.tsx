@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LexiconEditor from "./LexiconEditor";
-import { buildIndex, lookupWord, type LexEntry, type LexIndex } from "./lexicon";
+import { buildIndex, hasAbbreviationMark, lookupWord, type LexEntry, type LexIndex } from "./lexicon";
 import { GROUPS, THEME_NAMES, groupOf, themeOf } from "./lexiconThemes";
 import { TRACTATES } from "./talmudCatalog";
 import { letters } from "./vocalized";
@@ -202,6 +202,8 @@ export default function LexiconWorkbench() {
         for (const entry of found.entries) {
           const key = keyOf.get(entry);
           if (!key) continue;
+          // у сокращения и обычного слова одни и те же буквы («ל״א» и «לא»): в тексте сокращение — только слово со знаком сокращения
+          if (entry.pos === "сокращение" && !hasAbbreviationMark(token)) continue;
           (hits.get(key) ?? hits.set(key, []).get(key)!).push({ token, n, per, form, prefixed: Boolean(found.via) });
           totals.set(key, (totals.get(key) ?? 0) + n);
         }
