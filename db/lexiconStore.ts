@@ -77,3 +77,15 @@ export async function listLexiconFull(db: D1Database): Promise<LexiconWorkbenchR
   const rows = (await db.prepare('SELECT kind,id,payload_json,status,provider,source,updated_at FROM lexicon_entries ORDER BY kind,rowid').all<Row & { source: string }>()).results;
   return rows.map((row) => ({ kind: row.kind, id: row.id, payload: JSON.parse(row.payload_json) as Record<string, unknown>, status: row.status, provider: row.provider, source: row.source, updatedAt: row.updated_at }));
 }
+
+/**
+ * Отметка «проверено» живёт в самой статье (поле checked с датой) и не зависит от статуса черновик/опубликовано.
+ * Время правки не меняется: отметка не должна двигать порядок «по дате правки» и сбрасывать кэш читателей.
+ */
+export async function setLexiconChecked(db: D1Database, kind: LexiconKind, ids: string[], checked: boolean, today = new Date().toISOString().slice(0, 10)): Promise<number> {
+  if (!ids.length) return 0;
+  const body = checked ? "json_set(payload_json,'$.checked',?)" : "json_remove(payload_json,'$.checked')";
+  const statement = db.prepare(`UPDATE lexicon_entries SET payload_json=${body} WHERE kind=? AND id IN (SELECT value FROM json_each(?))`);
+  const result = await (checked ? statement.bind(today, kind, JSON.stringify(ids)) : statement.bind(kind, JSON.stringify(ids))).run();
+  return result.meta.changes;
+}

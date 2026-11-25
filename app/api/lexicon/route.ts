@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { peekIsAdmin } from '../../roles';
 import { BatchError } from '../../../db/batchStore';
-import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, listLexiconFull, readLexicon, setLexiconStatus, updateLexiconEntry } from '../../../db/lexiconStore';
+import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, listLexiconFull, readLexicon, setLexiconChecked, setLexiconStatus, updateLexiconEntry } from '../../../db/lexiconStore';
 import type { LexiconKind } from '../../../db/lexiconStore';
 import { isLexicon } from '../../lexicon';
 import { isFormulaFile } from '../../formulas';
@@ -71,6 +71,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: true }, { headers: noStore });
     }
     if (action === 'publish' || action === 'unpublish') return Response.json({ changed: await setLexiconStatus(env.DB, kind, ids, action === 'publish' ? 'published' : 'draft') }, { headers: noStore });
+    if (action === 'check' || action === 'uncheck') return Response.json({ changed: await setLexiconChecked(env.DB, kind, ids, action === 'check') }, { headers: noStore });
     if (action === 'delete') return Response.json({ removed: await deleteLexiconEntries(env.DB, kind, ids) }, { headers: noStore });
     throw new BatchError('Неизвестное действие');
   } catch (error) { return failure(error); }

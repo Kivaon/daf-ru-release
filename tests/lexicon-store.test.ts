@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, readLexicon, setLexiconStatus, updateLexiconEntry } from "../db/lexiconStore.ts";
+import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, readLexicon, setLexiconChecked, setLexiconStatus, updateLexiconEntry } from "../db/lexiconStore.ts";
 import { seedStatements } from "../scripts/lexicon-seed.ts";
 
 function database() {
@@ -49,4 +49,22 @@ test("правка не публикует, добавление не затир
   assert.equal(await deleteLexiconEntries(db, "word", ["w1"]), 0);
   await setLexiconStatus(db, "word", ["w1"], "draft");
   assert.equal(await deleteLexiconEntries(db, "word", ["w1"]), 1);
+});
+
+test("отметка «проверено» не зависит от статуса и не двигает время правки", async () => {
+  const { db } = database();
+  await addDraftEntries(db, "word", [word("w1"), word("w2")]);
+  const before = (await listLexicon(db, { kind: "word" })).map((item) => item.updatedAt);
+  assert.equal(await setLexiconChecked(db, "word", ["w1"], true, "2026-11-25"), 1);
+  assert.equal((await getLexiconEntry(db, "word", "w1"))?.payload.checked, "2026-11-25");
+  assert.equal((await getLexiconEntry(db, "word", "w1"))?.status, "draft");
+  assert.equal((await getLexiconEntry(db, "word", "w2"))?.payload.checked, undefined);
+  assert.deepEqual((await listLexicon(db, { kind: "word" })).map((item) => item.updatedAt), before);
+  // публикация и правка отметку не сбрасывают
+  await setLexiconStatus(db, "word", ["w1"], "published");
+  await updateLexiconEntry(db, "word", "w1", { ...word("w1"), ru: ["вода; воды"], checked: "2026-11-25" });
+  assert.equal((await getLexiconEntry(db, "word", "w1"))?.payload.checked, "2026-11-25");
+  assert.equal(await setLexiconChecked(db, "word", ["w1", "w2"], false), 2);
+  assert.equal((await getLexiconEntry(db, "word", "w1"))?.payload.checked, undefined);
+  assert.equal(await setLexiconChecked(db, "word", [], true), 0);
 });

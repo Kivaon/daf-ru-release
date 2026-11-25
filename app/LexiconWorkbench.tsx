@@ -10,7 +10,7 @@ type Kind = "word" | "abbr" | "term";
 type Status = "draft" | "published";
 type Row = { kind: Kind; id: string; payload: Record<string, unknown>; status: Status; provider: string; source: string; updatedAt: string };
 type TokensFile = { tractates: string[]; total: number; tokens: [string, number, string][] };
-type Item = { key: string; row: Row; entry: LexEntry; lemma: string; senses: string; group: string; theme: string; haystack: string };
+type Item = { key: string; checked: string; row: Row; entry: LexEntry; lemma: string; senses: string; group: string; theme: string; haystack: string };
 type Hit = { token: string; n: number; per: string; form: string; prefixed: boolean };
 type Ctx = { folder: string; daf: string; seg: number; left: string; word: string; right: string; form: string };
 
@@ -154,11 +154,12 @@ export default function LexiconWorkbench() {
   const [group, setGroup] = useState("");
   const [theme, setTheme] = useState("");
   const [source, setSource] = useState("");
+  const [review, setReview] = useState<"" | "yes" | "no">("");
   const [sort, setSort] = useState<"freq" | "alpha" | "updated" | "rare">("freq");
   const [hideFrequent, setHideFrequent] = useState(false);
   const [freqLimit, setFreqLimit] = useState(2000);
   const [onlyUnseen, setOnlyUnseen] = useState(false);
-  const signature = [query, status, kind, group, theme, source, sort, hideFrequent, freqLimit, onlyUnseen].join("|");
+  const signature = [query, status, kind, group, theme, source, review, sort, hideFrequent, freqLimit, onlyUnseen].join("|");
   const [shownState, setShownState] = useState({ signature: "", count: 200 });
   const shown = shownState.signature === signature ? shownState.count : 200;
   const setShown = (update: (value: number) => number) => setShownState({ signature, count: update(shown) });
@@ -185,7 +186,7 @@ export default function LexiconWorkbench() {
       const lemma = String(payload.lemma ?? payload.phrase ?? row.id);
       const ru = row.kind === "term" ? [String(payload.short ?? ""), String(payload.meaning ?? "")].filter(Boolean) : strings(payload.ru);
       const input = { kind: row.kind, pos: String(payload.pos ?? ""), ru, note: String(payload.note ?? payload.role ?? "") };
-      return { key: `${row.kind}/${row.id}`, row, entry, lemma, senses: ru.join("; "), group: groupOf(input), theme: themeOf(input), haystack: `${lemma} ${row.id} ${ru.join(" ")} ${strings(payload.forms).join(" ")} ${payload.root ?? ""}`.toLowerCase() };
+      return { key: `${row.kind}/${row.id}`, checked: typeof payload.checked === "string" ? payload.checked : "", row, entry, lemma, senses: ru.join("; "), group: groupOf(input), theme: themeOf(input), haystack: `${lemma} ${row.id} ${ru.join(" ")} ${strings(payload.forms).join(" ")} ${payload.root ?? ""}`.toLowerCase() };
     });
     const words = items.filter((item) => item.row.kind !== "term");
     const keyOf = new Map<LexEntry, string>(words.map((item) => [item.entry, item.key]));
@@ -212,7 +213,7 @@ export default function LexiconWorkbench() {
     }
     const ranked = words.map((item) => item.key).sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0));
     const rank = new Map(ranked.map((key, index) => [key, index + 1]));
-    return { items, byKey: new Map(items.map((item) => [item.key, item])), all, hits, totals, rank, covAll, covPub, wordCount: words.length };
+    return { checkedCount: items.filter((item) => item.checked).length, items, byKey: new Map(items.map((item) => [item.key, item])), all, hits, totals, rank, covAll, covPub, wordCount: words.length };
   }, [rows, tokensFile]);
 
   const total = (item: Item) => (item.row.kind === "term" ? -1 : model?.totals.get(item.key) ?? 0);
@@ -226,13 +227,15 @@ export default function LexiconWorkbench() {
       if (status && item.row.status !== status) return false;
       if (kind && item.row.kind !== kind) return false;
       if (source && item.row.source !== source) return false;
+      if (review === "yes" && !item.checked) return false;
+      if (review === "no" && item.checked) return false;
       if (needle && !item.haystack.includes(needle)) return false;
       if (hideFrequent && total(item) > freqLimit) return false;
       if (onlyUnseen && total(item) !== 0) return false;
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, query, status, kind, source, hideFrequent, freqLimit, onlyUnseen]);
+  }, [model, query, status, kind, source, review, hideFrequent, freqLimit, onlyUnseen]);
 
   const groupCounts = useMemo(() => { const map = new Map<string, number>(); for (const item of base) map.set(item.group, (map.get(item.group) ?? 0) + 1); return map; }, [base]);
   const themeCounts = useMemo(() => { const map = new Map<string, number>(); for (const item of base) if (!group || item.group === group) map.set(item.theme, (map.get(item.theme) ?? 0) + 1); return map; }, [base, group]);
@@ -256,6 +259,25 @@ export default function LexiconWorkbench() {
         for (let start = 0; start < ids.length; start += 500) await post({ kind: k, action, ids: ids.slice(start, start + 500) });
       }
       setMessage(action === "publish" ? `Опубликовано статей: ${targets.length}.` : `Возвращено в черновики: ${targets.length}.`);
+      await reload();
+    } catch (reason) { setMessage(reason instanceof Error ? reason.message : String(reason)); }
+    finally { setBusy(false); }
+  };
+  const markChecked = async (targets: Item[], checked: boolean, confirmText?: string, advance?: boolean) => {
+    if (!targets.length || (confirmText && !window.confirm(confirmText))) return;
+    setBusy(true); setMessage("");
+    try {
+      for (const k of ["word", "abbr", "term"] as Kind[]) {
+        const ids = targets.filter((target) => target.row.kind === k).map((target) => target.row.id);
+        for (let start = 0; start < ids.length; start += 500) await post({ kind: k, action: checked ? "check" : "uncheck", ids: ids.slice(start, start + 500) });
+      }
+      // после «проверено» переходим к следующей непроверенной статье списка
+      if (advance && checked) {
+        const at = list.findIndex((entry) => entry.key === targets[0].key);
+        const next = list.slice(at + 1).find((entry) => !entry.checked && entry.key !== targets[0].key);
+        if (next) { setSelected(next.key); setEditing(false); }
+      }
+      setMessage(checked ? `Отмечено проверенными: ${targets.length}.` : `Отметка снята: ${targets.length}.`);
       await reload();
     } catch (reason) { setMessage(reason instanceof Error ? reason.message : String(reason)); }
     finally { setBusy(false); }
@@ -295,11 +317,13 @@ export default function LexiconWorkbench() {
         <span><b>{rows?.length}</b> статей</span>
         <span><b>{(rows?.length ?? 0) - drafts.length}</b> опубликовано</span>
         <span><b>{drafts.length}</b> черновиков</span>
+        <span title="отметка «проверено» не зависит от статуса"><b>{model.checkedCount}</b> проверено</span>
         <span title="доля слов Талмуда, для которых есть опубликованная статья">покрытие читателей <b>{pct(model.covPub)}%</b></span>
         <span title="если опубликовать все черновики">со всеми черновиками <b>{pct(model.covAll)}%</b></span>
       </div>
       <div className="lwHeadButtons">
         <button disabled={busy || !drafts.length} onClick={() => void publishRows(drafts.map((row) => ({ kind: row.kind, id: row.id })), "publish", `Опубликовать ВСЕ черновики (${drafts.length})? Читатели сразу увидят их на сайте.`)}>Опубликовать все черновики ({drafts.length})</button>
+        <button disabled={busy || !list.some((entry) => !entry.checked)} onClick={() => void markChecked(list.filter((entry) => !entry.checked), true, `Отметить проверенными все видимые непроверенные статьи (${list.filter((entry) => !entry.checked).length})?`)}>Отметить проверенными видимые ({list.filter((entry) => !entry.checked).length})</button>
         <button disabled={busy || !visibleDrafts.length} onClick={() => void publishRows(visibleDrafts.map((entry) => ({ kind: entry.row.kind, id: entry.row.id })), "publish", `Опубликовать черновики, которые сейчас видны в списке (${visibleDrafts.length})?`)}>Опубликовать видимые ({visibleDrafts.length})</button>
       </div>
     </header>
@@ -310,6 +334,7 @@ export default function LexiconWorkbench() {
         <div className="lwSelects">
           <select value={status} onChange={(event) => setStatus(event.target.value as "" | Status)}><option value="">любой статус</option><option value="draft">черновики</option><option value="published">опубликовано</option></select>
           <select value={kind} onChange={(event) => setKind(event.target.value as "" | Kind)}><option value="">слова, сокращения, термины</option><option value="word">слова</option><option value="abbr">сокращения</option><option value="term">термины</option></select>
+          <select value={review} onChange={(event) => setReview(event.target.value as "" | "yes" | "no")}><option value="">проверка: любая</option><option value="no">не проверено</option><option value="yes">проверено</option></select>
           <select value={source} onChange={(event) => setSource(event.target.value)}><option value="">все пакеты</option>{sources.map(([name, count]) => <option key={name} value={name}>{sourceLabel(name)} ({count})</option>)}</select>
         </div>
         <label className="lwCheck"><input type="checkbox" checked={hideFrequent} onChange={(event) => setHideFrequent(event.target.checked)} /> скрыть очень частые (больше <input className="lwNum" type="number" min={10} value={freqLimit} onChange={(event) => setFreqLimit(Math.max(10, Number(event.target.value) || 2000))} /> встреч)</label>
@@ -331,7 +356,7 @@ export default function LexiconWorkbench() {
         <ul>
           {list.slice(0, shown).map((entry) => <li key={entry.key}><button className={entry.key === selected ? "on" : ""} onClick={() => { setSelected(entry.key); setEditing(false); }}>
             <b dir="rtl" lang="he">{entry.lemma}</b><span className="lwSense">{entry.senses.slice(0, 70)}</span>
-            <span className="lwMeta"><i className={entry.row.status === "draft" ? "draft" : "pub"}>{entry.row.status === "draft" ? "черн." : "опубл."}</i>{entry.row.kind === "term" ? "" : ` ${total(entry)}`}</span>
+            <span className="lwMeta"><i className={entry.row.status === "draft" ? "draft" : "pub"}>{entry.row.status === "draft" ? "черн." : "опубл."}</i>{entry.checked && <i className="ok" title={`проверено ${entry.checked}`}>✓</i>}{entry.row.kind === "term" ? "" : ` ${total(entry)}`}</span>
           </button></li>)}
         </ul>
         {list.length > shown && <button className="lwMore" onClick={() => setShown((value) => value + 300)}>Показать ещё ({list.length - shown})</button>}
@@ -339,12 +364,13 @@ export default function LexiconWorkbench() {
 
       <section className="lwDetail">
         {!item ? <p className="lwHint">Выберите статью слева. Здесь будут сама статья, статистика и контексты из текста.</p> : <>
-          <div className="lwTitle"><h2 dir="rtl" lang="he">{item.lemma}</h2><span className={`lwBadge ${item.row.status}`}>{item.row.status === "draft" ? "черновик" : "опубликовано"}</span></div>
+          <div className="lwTitle"><h2 dir="rtl" lang="he">{item.lemma}</h2><span className={`lwBadge ${item.row.status}`}>{item.row.status === "draft" ? "черновик" : "опубликовано"}</span><span className={`lwBadge ${item.checked ? "checked" : "unchecked"}`}>{item.checked ? `проверено ${item.checked}` : "не проверено"}</span></div>
           <p className="lwSub">{item.row.kind === "term" ? "термин" : item.row.kind === "abbr" ? "сокращение" : "слово"} · {String(item.row.payload.pos ?? "")} {item.row.payload.lang ? `· ${String(item.row.payload.lang)}` : ""} {item.row.payload.root ? `· корень ${String(item.row.payload.root)}` : ""}</p>
           <p className="lwSub">Группа: {item.group} · тематика: {item.theme} · пакет {sourceLabel(item.row.source)} · {item.row.provider || "—"} · правка {item.row.updatedAt.slice(0, 10)} · id {item.row.id}</p>
           <div className="lwActions">
             <button disabled={busy} onClick={() => setEditing(true)}>Править</button>
             {item.row.status === "draft" ? <button disabled={busy} onClick={() => void publishRows([{ kind: item.row.kind, id: item.row.id }], "publish", `Опубликовать «${item.lemma}»?`)}>Опубликовать</button> : <button disabled={busy} onClick={() => void publishRows([{ kind: item.row.kind, id: item.row.id }], "unpublish", `Вернуть «${item.lemma}» в черновики? Читатели перестанут её видеть.`)}>Вернуть в черновик</button>}
+            {item.checked ? <button disabled={busy} onClick={() => void markChecked([item], false)}>Снять отметку «проверено»</button> : <button disabled={busy} className="lwOk" onClick={() => void markChecked([item], true, undefined, true)}>Проверено, дальше</button>}
             {item.row.status === "draft" && <button disabled={busy} className="lwDanger" onClick={() => void removeDraft(item)}>Удалить черновик</button>}
           </div>
           <section className="lwBlock lwArticle">

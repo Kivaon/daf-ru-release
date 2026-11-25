@@ -299,3 +299,4 @@
 .lwCtxList{list-style:none;margin:0;padding:0}.lwCtxList li{padding:8px 0;border-bottom:1px solid #eee9de}.lwRef{font-size:12px}.lwCtxList p{margin:4px 0 0;font:19px/1.6 "Times New Roman",serif}.lwCtxList mark{background:#ffe9a8;padding:0 2px;border-radius:3px}
 .lwMore{margin:10px 0}
 @media (max-width:1100px){.lwBody{grid-template-columns:1fr}.lwNav,.lwList,.lwDetail{max-height:none}}
+.lwBadge.checked{background:#dcebf5;color:#285a7a}.lwBadge.unchecked{background:#eee9de;color:#6d7772}.lwMeta i.ok{background:#dcebf5;color:#285a7a}.lwOk{background:#285c4d!important;color:#fff!important;border-color:#285c4d!important}
