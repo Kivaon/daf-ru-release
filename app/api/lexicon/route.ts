@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { peekIsAdmin } from '../../roles';
 import { BatchError } from '../../../db/batchStore';
-import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, readLexicon, setLexiconStatus, updateLexiconEntry } from '../../../db/lexiconStore';
+import { addDraftEntries, deleteLexiconEntries, getLexiconEntry, listLexicon, listLexiconFull, readLexicon, setLexiconStatus, updateLexiconEntry } from '../../../db/lexiconStore';
 import type { LexiconKind } from '../../../db/lexiconStore';
 import { isLexicon } from '../../lexicon';
 import { isFormulaFile } from '../../formulas';
@@ -27,6 +27,11 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const user = await getChatGPTUser();
     const isAdmin = await peekIsAdmin(user);
+    // рабочее место словаря: все статьи со статусом и источником; на локальной разработке читается без входа, как черновики ниже
+    if (url.searchParams.has('workbench')) {
+      if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) await admin();
+      return Response.json({ rows: await listLexiconFull(env.DB) }, { headers: noStore });
+    }
     if (url.searchParams.has('list') || url.searchParams.has('entry')) {
       await admin();
       if (url.searchParams.has('entry')) {

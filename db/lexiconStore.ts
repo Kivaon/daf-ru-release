@@ -70,3 +70,10 @@ export async function deleteLexiconEntries(db: D1Database, kind: LexiconKind, id
   if (!ids.length) return 0;
   return (await db.prepare("DELETE FROM lexicon_entries WHERE kind=? AND status='draft' AND id IN (SELECT value FROM json_each(?))").bind(kind, JSON.stringify(ids)).run()).meta.changes;
 }
+
+export type LexiconWorkbenchRow = { kind: LexiconKind; id: string; payload: Record<string, unknown>; status: LexiconStatus; provider: string; source: string; updatedAt: string };
+/** Все статьи с источником и статусом: для рабочего места редактора словаря. */
+export async function listLexiconFull(db: D1Database): Promise<LexiconWorkbenchRow[]> {
+  const rows = (await db.prepare('SELECT kind,id,payload_json,status,provider,source,updated_at FROM lexicon_entries ORDER BY kind,rowid').all<Row & { source: string }>()).results;
+  return rows.map((row) => ({ kind: row.kind, id: row.id, payload: JSON.parse(row.payload_json) as Record<string, unknown>, status: row.status, provider: row.provider, source: row.source, updatedAt: row.updated_at }));
+}
