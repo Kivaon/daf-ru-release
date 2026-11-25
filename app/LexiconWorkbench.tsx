@@ -274,10 +274,10 @@ export default function LexiconWorkbench() {
     return [...sums].sort((a, b) => b[1] - a[1]).map(([index, count]) => ({ folder: tokensFile.tractates[index], count }));
   }, [model, item, tokensFile]);
   const formStats = useMemo(() => {
-    if (!model || !item) return [];
+    if (!model || !item || item.row.kind === "term") return [];
     const byForm = new Map<string, { n: number; prefixed: number }>();
     for (const hit of model.hits.get(item.key) ?? []) { const row = byForm.get(hit.form) ?? { n: 0, prefixed: 0 }; row.n += hit.n; if (hit.prefixed) row.prefixed += hit.n; byForm.set(hit.form, row); }
-    const own = [...new Set([item.entry.lemma, ...item.entry.forms].map(letters).filter(Boolean))];
+    const own = [...new Set([item.lemma, ...strings(item.entry.forms)].map(letters).filter(Boolean))];
     const rowsOut = own.map((form) => ({ form, n: byForm.get(form)?.n ?? 0, prefixed: byForm.get(form)?.prefixed ?? 0, shared: (model.all.get(form) ?? []).filter((other) => other !== item.entry).map((other) => other.lemma) }));
     return rowsOut.sort((a, b) => b.n - a.n);
   }, [model, item]);
