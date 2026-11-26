@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
-import { tokenLeft } from "./pdfWordOrder";
+import { abbreviationMate, tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
 import { beginningPlace, sheetLabel } from "./pdfJump";
@@ -456,7 +456,11 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     const stage = stageRef.current;
     if (!stage || !onWordClick) return;
     const box = stage.getBoundingClientRect(), scale = box.width / (stage.offsetWidth || box.width) || 1;
-    onWordClick({ word: rect.word, blockId, box: { left: box.left + rect.left * scale, top: box.top + rect.top * scale, width: rect.width * scale, height: rect.height * scale } });
+    // В текстовом слое листа кавычка сокращения теряется: «א״ר» приходит как две одиночные буквы «א» и «ר» с просветом
+    // в ширину кавычки. Две одиночные буквы вплотную в одной строке читаются как сокращение с кавычкой.
+    const mate = abbreviationMate(rect, blockId ? blocks[blockId]?.words ?? [] : []);
+    const part = mate ? { word: `${mate.first.word}"${mate.second.word}`, left: mate.second.left, width: mate.first.left + mate.first.width - mate.second.left } : { word: rect.word, left: rect.left, width: rect.width };
+    onWordClick({ word: part.word, blockId, box: { left: box.left + part.left * scale, top: box.top + rect.top * scale, width: part.width * scale, height: rect.height * scale } });
   };
   // finger: the dictionary opens only on a quick double tap (every tap is counted, also the one that selects a reply);
   // mouse: a click opens it after 250 ms unless a second click follows (a double click); Alt/Option opens at once
@@ -554,7 +558,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           <div className="jumpActions"><button className="jumpGo" onClick={() => { setJump(null); onOpenPage?.(pageKey, comment.base); }}>Перейти к {sheet}</button><button className="jumpStay" onClick={() => setJump(null)}>Остаться</button></div>
         </div>;
       })()}
-      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
+      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: rect.top + rect.height * .29, width: rect.width, height: rect.height * .88 }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
     </div>}
   </div>;
 }
