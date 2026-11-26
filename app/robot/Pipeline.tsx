@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import RobotMap, { STATES, sheetHref, stateLabel, type RefState, type RunInfo } from "./RobotMap";
+import RobotMap, { STATES, sheetHref, stateLabel, type CheckState, type RefState, type RunInfo } from "./RobotMap";
 import RobotLog, { type LogEntry } from "./RobotLog";
 import { inPerek } from "../robotPlan";
 
@@ -32,6 +32,8 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
   const [pages, setPages] = useState<Record<string, string[]>>({});
   const [states, setStates] = useState<Record<string, RefState>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [checks, setChecks] = useState<CheckState>({});
+  const [checksReady, setChecksReady] = useState(false);
   const [perek, setPerek] = useState(1);
   const [maxArticles, setMaxArticles] = useState(3);
   const [maxChars, setMaxChars] = useState(6000);
@@ -55,8 +57,8 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
 
   const reload = useCallback(async () => {
     try {
-      const data = await call<{ perakim: Perek[]; pages: Record<string, string[]>; states: Record<string, RefState>; notes: Record<string, string> }>({ action: "queue", tractate });
-      setPerakim(data.perakim); setPages(data.pages); setStates(data.states); setNotes(data.notes);
+      const data = await call<{ perakim: Perek[]; pages: Record<string, string[]>; states: Record<string, RefState>; notes: Record<string, string>; checks?: CheckState }>({ action: "queue", tractate });
+      setPerakim(data.perakim); setPages(data.pages); setStates(data.states); setNotes(data.notes); setChecks(data.checks ?? {}); setChecksReady(data.checks !== undefined);
       const wanted = pendingPerek.current; pendingPerek.current = null;
       setPerek((n) => wanted && data.perakim.some((p) => p.n === wanted) ? wanted : data.perakim.some((p) => p.n === n) ? n : data.perakim[0]?.n ?? 1);
       setManualPage((page) => page in data.pages ? page : Object.keys(data.pages).sort((a, b) => pageKey(a) - pageKey(b))[0] ?? "");
@@ -207,6 +209,15 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     }
     setSelected(new Set()); setMessage(ok(data)); await reload();
   });
+  /** Отправить выбранные статьи на проверку качества (второй ИИ): упаковка в очередь, дальше их ведёт сервер. */
+  const sendCheck = (force: boolean) => run(async () => {
+    const data = await call<{ queued: number; skipped: number; rest: number; provider: string }>({ action: "checkQueue", tractate, refs: chosen, force });
+    setSelected(new Set());
+    setMessage(`На проверку поставлено статей: ${data.queued}${data.skipped ? ` (уже проверены или идут: ${data.skipped})` : ""}${data.rest ? `; осталось ${data.rest}: выделите их и нажмите ещё раз` : ""}. Проверяет: ${data.provider}.`);
+    await reload();
+  });
+  const checkButtons = (list: string[]) => !checksReady ? null : <>{" "}<button disabled={busy} onClick={() => void sendCheck(false)} title="Второй ИИ сверит перевод с оригиналом и покажет замечания; текст статей он не меняет">Отправить на проверку</button>
+    {list.some((ref) => checks[ref]?.c === "c" || checks[ref]?.c === "y" || checks[ref]?.c === "r") && <>{" "}<button disabled={busy} onClick={() => void sendCheck(true)} title="Повторить проверку уже проверенных статей">Проверить заново</button></>}</>;
   const copySelected = () => copyNext({ action: "apply", op: "copy", refs: chosen });
   /** Сохранить ответ и (если есть) положить в буфер следующее задание. preset — следующее задание, подгруженное заранее: оно пишется в буфер синхронно в момент нажатия (так Safari разрешает), не дожидаясь сервера. Карта обновляется сразу после сохранения, а не после записи в буфер. */
   const answerFlow = (readAnswer: () => Promise<string>, preset: Copied | null = null, deferWrite = false) => {
@@ -318,7 +329,7 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     if (groups.size > 1) return <>
       <p><b>Выбраны реплики в разных состояниях.</b> Действие можно применить только к одному состоянию. Оставить только:</p>
       <p>{STATES.filter((item) => groups.has(item.key)).map((item) => <span key={item.key}><button disabled={busy} onClick={() => setSelected(new Set(groups.get(item.key)))}><i className={`rs rs-${item.key}`} /> {stateLabel(item.key === "n" ? undefined : item.key)} ({groups.get(item.key)!.length})</button>{" "}</span>)}
-        <button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
+        {chosen.every((ref) => states[ref] === "a" || states[ref] === "d") && checkButtons(chosen)}{" "}<button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
     const [[kind, refs]] = [...groups.entries()];
     const verb: Record<string, () => React.ReactNode> = {
       n: () => <><button disabled={busy} onClick={() => copySelected()}>Скопировать задание</button>{" "}<button disabled={busy} onClick={() => void apply("prepare", (d) => d.tasks ? `Создано заданий: ${d.tasks} (статей ${d.articles}). Пропущено: ${d.skipped}.` : `Новых заданий нет (пропущено ${d.skipped}).`)}>Только поставить в очередь</button></>,
@@ -332,7 +343,7 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     };
     return <>
       <p>Выбрано статей: <b>{articleCount(refs)}</b>{articleCount(refs) !== refs.length ? ` (реплик ${refs.length})` : ""}: {short(refs)} — {stateLabel(kind === "n" ? undefined : kind as RefState)}.</p>
-      <p>{verb[kind]()}{" "}{refs.length === 1 && <a href={sheetHref(tractate, refPage(refs[0]), refs[0])} target="_blank" rel="noopener">Открыть на листе</a>}{" "}<button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
+      <p>{verb[kind]()}{(kind === "a" || kind === "d") && checkButtons(refs)}{" "}{refs.length === 1 && <a href={sheetHref(tractate, refPage(refs[0]), refs[0])} target="_blank" rel="noopener">Открыть на листе</a>}{" "}<button disabled={busy} onClick={() => setSelected(new Set())}>Снять выделение</button></p></>;
   }
   return <section className="robotPipeline">
     {message && <p className="robotMessage" role="status">{message}</p>}
@@ -340,7 +351,7 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     <p className="robotHint">▶ у перека запускает: <select value={runLimit} onChange={(event) => setRunLimit(Number(event.target.value))}><option value={0}>весь перек</option><option value={3}>пробно: первые 3 задания</option><option value={10}>пробно: первые 10 заданий</option><option value={20}>пробно: первые 20 заданий</option></select>{provider && <> · провайдер: {provider.label} <button disabled={busy} onClick={() => void checkProvider()}>Проверить подключение</button></>}</p>
     {provider?.dryRun && <p className="robotSim"><b>Режим имитации.</b> Кнопка ▶ у перека запускает сервер «понарошку»: волны отправляются и принимаются, точки мигают, лог идёт, но ответы лишь проверяются и не сохраняются, а задания возвращаются в ручную очередь. Настоящий перевод включится после подключения провайдера.</p>}
     {linksNote && <p className="robotHint" role="status">{linksNote}</p>}
-    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} runs={runs} onRun={startPerek} onStop={stopPerek} busy={busy} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} />}
+    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} runs={runs} onRun={startPerek} onStop={stopPerek} busy={busy} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} checks={checks} />}
     {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
 
     <div className="robotStep" ref={card}>

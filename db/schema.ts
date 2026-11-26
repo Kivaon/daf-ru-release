@@ -111,3 +111,18 @@ export const robotLog = sqliteTable('robot_log', {
   at: text('at').notNull(), level: text('level', { enum: ['info', 'ok', 'error'] }).notNull(),
   runId: integer('run_id'), tractate: text('tractate'), perek: integer('perek'), message: text('message').notNull(),
 });
+export const articleChecks = sqliteTable('article_checks', {
+  tractate: text('tractate').notNull(), ref: text('ref').notNull(), firstRef: text('first_ref').notNull(),
+  status: text('status', { enum: ['queued', 'processing', 'done', 'failed'] }).notNull().default('queued'),
+  severity: text('severity', { enum: ['none', 'minor', 'critical'] }).notNull().default('none'),
+  issuesJson: text('issues_json').notNull().default('[]'), articleUpdatedAt: text('article_updated_at').notNull(),
+  batchId: integer('batch_id'), model: text('model'), error: text('error'), responseText: text('response_text'),
+  inputTokens: integer('input_tokens').notNull().default(0), outputTokens: integer('output_tokens').notNull().default(0),
+  createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
+}, (table) => [primaryKey({ columns: [table.tractate, table.ref] })]);
+export const checkBatches = sqliteTable('check_batches', {
+  id: integer('id').primaryKey({ autoIncrement: true }), provider: text('provider').notNull(), providerBatchId: text('provider_batch_id').notNull().default(''),
+  status: text('status').notNull().default('submitting'), tractate: text('tractate').notNull(), unitsJson: text('units_json').notNull(), requestsJson: text('requests_json').notNull(),
+  submittedAt: text('submitted_at').notNull(), checkedAt: text('checked_at'), completedAt: text('completed_at'),
+  doneCount: integer('done_count').notNull().default(0), totalCount: integer('total_count').notNull().default(0), error: text('error'),
+});

@@ -307,3 +307,26 @@
 .wordCard>.wordEntry:first-of-type>.entryHeadLine:has(.entryEdit){padding-right:84px}
 .lexSuggest{background:#285c4d!important;color:#fff!important}.entryCreate{display:block;margin-top:8px;border:1px solid #9fbad1;border-radius:7px;background:#e1ecf7;color:#17324a;padding:5px 10px;cursor:pointer;font:inherit}
 .lwModes{display:flex;gap:6px;margin-bottom:8px}.lwModes button{flex:1;border:1px solid #cfc9bb;border-radius:7px;background:#fff;padding:6px 8px;cursor:pointer;color:#285c4d}.lwModes button.on{background:#285c4d;color:#fff;border-color:#285c4d}
+
+/* проверка качества перевода: уголок клетки. Тёмно-синий — упаковано, он же мигает — идёт; после проверки: красный — критические, жёлтый — замечания, белый — чисто */
+.ck::after{content:"";position:absolute;right:0;top:0;width:7px;height:7px;border-top-right-radius:3px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.ck-k::after{background:#14306b}
+.ck-g::after{background:#14306b;animation:robotPulse 1.1s ease-in-out infinite}
+.ck-r::after{background:#d11a1a}
+.ck-y::after{background:#f2c200}
+.ck-c::after{background:#fff}
+.ck-f::after{background:repeating-linear-gradient(90deg,#14306b 0 1.5px,transparent 1.5px 3px)}
+.rs.ck-chip{background:#fff;border:2px solid currentColor;border-radius:3px;font-weight:700}
+.rs.ck-chip-r{color:#d11a1a}
+.rs.ck-chip-y{color:#a67c00}
+/* замечания проверки качества перевода на листе (редакторам) */
+.checkPanel{margin:0 0 14px;padding:10px 12px;border:1px solid #b6c4e6;border-left:4px solid #1e3a8a;border-radius:8px;background:#f1f5fd;color:#14264d;font-size:14px}
+.checkPanel.critical{border-left-color:#d11a1a}.checkPanel.minor{border-left-color:#f2c200}.checkPanel.stale{border-left-color:#999;background:#f3f2ee;border-color:#d2d0c5;color:#444}
+.checkHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.checkHead small{color:#51618a}
+.checkIssue{margin:10px 0 0;padding:9px 10px;border:1px solid #cfd8ee;border-radius:6px;background:#fff}.checkIssue.critical{border-color:#e3a3a3}.checkIssue.closed{opacity:.6}
+.checkIssueHead{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.checkIssue.critical .checkIssueHead b{color:#b31212}.checkIssue.minor .checkIssueHead b{color:#8a6a00}.checkIssueHead span,.checkIssueHead em{color:#51618a;font-size:12px}
+.checkIssue p{margin:6px 0}.checkQuote small{display:inline-block;min-width:78px;color:#51618a;font-size:11px;text-transform:uppercase;letter-spacing:.03em}.checkQuote.suggest{color:#14532d}
+.checkActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.checkActions button,.checkNav button{padding:4px 10px;border:1px solid #1e3a8a;border-radius:6px;background:#fff;color:#1e3a8a;font:inherit;font-size:13px;cursor:pointer}.checkActions button.primary{background:#1e3a8a;color:#fff}
+.checkActions button:disabled{opacity:.5;cursor:default}.checkNav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px}
+.checkHint{margin:6px 0;color:#475577;font-size:13px}.checkHint.err{color:#b31212}.checkLink{border:0;background:none;color:#1e3a8a;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:0}
+.checkRaw{margin:6px 0 0;padding:8px 10px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;border:1px solid #cfd8ee;border-radius:6px;background:#fff;font:12px/1.5 ui-monospace,Menlo,monospace;color:#14264d}

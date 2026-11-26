@@ -3,6 +3,7 @@ import {deliverUserMail} from '../db/userMail';
 // Адрес сайта для ссылок в письмах: основной домен, а не workers.dev и не адрес, с которого пришёл запрос
 const SITE_ORIGIN='https://daf-ru.com';
 import {runTick} from '../app/robotEngine';
+import {checkProviderFor,checkTick} from '../app/checkEngine';
 import {providerFor} from '../app/robotProvider';
 import {loadPageUnits} from '../app/pageUnits';
 /** Cloudflare Worker entry point for the vinext-starter template. */
@@ -62,6 +63,7 @@ const worker = {
     const origin = SITE_ORIGIN;
     const load = (tractate: string, page: string) => loadPageUnits(env.DB, tractate, page, (path) => env.ASSETS.fetch(new Request(new URL(path, origin))));
     ctx.waitUntil(deliverMail(env.DB,env,origin).catch(()=>console.error('Mail queue unavailable')));
+    ctx.waitUntil(checkTick(env.DB, { provider: checkProviderFor(env as unknown as Record<string, unknown>), load }).then(() => undefined).catch((error) => console.error('Check cron tick failed', error instanceof Error ? error.message : 'unknown')));
     ctx.waitUntil(runTick(env.DB, { provider: providerFor(env as unknown as Record<string, unknown>), load, tasksPerTick: Number(env.ROBOT_TICK_TASKS) || undefined }).then(() => undefined).catch((error) => console.error('Robot cron tick failed', error instanceof Error ? error.message : 'unknown')));
   },
 };

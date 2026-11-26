@@ -12,6 +12,8 @@ import { DEFAULT_LIMITS, linkGroups, mergeLinkGroups, perekPages, savedLinkGroup
 import { sourceIndex } from '../../sourceIndex';
 import { providerFor } from '../../robotProvider';
 import { runTick, startRun, stopRun } from '../../robotEngine';
+import { checkProviderFor, checkTick } from '../../checkEngine';
+import { checkStates, queueChecks } from '../../../db/checkStore';
 import { listLog, listRuns } from '../../../db/robotRunStore';
 import { inPerek } from '../../robotPlan';
 import { TRACTATES } from '../../talmudCatalog';
@@ -42,6 +44,14 @@ export async function POST(request: Request) {
       if (!refs.length) throw new BatchError('Черновик не найден', 404);
       if (action === 'approve') { if (!(await approveDraft(env.DB, tractate, refs))) throw new BatchError('Черновик изменился; обновите список', 409); return Response.json({ ok: true, refs }, noStore); }
       return Response.json({ ok: true, removed: await rejectDraft(env.DB, tractate, refs) }, noStore);
+    }
+    if (action === 'checkQueue') {
+      // отправить выбранные статьи на проверку качества: упаковка в очередь, дальше их ведёт Cron
+      const provider = checkProviderFor(env as unknown as Record<string, unknown>);
+      if (provider.dryRun) throw new BatchError('Для проверки нужен настоящий провайдер (сейчас включена имитация)', 409);
+      const refs = Array.isArray(input.refs) ? input.refs.filter((ref): ref is string => typeof ref === 'string' && /^\d+[ab]:\d+$/.test(ref)) : [];
+      if (!refs.length || refs.length > 1500) throw new BatchError(refs.length ? 'Выбрано слишком много реплик: не больше 1500 за раз' : 'Выберите реплики');
+      return Response.json({ ok: true, provider: provider.label, ...(await queueChecks(env.DB, tractate, refs, { force: input.force === true })) }, noStore);
     }
     if (action === 'apply') {
       // действие над выбранными репликами карты; допустимость проверяет каждая операция по фактическому состоянию
@@ -112,6 +122,7 @@ export async function POST(request: Request) {
       const provider = providerFor(env as unknown as Record<string, unknown>);
       const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
       try { await runTick(env.DB, { provider, load, tasksPerTick: Number((env as unknown as Record<string, unknown>).ROBOT_TICK_TASKS) || undefined }); } catch (error) { console.error('Robot tick failed', error instanceof Error ? error.message : 'unknown'); }
+      try { await checkTick(env.DB, { provider: checkProviderFor(env as unknown as Record<string, unknown>), load }); } catch (error) { console.error('Check tick failed', error instanceof Error ? error.message : 'unknown'); }
       const since = Number.isInteger(input.sinceLogId) ? input.sinceLogId as number : 0;
       return Response.json({ provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun }, runs: await listRuns(env.DB), log: await listLog(env.DB, since) }, noStore);
     }
@@ -147,7 +158,7 @@ export async function POST(request: Request) {
       const catalog = TRACTATES.map((t) => ({ name: t.sefaria, label: t.ru, perakim: perakimOf(t.sefaria), pages: sourceIndex.tractates[t.sefaria]?.pages ?? {} }));
       return Response.json({ found: await findNextWork(env.DB, catalog, tractate, Number.isInteger(input.perek) ? input.perek as number : 0) }, noStore);
     }
-    if (action === 'queue') return Response.json({ perakim: perakimOf(tractate), pages: sourceIndex.tractates[tractate]?.pages ?? {}, ...(await mapStates(env.DB, tractate)) }, noStore);
+    if (action === 'queue') return Response.json({ perakim: perakimOf(tractate), pages: sourceIndex.tractates[tractate]?.pages ?? {}, ...(await mapStates(env.DB, tractate)), checks: await checkStates(env.DB, tractate).catch(() => undefined) }, noStore);
     throw new BatchError('Неизвестное действие');
   } catch (error) { return failure(error); }
 }

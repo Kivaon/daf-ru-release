@@ -25,3 +25,11 @@ export async function peekIsAdmin(user:ChatGPTUser|null):Promise<boolean>{
   const row=await env.DB.prepare("SELECT role FROM users WHERE user_id = ?").bind(user.userId).first<{role:string}>();
   return row?.role==="admin";
 }
+
+/** Может ли пользователь править статьи (редактор или админ) — без записи в таблицу пользователей (для частых запросов чтения). */
+export async function peekCanEdit(user:ChatGPTUser|null):Promise<boolean>{
+  if(!user)return false;
+  if(adminEmail()&&user.email.toLowerCase()===adminEmail())return true;
+  const row=await env.DB.prepare("SELECT role FROM users WHERE user_id = ?").bind(user.userId).first<{role:string}>();
+  return row?.role==="editor"||row?.role==="admin";
+}
