@@ -1,7 +1,7 @@
 // Движок запусков перека: волны заданий уходят провайдеру пакетом, результаты принимаются теми же проверками, что и ручной ответ.
 // Вызывается по расписанию (Cron) и при открытом экране /robot; повторные вызовы безопасны (все переходы защищены условиями в базе).
 import { failTask, MAX_ATTEMPTS, requeueTask } from "../db/robotTaskStore.ts";
-import { addBatchProgress, claimedInBatch, claimForBatch, closeBatch, lockForSettle, unlockSettle, createRun, finishBatch, inFlightBatches, logEvent, markBatchSubmitted, nextWaveTasks, openRuns, reserveBatch, runById, runInFlight, runTaskCount, setRunStatus, taskById, updateBatchProgress, type BatchRow, type RunRow } from "../db/robotRunStore.ts";
+import { addBatchProgress, claimedInBatch, claimForBatch, closeBatch, lockForSettle, unlockSettle, createRun, finishBatch, inFlightBatches, logEvent, RUN_BATCHES, markBatchSubmitted, nextWaveTasks, openRuns, reserveBatch, runById, runInFlight, runTaskCount, setRunStatus, taskById, updateBatchProgress, type BatchRow, type RunRow } from "../db/robotRunStore.ts";
 import { readRobotResponse } from "./robotModel.ts";
 import { parseModelResponse } from "./parseModelResponse.ts";
 import { pageOfRef } from "./robotPlan.ts";
@@ -127,7 +127,7 @@ export async function runTick(db: D1Database, ctx: { provider: BatchProvider; lo
     if (run.status === "stopping") { if (inflight === 0) { await setRunStatus(db, run.id, "stopped", now); await logEvent(db, "info", "Запуск остановлен", where, now); summary.finished++; } continue; }
     const counts = await runTaskCount(db, run.id);
     if (counts.remaining === 0 && inflight === 0) { await setRunStatus(db, run.id, "done", now); await logEvent(db, "ok", `Запуск завершён: перек ${run.perek}`, where, now); summary.finished++; continue; }
-    if (inflight > 0 || counts.waiting === 0 || spent) continue;
+    if (inflight >= RUN_BATCHES || counts.waiting === 0 || spent) continue;
     const tasks = await nextWaveTasks(db, run.id, run.waveSize);
     if (!tasks.length) continue;
     const requests = tasks.map((task) => ({ id: `task-${task.id}`, prompt: task.taskText }));

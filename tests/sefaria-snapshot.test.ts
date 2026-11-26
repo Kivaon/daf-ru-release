@@ -73,3 +73,12 @@ test("снимок комментариев: чужой формат отвер�
   assert.equal(await fetchCommentSnapshot("Bekhorot", "2a", (async () => { throw new Error("x"); }) as typeof fetch), null);
   assert.equal(commentsPath("Bava Kamma", "3b"), "/comments/Bava_Kamma/3b.json");
 });
+
+test("пустой комментарий из снимка ('[]') не превращается в текст «[]»", () => {
+  const snapshot = { v: 1, recs: [
+    { c: "T" as const, r: "Tosafot on Berakhot 11b:10:2", a: "Berakhot 11b:10", h: "[]" },
+    { c: "T" as const, r: "Tosafot on Berakhot 11b:10:1", a: "Berakhot 11b:10", h: "דיבור – текст" },
+  ] };
+  const result = sourceComments(linksFromCommentSnapshot(snapshot as never), "Berakhot", ["11b:10"]);
+  assert.deepEqual(result.map((item) => item.ref), ["Tosafot on Berakhot 11b:10:1"]);
+});

@@ -21,6 +21,8 @@
     "ROBOT_OPENAI_MODEL": "gpt-6.2-sol",
     "CF_ACCESS_AUD": "2101a805a59d40cf1a13880d7be27f5cbaef35836c38a5dff755bcf9de2bf7d4"
   },
+  "workers_dev": false,
+  "preview_urls": false,
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true }
 }

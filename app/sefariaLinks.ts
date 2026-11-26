@@ -47,6 +47,10 @@ export function sourceComments(links: unknown, tractate: string, refs: string[])
     const commentator = (link.collectiveTitle as {en?: string})?.en;
     if (commentator !== 'Rashi' && commentator !== 'Tosafot') return [];
     const text = sourceText(link.he), ref = sourceText(link.ref || link.sourceRef), anchor = String(link.anchorRef || '');
+    // Sefaria сама отдаёт пустой еврейский текст (he: []): в источнике отрывок пуст, переводить и показывать нечего.
+    // Это известный пробел данных, а не неполный ответ; пустая строка и отсутствие he по-прежнему ошибка.
+    const knownEmpty = !text && ref && Array.isArray(link.he) && link.he.every((part) => sourceText(part) === '');
+    if (knownEmpty) return [];
     if (!text || !ref) throw new Error('Sefaria не вернула полный текст комментария ' + ref);
     if (!anchor.startsWith(tractate + ' ') || !anchor.slice(tractate.length + 1).match(anchorPattern)) {
       throw new Error('Не удалось определить привязку комментария Sefaria: ' + ref);

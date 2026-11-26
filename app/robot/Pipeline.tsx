@@ -20,7 +20,7 @@ const pageKey = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith
 
 /** Робот: карта, общее «Задание» (из очереди перека или вручную по стороне), общий «Ответ». Одобрение черновиков — на листе или кнопкой стороны. */
 const WAVE = 10; // заданий в одной волне запуска перека
-export default function Pipeline({ tractate, onTractate, labels = {} }: { tractate: string; onTractate: (name: string) => void; labels?: Record<string, string> }) {
+export default function Pipeline({ tractate, onTractate, labels = {}, initialPerek }: { tractate: string; onTractate: (name: string) => void; labels?: Record<string, string>; initialPerek?: number }) {
   const [perakim, setPerakim] = useState<Perek[]>([]);
   const [runs, setRuns] = useState<RunInfo[]>([]);
   const [provider, setProvider] = useState<{ name: string; label: string; dryRun: boolean } | null>(null);
@@ -49,7 +49,7 @@ export default function Pipeline({ tractate, onTractate, labels = {} }: { tracta
   const [linksByPerek, setLinksByPerek] = useState<Record<number, string[][]>>({});
   const [linksNote, setLinksNote] = useState("");
   const card = useRef<HTMLDivElement>(null);
-  const pendingPerek = useRef<number | null>(null); // перек, на который перейти после смены трактата
+  const pendingPerek = useRef<number | null>(initialPerek ?? null); // перек, на который перейти после смены трактата
   const [jump, setJump] = useState<"loading" | "none" | { tractate: string; label: string; perek: Perek }>("none");
   const shown = custom ?? queueTask;
 

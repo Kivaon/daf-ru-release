@@ -91,7 +91,7 @@ export function isCommentSnapshot(value: unknown): value is CommentSnapshot {
 
 /** Записи снимка в виде, который понимает sourceComments. */
 export function linksFromCommentSnapshot(snapshot: CommentSnapshot) {
-  return snapshot.recs.map((rec) => ({ collectiveTitle: { en: rec.c === "R" ? "Rashi" : "Tosafot" }, ref: rec.r, anchorRef: rec.a, he: rec.h }));
+  return snapshot.recs.map((rec) => ({ collectiveTitle: { en: rec.c === "R" ? "Rashi" : "Tosafot" }, ref: rec.r, anchorRef: rec.a, he: rec.h === "[]" ? [] : rec.h })); // пустой текст в снимке записан как "[]": это пустой комментарий Sefaria, а не текст «[]»
 }
 
 export async function fetchCommentSnapshot(sefaria: string, key: string, fetcher: typeof fetch = fetch, timeoutMs = 4000): Promise<CommentSnapshot | null> {

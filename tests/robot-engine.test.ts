@@ -44,10 +44,11 @@ test("волны: отправка, ожидание, приём (имитаци
   assert.deepEqual(await runTick(db, { provider, load, now: T0 }), { submitted: 1, completed: 0, finished: 0 });
   let states = (await mapStates(db, "Arakhin")).states;
   assert.deepEqual([states["3a:1"], states["3a:4"], states["3a:5"]], ["w", "w", "p"]); // первая волна мигает (w), остальные ждут (p)
-  assert.deepEqual(await runTick(db, { provider, load, now: at(30) }), { submitted: 0, completed: 0, finished: 0 }); // ещё обрабатывается
-  assert.equal((await listRuns(db, ""))[0].inFlight, 2);
+  assert.deepEqual(await runTick(db, { provider, load, now: at(30) }), { submitted: 1, completed: 0, finished: 0 }); // первая ещё обрабатывается: медленный пакет не держит вторую волну
+  assert.equal((await listRuns(db, ""))[0].inFlight, 4);
+  assert.deepEqual(await runTick(db, { provider, load, now: at(40) }), { submitted: 0, completed: 0, finished: 0 }); // на запуск не больше двух пакетов
   // идём по времени: волны одна за другой
-  let total = { submitted: 1, completed: 0, finished: 0 };
+  let total = { submitted: 2, completed: 0, finished: 0 };
   for (let sec = 61; sec <= 61 * 8; sec += 61) { const r = await runTick(db, { provider, load, now: at(sec) }); total = { submitted: total.submitted + r.submitted, completed: total.completed + r.completed, finished: total.finished + r.finished }; }
   assert.deepEqual(total, { submitted: 3, completed: 3, finished: 1 });
   const run = (await listRuns(db, ""))[0];

@@ -1,6 +1,7 @@
 // Запуски перека на сервере: волны заданий, пакеты у провайдера, журнал для экрана /robot.
 import { refKey, MAX_ATTEMPTS, type TaskRow } from './robotTaskStore.ts';
 export const MAX_BATCHES = 3; // одновременно в обработке у провайдера
+export const RUN_BATCHES = 2; // из них на один запуск: медленный пакет не держит остальные
 export const DEFAULT_WAVE = 10;
 export { MAX_ATTEMPTS };
 
@@ -57,12 +58,12 @@ export async function setRunStatus(db: D1Database, id: number, status: RunRow['s
 export async function inFlightBatches(db: D1Database): Promise<BatchRow[]> {
   return (await db.prepare("SELECT * FROM robot_batches WHERE status IN ('submitting','submitted','processing') ORDER BY id").all<RawBatch>()).results.map(readBatch);
 }
-/** Резервирует пакет для запуска: не больше одного пакета на запуск и не больше MAX_BATCHES всего. null — нельзя. */
+/** Резервирует пакет для запуска: не больше RUN_BATCHES пакетов на запуск и не больше MAX_BATCHES всего. null — нельзя. */
 export async function reserveBatch(db: D1Database, run: RunRow, taskIds: number[], requests: { id: string; prompt: string }[], now = new Date().toISOString()): Promise<number | null> {
   const result = await db.prepare(`INSERT INTO robot_batches (run_id,provider,provider_batch_id,status,task_ids_json,requests_json,submitted_at,total_count)
-    SELECT ?,?,'','submitting',?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM robot_batches WHERE run_id=? AND status IN ('submitting','submitted','processing'))
+    SELECT ?,?,'','submitting',?,?,?,? WHERE (SELECT COUNT(*) FROM robot_batches WHERE run_id=? AND status IN ('submitting','submitted','processing'))<?
     AND (SELECT COUNT(*) FROM robot_batches WHERE status IN ('submitting','submitted','processing'))<?`)
-    .bind(run.id, run.provider, JSON.stringify(taskIds), JSON.stringify(requests), now, taskIds.length, run.id, MAX_BATCHES).run();
+    .bind(run.id, run.provider, JSON.stringify(taskIds), JSON.stringify(requests), now, taskIds.length, run.id, RUN_BATCHES, MAX_BATCHES).run();
   if (result.meta.changes !== 1) return null;
   return (await db.prepare('SELECT MAX(id) AS id FROM robot_batches').first<{ id: number }>())!.id;
 }

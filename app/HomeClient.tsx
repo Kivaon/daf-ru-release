@@ -226,7 +226,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   useEffect(() => {
     try {
       const target=editorLocation(window.location.search);
-      if(target){setTractateTitle(target.tractate);setDaf(target.daf);setSide(target.side);setSelectedBlock(`${target.page}:1`);if(target.prepare)setPrepareTarget(`${target.tractate}|${target.page}`);}
+      if(target){setTractateTitle(target.tractate);setDaf(target.daf);setSide(target.side);const wantedRef=new URLSearchParams(window.location.search).get("ref");const startRef=wantedRef&&wantedRef.startsWith(`${target.page}:`)&&/^\d+[ab]:\d+$/.test(wantedRef)?wantedRef:`${target.page}:1`;pendingBlock.current=startRef;setSelectedBlock(startRef);if(target.prepare)setPrepareTarget(`${target.tractate}|${target.page}`);}
       const saved = target?null:JSON.parse(localStorage.getItem(POSITION_KEY) || "null");
       if (saved && TRACTATES.some((item) => item.sefaria === saved.tractate)) {
         const item = tractateBySefaria(saved.tractate);

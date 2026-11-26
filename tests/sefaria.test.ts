@@ -25,6 +25,9 @@ test('ranges retain every associated ref across page boundaries and to end of la
  const link={collectiveTitle:{en:'Rashi'},ref:'Rashi on Nazir 31b:12:1',anchorRef:'Nazir 31b:12-32a:3',he:['начало','продолжение']};
  const result=sourceComments([link,link],'Nazir',['31b:12','32a:1','32a:3']);assert.equal(result.length,3);assert.ok(result.every(c=>c.text==='начало продолжение'));
  assert.throws(()=>sourceComments([{...link,anchorRef:'unknown'}],'Nazir',['32a:1']));
+ // пустой комментарий в самой Sefaria (he: []) пропускается, а отсутствие he — всё ещё ошибка
+ assert.deepEqual(sourceComments([{...link,he:[],text:[]}],'Nazir',['32a:1']),[]);
+ assert.throws(()=>sourceComments([{...link,he:undefined}],'Nazir',['32a:1']));
  assert.throws(()=>sourceComments([{...link,he:''}],'Nazir',['32a:1']));
  assert.throws(()=>sourceComments({error:'unavailable'},'Nazir',['32a:1']));
 });
