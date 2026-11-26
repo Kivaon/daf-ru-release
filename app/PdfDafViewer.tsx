@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
-import { abbreviationMate, LETTER_BOTTOM, LETTER_TOP, letterBand, tokenLeft } from "./pdfWordOrder";
+import { abbreviationMate, LETTER_BOTTOM, LETTER_TOP, letterBand, mergeSplitWords, tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
 import { beginningPlace, sheetLabel } from "./pdfJump";
@@ -65,10 +65,19 @@ function lineRects(words: WordRect[]) {
 }
 
 function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlineWords: WordRect[] = []) {
-  const sourceChars: Array<{ char: string; segment: number }> = [];
+  const sourceChars: Array<{ char: string; segment: number; word: number }> = [];
+  const sourceWords: Array<{ raw: string; norm: string }> = [];
   segments.forEach((segment, segmentIndex) => {
     if (isClosingFormula(segment.text)) return; // заголовок «הדרן עלך …» отдаётся реплике напрямую, см. ниже
-    editionWords(segment.text).forEach((word) => Array.from(word).forEach((char) => sourceChars.push({ char, segment: segmentIndex })));
+    // слово Sefaria с кавычкой сокращения (без огласовок и значков): для склейки разорванных слов листа
+    segment.text.split(/\s+/).forEach((raw) => {
+      const expanded = editionWords(raw);
+      const clean = raw.normalize("NFD").replace(/[\u0591-\u05C7]/g, "").replace(/[^א-ת"״'׳]/g, "");
+      expanded.forEach((word) => {
+        const index = sourceWords.push({ raw: expanded.length > 1 ? word : clean, norm: word }) - 1;
+        Array.from(word).forEach((char) => sourceChars.push({ char, segment: segmentIndex, word: index }));
+      });
+    });
   });
   const pdfChars: Array<{ char: string; word: number }> = [];
   pdfWords.forEach((word, wordIndex) => Array.from(normalizeHebrew(word.word)).forEach((char) => pdfChars.push({ char, word: wordIndex })));
@@ -88,6 +97,7 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlin
   let end = 0;
   for (let j = 1; j <= n; j++) if (costs[m * width + j] < costs[m * width + end]) end = j;
   const matchedWords = segments.map(() => new Set<number>());
+  const sourceMatches = new Map<number, Set<number>>();
   const exact = segments.map(() => 0);
   const totals = segments.map(() => 0);
   sourceChars.forEach(({ segment }) => totals[segment]++);
@@ -97,6 +107,7 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlin
     if (direction === 0 && j > 0) {
       const source = sourceChars[i - 1], pdf = pdfChars[j - 1];
       matchedWords[source.segment].add(pdf.word);
+      (sourceMatches.get(source.word) ?? sourceMatches.set(source.word, new Set()).get(source.word)!).add(pdf.word);
       if (source.char === pdf.char) exact[source.segment]++;
       i--; j--;
     } else if (direction === 1 || j === 0) i--;
@@ -114,6 +125,8 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlin
   if (overallRatio < .45) {
     throw new Error(`Сверка текста Гемары: совпало только ${Math.round(overallRatio * 100)}% (${exactCharacters} из ${totalCharacters} букв). Вероятно, PDF не соответствует выбранному листу`);
   }
+  const splitWords = mergeSplitWords(pdfWords, sourceMatches, sourceWords);
+  const emitted = new Set<WordRect>();
   const blocks: Record<string, LocatedBlock> = {};
   const warnings: string[] = [];
   let previousEnd = -1;
@@ -133,7 +146,11 @@ function alignSefariaToPdf(pdfWords: WordRect[], segments: DafSegment[], headlin
     if (!matched.length) { warnings.push(`${segment.id}: граница проходит внутри того же печатного слова, отдельная область не создана`); return; }
     const first = matched[0], last = matched.at(-1)!;
     previousEnd = last;
-    const words = pdfWords.slice(first, last + 1);
+    const words = pdfWords.slice(first, last + 1).flatMap((word, offset) => {
+      const joined = splitWords.get(first + offset);
+      if (!joined) return [word];
+      return emitted.has(joined) ? [] : (emitted.add(joined), [joined]);
+    });
     const lines = lineRects(words);
     blocks[segment.id] = { words, lines };
   });
