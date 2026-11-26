@@ -307,3 +307,21 @@
 .wordCard>.wordEntry:first-of-type>.entryHeadLine:has(.entryEdit){padding-right:84px}
 .lexSuggest{background:#285c4d!important;color:#fff!important}.entryCreate{display:block;margin-top:8px;border:1px solid #9fbad1;border-radius:7px;background:#e1ecf7;color:#17324a;padding:5px 10px;cursor:pointer;font:inherit}
 .lwModes{display:flex;gap:6px;margin-bottom:8px}.lwModes button{flex:1;border:1px solid #cfc9bb;border-radius:7px;background:#fff;padding:6px 8px;cursor:pointer;color:#285c4d}.lwModes button.on{background:#285c4d;color:#fff;border-color:#285c4d}
+
+/* окно «Новое на сайте!» и кнопка «Новое!» в шапке */
+.whatsNewButton{flex:0 0 auto;height:30px;padding:0 11px;border:1px solid #f0c24b;border-radius:15px;background:#f0c24b;color:#153d35;font:700 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.whatsNewButton:hover,.whatsNewButton:focus-visible{background:#f7d675}
+.whatsNew{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:#fbf9f3;color:#1f2d27;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.whatsNew::backdrop{background:rgba(20,30,25,.55)}
+.whatsNewBody{padding:22px 24px;overflow:auto;max-height:calc(100vh - 32px);box-sizing:border-box}
+.whatsNewBody h2{margin:0 0 14px;font:700 24px Georgia,serif}
+.whatsNewBody h3{margin:14px 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
+.whatsNewBody p{margin:0 0 8px;line-height:1.45;font-size:15px}
+.whatsNewNumber{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#d64528;color:#fff;font:700 13px/1 system-ui}
+.whatsNewFigure{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #d8d2c4;border-radius:10px;background:#f1ede3;margin:6px 0 4px;font-size:14px}
+.whatsNewWord{font-size:26px;padding:2px 8px;border-radius:6px;background:rgba(240,194,75,.45);outline:3px solid #d64528;outline-offset:2px}
+.whatsNewGesture{color:#7a3b2a;font-weight:600;text-align:right}
+.whatsNewTitleMock{font:700 22px Georgia,serif}.whatsNewTitleMock b{color:#a8743a;font-size:17px;margin-left:4px}
+.whatsNewViewMock{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border:1px solid #b9b3a3;border-radius:9px;background:#fbf9f3;color:#2d5a4c;font-weight:600;outline:3px solid #d64528;outline-offset:3px}
+.whatsNewClose{margin-top:12px;padding:10px 24px;border:0;border-radius:10px;background:#1f4a3a;color:#fff;font:600 15px system-ui;cursor:pointer}
+@media (max-width:640px){.whatsNewButton{height:28px;padding:0 9px;font-size:12px}.whatsNewBody{padding:18px 16px}.whatsNewFigure{flex-wrap:wrap}}
