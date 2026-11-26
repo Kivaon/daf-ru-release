@@ -15,6 +15,39 @@ function markSeen() {
 
 const SLIDERS = <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>;
 
+
+/** Курсор над словом и кольцо вокруг него; координаты в процентах картинки. */
+function WordPointer({ left, top, width, height }: { left: number; top: number; width: number; height: number }) {
+  return (
+    <>
+      <span className="whatsNewRing" style={{ left: `${left - width / 2}%`, top: `${top - height / 2}%`, width: `${width}%`, height: `${height}%` }} />
+      <svg className="whatsNewCursor" style={{ left: `${left}%`, top: `${top}%` }} width="26" height="30" viewBox="0 0 26 30" aria-hidden="true">
+        <path d="M2 2v22l6-5.5 4.4 9.5 4-1.9-4.3-9.2H21z" fill="#fff" stroke="#1b1b1b" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+    </>
+  );
+}
+
+/** Трекпад, по которому щёлкают двумя пальцами. */
+function TrackpadAnimation() {
+  return (
+    <div className="whatsNewGestureBox">
+      <div className="whatsNewPad"><span className="whatsNewFinger f1" /><span className="whatsNewFinger f2" /></div>
+      <div><b>Клик двумя пальцами</b><small>или правая кнопка мыши</small></div>
+    </div>
+  );
+}
+
+/** Палец, который дважды касается экрана. */
+function TapAnimation() {
+  return (
+    <div className="whatsNewGestureBox">
+      <div className="whatsNewPad whatsNewScreen"><span className="whatsNewFinger tap" /></div>
+      <div><b>Двойной тап</b><small>два быстрых касания по слову</small></div>
+    </div>
+  );
+}
+
 export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [touch, setTouch] = useState(false);
@@ -22,7 +55,7 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
+    if (open && !element.open) { element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
     if (!open && element.open) element.close();
   }, [open]);
   const close = () => { markSeen(); onClose(); };
@@ -33,11 +66,26 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
         <section>
           <h3><span className="whatsNewNumber">1</span> Словарь</h3>
           <p>{touch
-            ? "Нажмите на нужное слово два раза подряд (двойной тап): откроется карточка слова."
-            : "Наведите на нужное слово и нажмите правой кнопкой мыши или кликните двумя пальцами по трекпаду: откроется карточка слова."}</p>
-          <div className="whatsNewFigure" aria-hidden="true">
-            <span className="whatsNewWord" lang="he" dir="rtl">מִילָה</span>
-            <span className="whatsNewGesture">{touch ? "двойной тап по слову" : "правая кнопка или два пальца"}</span>
+            ? "Нажмите на нужное слово два раза подряд (двойной тап): откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."
+            : "Наведите на нужное слово и нажмите правой кнопкой мыши или кликните двумя пальцами по трекпаду: откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."}</p>
+          <div className="whatsNewDemo" aria-hidden="true">
+            <div className="whatsNewShots">
+              <figure>
+                <div className="whatsNewShot">
+                  <img src="/whatsnew/sheet.jpg" alt="" width="924" height="215" />
+                  <WordPointer left={64} top={39} width={7} height={14} />
+                </div>
+                <figcaption>На листе (PDF)</figcaption>
+              </figure>
+              <figure>
+                <div className="whatsNewShot">
+                  <img src="/whatsnew/article.png" alt="" width="760" height="215" />
+                  <WordPointer left={76} top={19} width={12} height={17} />
+                </div>
+                <figcaption>В тексте статьи</figcaption>
+              </figure>
+            </div>
+            {touch ? <TapAnimation /> : <TrackpadAnimation />}
           </div>
         </section>
         <section>
