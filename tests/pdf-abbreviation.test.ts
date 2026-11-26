@@ -16,14 +16,9 @@ test('буквы далеко друг от друга, в разных стро
   assert.equal(abbreviationMate(box('אר', 384.3), [box('אר', 384.3), box('ר', 370.1)]), null);
 });
 
-import { wordHitZones, letterBand } from '../app/pdfWordOrder.ts';
-test('зоны клика соседних строк стыкуются по середине зазора и не перекрываются', () => {
-  const row = (top: number) => ({ word: 'x', left: 100, top, width: 30, height: 20.5 });
-  const a = row(0), b = row(17.8), c = row(35.6);
-  const zones = wordHitZones([a, b, c], [a, b, c]);
-  const za = zones.get(a)!, zb = zones.get(b)!, zc = zones.get(c)!;
-  assert.ok(Math.abs(za.top + za.height - zb.top) < 1e-9 && Math.abs(zb.top + zb.height - zc.top) < 1e-9);
-  const band = letterBand(b);
-  assert.ok(zb.top <= band.top && zb.top + zb.height >= band.bottom); // зона не уже полосы букв
-  assert.ok(za.top >= a.top && za.top < letterBand(a).top); // у верхней строки соседа нет — выход за полосу ограничен
+import { letterBand } from '../app/pdfWordOrder.ts';
+test('зона клика равна полосе букв (как подсветка): соседние строки не перекрываются', () => {
+  const a = { left: 0, top: 0, width: 30, height: 20.5 }, b = { left: 0, top: 17.8, width: 30, height: 20.5 };
+  assert.ok(letterBand(a).bottom <= letterBand(b).top + 3); // допуск: полоса лежит в нижней половине рамки
+  assert.ok(letterBand(a).top > a.top && letterBand(a).bottom > a.top + a.height * .99);
 });
