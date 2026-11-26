@@ -131,6 +131,10 @@ function WordArticle({ entry, others, hit, card, plain, headForm, admin }: { ent
   const link = note && !direct ? <MoreLink open={open} onToggle={() => setOpen(!open)} /> : null;
   // ссылка — в конце последней видимой строки: «в этом месте», иначе последний пример, иначе перевод
   const onHere = Boolean(here), onList = !onHere && more.length > 0, onMain = !onHere && !onList;
+  // значения с номером («1. …», «2. …») — отдельные блоки: номерная строка жирным, строки до следующего номера — её примеры
+  const numbered = entry.ru.some((line, index) => index > 0 && /^\d+\.\s/.test(line));
+  const blocks: { head: string; items: string[] }[] = [];
+  if (numbered) for (const line of entry.ru) { if (/^\d+\.\s/.test(line) || blocks.length === 0) blocks.push({ head: line, items: [] }); else blocks[blocks.length - 1].items.push(line); }
   return <section className="wordEntry">
     <p className="entryHeadLine">
       <b className="entryWord" lang="he" dir="rtl">{headForm}</b>
@@ -141,8 +145,16 @@ function WordArticle({ entry, others, hit, card, plain, headForm, admin }: { ent
     </p>
     {parsed && <p className="entryParse entryParts" dir="ltr">{parsed.map((part, index) => <Fragment key={index}>{index > 0 && <span className="entryPlus">-</span>}<span lang="he" dir="rtl">{part}</span></Fragment>)}</p>}
     {inflected && <p className="entryParse">форма от <span lang="he" dir="rtl">{entry.lemma}</span></p>}
-    {main && <p className="wordMain">{main}{onMain && link}</p>}
-    {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
+    {numbered ? blocks.map((block, blockIndex) => {
+      const last = blockIndex === blocks.length - 1;
+      return <Fragment key={block.head}>
+        <p className="wordMain wordSense">{block.head}{onMain && last && block.items.length === 0 && link}</p>
+        {block.items.length > 0 && <ul className="exList">{block.items.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && last && index === block.items.length - 1 && link}</li>)}</ul>}
+      </Fragment>;
+    }) : <>
+      {main && <p className="wordMain">{main}{onMain && link}</p>}
+      {more.length > 0 && <ul className="exList">{more.map((meaning, index) => <li key={meaning}><Rich text={meaning} />{onList && index === more.length - 1 && link}</li>)}</ul>}
+    </>}
     {here && <p className="wordHere"><small>В этом месте:</small> <Rich text={here} />{onHere && link}</p>}
     {note && (open || direct) && <p className="wordNote"><Rich text={note} /></p>}
     {abbrs.length > 0 && <div className="omoList">{abbrs.slice(0, 3).map((other) => <p key={other.id} className="omoLine"><b lang="he" dir="rtl">{other.lemma}</b><i> сокращение</i></p>)}</div>}
