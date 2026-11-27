@@ -16,12 +16,19 @@ function markSeen() {
 const SLIDERS = <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>;
 
 
-/** Курсор над словом и кольцо вокруг него; координаты в процентах картинки. */
-function WordPointer({ left, top, width, height }: { left: number; top: number; width: number; height: number }) {
+type Card = { word: string; pos: string; root: string; from: string; meaning: string };
+
+/** Одна сцена: курсор наезжает на слово, тап, появляется словарная карточка. Весь цикл (12 с) общий для обеих сцен. */
+function Scene({ n, left, top, width, height, card, cardLeft, cardTop }: { n: 1 | 2; left: number; top: number; width: number; height: number; card: Card; cardLeft: number; cardTop: number }) {
   return (
     <>
-      <span className="whatsNewRing" style={{ left: `${left - width / 2}%`, top: `${top - height / 2}%`, width: `${width}%`, height: `${height}%` }} />
-      <svg className="whatsNewCursor" style={{ left: `${left}%`, top: `${top}%` }} width="26" height="30" viewBox="0 0 26 30" aria-hidden="true">
+      <span className={`whatsNewRing s${n}`} style={{ left: `${left - width / 2}%`, top: `${top - height / 2}%`, width: `${width}%`, height: `${height}%` }} />
+      <div className={`whatsNewCard s${n}`} style={{ left: `${cardLeft}%`, top: `${cardTop}%` }}>
+        <div className="wcHead"><span className="wcWord" lang="he" dir="rtl">{card.word}</span><span className="wcPos">{card.pos}</span><span className="wcRoot" lang="he" dir="rtl">{card.root}</span></div>
+        <div className="wcLine">форма от <b lang="he" dir="rtl">{card.from}</b></div>
+        <div className="wcMeaning">{card.meaning}</div>
+      </div>
+      <svg className={`whatsNewCursor s${n}`} style={{ left: `${left}%`, top: `${top}%` }} width="26" height="30" viewBox="0 0 26 30" aria-hidden="true">
         <path d="M2 2v22l6-5.5 4.4 9.5 4-1.9-4.3-9.2H21z" fill="#fff" stroke="#1b1b1b" strokeWidth="2" strokeLinejoin="round" />
       </svg>
     </>
@@ -73,14 +80,14 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
               <figure>
                 <div className="whatsNewShot">
                   <img src="/whatsnew/sheet.jpg" alt="" width="924" height="215" />
-                  <WordPointer left={57.5} top={44.7} width={10} height={13} />
+                  <Scene n={1} left={57.5} top={44.7} width={10} height={13} cardLeft={12} cardTop={58} card={{ word: "הַכֵּלִים", pos: "сущ. · иврит", root: "כ־ל־י", from: "כלים", meaning: "сосуды; предметы; одежда (мн. от כלי)" }} />
                 </div>
                 <figcaption>На листе (PDF)</figcaption>
               </figure>
               <figure>
                 <div className="whatsNewShot">
                   <img src="/whatsnew/article.png" alt="" width="760" height="215" />
-                  <WordPointer left={74} top={26} width={14} height={22} />
+                  <Scene n={2} left={74} top={26} width={14} height={22} cardLeft={8} cardTop={46} card={{ word: "לְמַעֲשֵׂר", pos: "сущ. · иврит", root: "ע־ש־ר", from: "מעשר", meaning: "десятина (отделяемая часть урожая)" }} />
                 </div>
                 <figcaption>В тексте статьи</figcaption>
               </figure>
