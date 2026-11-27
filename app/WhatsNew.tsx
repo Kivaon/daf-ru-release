@@ -73,14 +73,14 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
               <figure>
                 <div className="whatsNewShot">
                   <img src="/whatsnew/sheet.jpg" alt="" width="924" height="215" />
-                  <WordPointer left={64} top={39} width={7} height={14} />
+                  <WordPointer left={57.5} top={44.7} width={10} height={13} />
                 </div>
                 <figcaption>На листе (PDF)</figcaption>
               </figure>
               <figure>
                 <div className="whatsNewShot">
                   <img src="/whatsnew/article.png" alt="" width="760" height="215" />
-                  <WordPointer left={76} top={19} width={12} height={17} />
+                  <WordPointer left={74} top={26} width={14} height={22} />
                 </div>
                 <figcaption>В тексте статьи</figcaption>
               </figure>
