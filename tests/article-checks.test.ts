@@ -54,6 +54,7 @@ test("ответ проверяющего: замечания разбирают
 test("задание проверки: оригинал и наша статья, формат ответа", () => {
   const prompt = buildCheckPrompt(unitOf("2a:1"), [{ ref: "2a:1", title: "Заглавие", translation: "глухой от рождения", explanation: "Объяснение", unit_ref: null, parts_json: "[]", rashi_json: JSON.stringify([{ ref: "Rashi/2a:1", translation: "Т", explanation: "О" }]), tosafot_json: "[]", updated_at: "x" }]);
   assert.match(prompt, /חרש בידי שמים/); assert.match(prompt, /глухой от рождения/); assert.match(prompt, /"verdict"/); assert.match(prompt, /Раши/);
+  assert.match(prompt, /«а-», а не «ха-»/);
 });
 
 test("очередь: проверяются только существующие статьи; повторно и идущие — пропускаются", async () => {
