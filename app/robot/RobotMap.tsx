@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { inPerek, pageOfRef, type Perek } from "../robotPlan";
 
 export type RefState = "a" | "d" | "q" | "w" | "e" | "p";
-export type RunInfo = { id: number; tractate: string; perek: number; status: "active" | "stopping" | "done" | "stopped"; totalTasks: number; remaining: number; inFlight: number; okTasks: number; failedTasks: number };
+export type RunInfo = { id: number; tractate: string; perek: number; status: "active" | "stopping" | "queued" | "done" | "stopped"; totalTasks: number; remaining: number; inFlight: number; okTasks: number; failedTasks: number };
 export const STATES: { key: RefState | "n"; label: string }[] = [
   { key: "n", label: "не подготовлено" }, { key: "q", label: "задание готово" }, { key: "p", label: "ждёт отправки (сервер)" }, { key: "w", label: "обрабатывается (мигает)" },
   { key: "e", label: "ошибка" }, { key: "d", label: "черновик — ждёт вашего решения" }, { key: "a", label: "утверждено" },
@@ -23,7 +23,7 @@ const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(li
 
 const chain = <svg className="chain" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="9" height="5" rx="2.5" /><rect x="5.5" y="9" width="9" height="5" rx="2.5" /></svg>;
 /** Карта: перек → стороны → реплики. Одно нажатие выделяет реплику (Shift — диапазон), двойное открывает лист в отдельном окне. */
-export default function RobotMap({ tractate, perakim, pages, states, notes, perek, onPerek, highlight = [], selected, onSelect, links = [], runs = [], onRun, onStop, busy = false, checks = {} }: {
+export default function RobotMap({ tractate, perakim, pages, states, notes, perek, onPerek, highlight = [], selected, onSelect, links = [], runs = [], onRun, onStop, busy = false, checks = {}, picks, onPick }: {
   tractate: string; perakim: Perek[]; pages: Record<string, string[]>; states: Record<string, RefState>; notes: Record<string, string>; perek: number; onPerek: (n: number) => void;
   highlight?: string[]; selected: Set<string>; onSelect: (next: Set<string>) => void;
   /** Фразы на двух листах: группы реплик, которые выделяются и переводятся вместе. */
@@ -32,6 +32,8 @@ export default function RobotMap({ tractate, perakim, pages, states, notes, pere
   runs?: RunInfo[]; onRun?: (p: Perek) => void; onStop?: (runId: number) => void; busy?: boolean;
   /** Проверка качества перевода по репликам (только опубликованные и черновики). */
   checks?: CheckState;
+  /** Переки, выбранные флажками для постановки в очередь. */
+  picks?: Set<number>; onPick?: (n: number) => void;
 }) {
   const last = useRef<{ ref: string; at: number } | null>(null), anchor = useRef<string | null>(null);
   const partners = new Map<string, string[]>(), second = new Set<string>();
@@ -75,17 +77,18 @@ export default function RobotMap({ tractate, perakim, pages, states, notes, pere
     <p className="robotHint">Одно нажатие — выделить (Shift — диапазон), двойное — открыть лист в отдельном окне. Действие над выделенным появится ниже.</p>
     {perakim.map((p) => {
       const refs = refsOf(p), count = (key: RefState) => refs.filter((ref) => states[ref] === key).length;
-      const run = runs.find((item) => item.tractate === tractate && item.perek === p.n && (item.status === "active" || item.status === "stopping"));
+      const run = runs.find((item) => item.tractate === tractate && item.perek === p.n && (item.status === "active" || item.status === "stopping" || item.status === "queued"));
+      const queuePlace = run?.status === "queued" ? runs.filter((item) => item.status === "queued").sort((a, b) => a.id - b.id).findIndex((item) => item.id === run.id) + 1 : 0;
       const work = refs.some((ref) => !states[ref] || states[ref] === "e" || states[ref] === "q");
       return <div key={p.n} className={`robotPerek${p.n === perek ? " sel" : ""}`} onClick={() => onPerek(p.n)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") onPerek(p.n); }}>
-        <span>{p.n}. <bdi lang="he" dir="rtl">{p.he}</bdi> <small dir="ltr">{p.start}–{p.end}</small></span>
+        <span>{onPick && work && !run && <input type="checkbox" className="robotPick" checked={picks?.has(p.n) ?? false} aria-label={`Выбрать перек ${p.n} для очереди`} title="Выбрать для очереди переков" onClick={(event) => event.stopPropagation()} onChange={() => onPick(p.n)} />}{p.n}. <bdi lang="he" dir="rtl">{p.he}</bdi> <small dir="ltr">{p.start}–{p.end}</small></span>
         <div className="robotBar">{STATES.filter((item) => item.key !== "n").map((item) => { const n = count(item.key as RefState); return n ? <div key={item.key} className={`rs-${item.key}`} title={`${item.label}: ${n}`} style={{ width: `${n / refs.length * 100}%` }} /> : null; })}</div>
         <span className="robotChips" onClick={(event) => event.stopPropagation()}>{(["d", "w", "q"] as const).map((key) => { const same = refs.filter((ref) => states[ref] === key); return same.length ? <span key={key} role="button" tabIndex={0} aria-pressed={p.n === perek && withPartners(same).every((ref) => selected.has(ref))} className={`rs rs-${key} robotChip${p.n === perek && withPartners(same).every((ref) => selected.has(ref)) ? " sel" : ""}`}
           title={`Выделить все «${stateLabel(key)}» во всём переке ${p.n}: ${same.length}`} aria-label={`Выделить все «${stateLabel(key)}» в переке ${p.n}`} onClick={() => toggleWhole(p, same)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleWhole(p, same); } }}>✓</span> : null; })}{(["r", "y"] as const).map((key) => { const same = refs.filter((ref) => checks[ref]?.c === key); return same.length ? <span key={`k${key}`} role="button" tabIndex={0} className={`rs robotChip ck-chip ck-chip-${key}`}
           title={`Выделить все статьи «${checkLabel(key)}» во всём переке ${p.n}: ${same.length}`} aria-label={`Выделить все «${checkLabel(key)}» в переке ${p.n}`} onClick={() => toggleWhole(p, same)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleWhole(p, same); } }}>{key === "r" ? "!" : "?"}</span> : null; })}</span>
-        <span className="robotPerekCount">{run ? `идёт ${run.okTasks + run.failedTasks}/${run.totalTasks}` : `${count("a")} / ${refs.length}`}</span>
+        <span className="robotPerekCount">{run ? (run.status === "queued" ? `в очереди №${queuePlace}` : `идёт ${run.okTasks + run.failedTasks}/${run.totalTasks}`) : `${count("a")} / ${refs.length}`}</span>
         {run
-          ? <button type="button" className="robotPlay run" disabled={run.status === "stopping"} title={run.status === "stopping" ? "Останавливается: дорабатывают отправленные задания" : "Остановить запуск перека"} onClick={(event) => { event.stopPropagation(); onStop?.(run.id); }}>{run.status === "stopping" ? "…" : "■"}</button>
+          ? <button type="button" className="robotPlay run" disabled={run.status === "stopping"} title={run.status === "stopping" ? "Останавливается: дорабатывают отправленные задания" : run.status === "queued" ? "Снять перек с очереди" : "Остановить запуск перека"} onClick={(event) => { event.stopPropagation(); onStop?.(run.id); }}>{run.status === "stopping" ? "…" : "■"}</button>
           : work
             ? <button type="button" className="robotPlay" title="Подготовить задания и отправить перек на перевод (сервер)" onClick={(event) => { event.stopPropagation(); onRun?.(p); }}>▶</button>
             : <span className="robotPlay done" title="В этом переке работы больше нет">✓</span>}

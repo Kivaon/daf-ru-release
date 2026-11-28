@@ -3,7 +3,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { createTask, claimTask, mapStates, peekTask } from "../db/robotTaskStore.ts";
-import { listLog, listRuns } from "../db/robotRunStore.ts";
+import { limitsFromEnv, listLog, listRuns, queuePaused, setQueuePaused } from "../db/robotRunStore.ts";
 import { runTick, startRun, stopRun } from "../app/robotEngine.ts";
 import { taskForSelection } from "../app/robotService.ts";
 import { anthropicProvider, mockAnswer, mockProvider, openaiProvider, providerFor, type BatchProvider } from "../app/robotProvider.ts";
@@ -260,4 +260,88 @@ test("самоисцеление: задания остановленного з
   assert.equal((await mapStates(db, "Arakhin")).states["3a:1"], "p"); // а самоисцеление идёт раз в 10 минут
   await runTick(db, { provider: mockProvider(), load, now: at(600) });
   assert.equal((await mapStates(db, "Arakhin")).states["3a:1"], "q");
+});
+
+// ——— очередь переков ———
+const refs4 = Array.from({ length: 4 }, (_, i) => `4a:${i + 1}`);
+const units4 = refs4.map(unit), loadBoth = async (_t: string, page: string) => (page === "4a" ? units4 : units);
+async function seedBoth(db: D1Database) {
+  await seed(db);
+  for (let i = 0; i < 2; i++) await createTask(db, { tractate: "Arakhin", perek: 4, page: "4a", refs: [refs4[i * 2], refs4[i * 2 + 1]], taskText: robotTask("Arakhin", [units4[i * 2], units4[i * 2 + 1]]) });
+}
+const one = { runBatches: 2, maxBatches: 3, activeRuns: 1 };
+const runsOf = (sqlite: DatabaseSync) => (sqlite.prepare("SELECT perek,status FROM robot_runs ORDER BY id").all() as { perek: number; status: string }[]).map((row) => ({ perek: row.perek, status: row.status }));
+
+test("очередь переков: второй перек ждёт, пока первый не закончится, потом начинается сам; в журнале итог со скоростью", async () => {
+  const { db, sqlite } = database(); await seedBoth(db);
+  const provider = mockProvider({ delayMs: 60_000 });
+  const first = await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString(), one);
+  const second = await startRun(db, provider, { tractate: "Arakhin", perek: 4, waveSize: 2 }, T0.toISOString(), one);
+  assert.equal(first?.queued, false); assert.equal(second?.queued, true);
+  assert.deepEqual(runsOf(sqlite), [{ perek: 3, status: "active" }, { perek: 4, status: "queued" }]);
+  assert.equal((await mapStates(db, "Arakhin")).states["4a:1"], "p"); // ждёт отправки
+  assert.equal(await startRun(db, provider, { tractate: "Arakhin", perek: 4, waveSize: 2 }, T0.toISOString(), one), null); // повторно перек не ставится
+  let sec = 0;
+  for (; sec <= 61 * 12 && runsOf(sqlite)[0].status !== "done"; sec += 61) {
+    await runTick(db, { provider, load: loadBoth, now: at(sec), limits: one });
+    assert.equal(runsOf(sqlite)[1].status === "queued" || runsOf(sqlite)[0].status === "done", true, "второй не должен идти параллельно"); // пока первый идёт, второй в очереди
+  }
+  assert.equal(runsOf(sqlite)[0].status, "done");
+  await runTick(db, { provider, load: loadBoth, now: at(sec + 61), limits: one });
+  assert.equal(runsOf(sqlite)[1].status, "active"); // очередь двинулась сама
+  for (let more = sec + 122; more <= sec + 61 * 14 && runsOf(sqlite)[1].status !== "done"; more += 61) await runTick(db, { provider, load: loadBoth, now: at(more), limits: one });
+  assert.equal(runsOf(sqlite)[1].status, "done");
+  const log = await listLog(db);
+  assert.ok(log.some((row) => /В очередь: перек 4/.test(row.message)));
+  assert.ok(log.some((row) => /Очередь: начат перек 4/.test(row.message)));
+  assert.ok(log.some((row) => /Запуск завершён: перек 3 — принято заданий \d+.*заданий\/мин/.test(row.message)));
+});
+
+test("очередь: перек из очереди можно снять, его задания вернутся в ручную очередь; ждущие задания очереди не «лечатся»", async () => {
+  const { db, sqlite } = database(); await seedBoth(db);
+  const provider = mockProvider({ delayMs: 60_000 });
+  await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString(), one);
+  const queued = await startRun(db, provider, { tractate: "Arakhin", perek: 4, waveSize: 2 }, T0.toISOString(), one);
+  await runTick(db, { provider, load: loadBoth, now: at(10), limits: one });
+  await runTick(db, { provider, load: loadBoth, now: at(10 * 60), limits: one }); // «лечение» не трогает задания очереди
+  assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_tasks WHERE run_id=?").get(queued!.run.id) as { n: number }).n, 2);
+  assert.equal(await stopRun(db, queued!.run.id, at(20).toISOString()), true);
+  assert.equal(runsOf(sqlite)[1].status, "stopped");
+  assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_tasks WHERE perek=4 AND run_id IS NULL AND status='queued'").get() as { n: number }).n, 2);
+  assert.equal(await stopRun(db, queued!.run.id), false); // повторно нельзя
+});
+
+test("очередь: ручная остановка идущего перека ставит очередь на паузу; «продолжить» запускает следующий", async () => {
+  const { db, sqlite } = database(); await seedBoth(db);
+  const provider = mockProvider({ delayMs: 60_000 });
+  const first = await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString(), one);
+  await startRun(db, provider, { tractate: "Arakhin", perek: 4, waveSize: 2 }, T0.toISOString(), one);
+  assert.equal(await queuePaused(db), false);
+  assert.equal(await stopRun(db, first!.run.id, at(5).toISOString()), true);
+  assert.equal(await queuePaused(db), true);
+  for (let sec = 10; sec <= 61 * 3; sec += 61) await runTick(db, { provider, load: loadBoth, now: at(sec), limits: one });
+  assert.deepEqual(runsOf(sqlite).map((run) => run.status), ["stopped", "queued"]); // на паузе следующий не начался
+  await setQueuePaused(db, false);
+  await runTick(db, { provider, load: loadBoth, now: at(61 * 4), limits: one });
+  assert.equal(runsOf(sqlite)[1].status, "active");
+});
+
+test("пределы параллельности берутся из секретов, неверные значения заменяются стандартными", () => {
+  assert.deepEqual(limitsFromEnv({}), { runBatches: 2, maxBatches: 3, activeRuns: 1 });
+  assert.deepEqual(limitsFromEnv({ ROBOT_RUN_BATCHES: "3", ROBOT_MAX_BATCHES: "4", ROBOT_ACTIVE_RUNS: "2" }), { runBatches: 3, maxBatches: 4, activeRuns: 2 });
+  assert.deepEqual(limitsFromEnv({ ROBOT_RUN_BATCHES: "x", ROBOT_MAX_BATCHES: "0", ROBOT_ACTIVE_RUNS: "99" }), { runBatches: 2, maxBatches: 3, activeRuns: 1 });
+  assert.equal(limitsFromEnv({ ROBOT_RUN_BATCHES: "5", ROBOT_MAX_BATCHES: "3" }).maxBatches, 5); // общий потолок не меньше, чем на запуск
+});
+
+test("пакетов на запуск и всего столько, сколько разрешено секретами", async () => {
+  const { db, sqlite } = database(); await seed(db);
+  const provider = mockProvider({ delayMs: 600_000 });
+  await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 1 }, T0.toISOString());
+  const open = () => (sqlite.prepare("SELECT COUNT(*) n FROM robot_batches WHERE status IN ('submitting','submitted','processing')").get() as { n: number }).n;
+  for (let i = 0; i < 6; i++) await runTick(db, { provider, load, now: at(i * 61), limits: { runBatches: 3, maxBatches: 4, activeRuns: 1 } });
+  assert.equal(open(), 3); // три пакета на запуск (общий потолок 4 не достигнут)
+  const second = database(); await seed(second.db);
+  await startRun(second.db, provider, { tractate: "Arakhin", perek: 3, waveSize: 1 }, T0.toISOString());
+  for (let i = 0; i < 6; i++) await runTick(second.db, { provider, load, now: at(i * 61) }); // по умолчанию — два
+  assert.equal((second.sqlite.prepare("SELECT COUNT(*) n FROM robot_batches WHERE status IN ('submitting','submitted','processing')").get() as { n: number }).n, 2);
 });

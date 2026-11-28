@@ -5,7 +5,17 @@ export const RUN_BATCHES = 2; // из них на один запуск: мед�
 export const DEFAULT_WAVE = 10;
 export { MAX_ATTEMPTS };
 
-export type RunRow = { id: number; tractate: string; perek: number; status: 'active' | 'stopping' | 'done' | 'stopped'; provider: string; waveSize: number; totalTasks: number; createdAt: string; finishedAt: string | null };
+/** Пределы параллельности: пакетов на запуск, пакетов всего, одновременно идущих переков. Меняются секретами без выкладки. */
+export type RunLimits = { runBatches: number; maxBatches: number; activeRuns: number };
+export const DEFAULT_RUN_LIMITS: RunLimits = { runBatches: RUN_BATCHES, maxBatches: MAX_BATCHES, activeRuns: 1000 };
+const bounded = (value: unknown, min: number, max: number, fallback: number) => { const n = Number(value); return Number.isInteger(n) && n >= min && n <= max ? n : fallback; };
+/** ROBOT_RUN_BATCHES (по умолчанию 2), ROBOT_MAX_BATCHES (3), ROBOT_ACTIVE_RUNS (1: переки идут по одному, остальные ждут в очереди). */
+export function limitsFromEnv(env: Record<string, unknown>): RunLimits {
+  const runBatches = bounded(env.ROBOT_RUN_BATCHES, 1, 8, RUN_BATCHES);
+  return { runBatches, maxBatches: Math.max(runBatches, bounded(env.ROBOT_MAX_BATCHES, 1, 16, MAX_BATCHES)), activeRuns: bounded(env.ROBOT_ACTIVE_RUNS, 1, 8, 1) };
+}
+
+export type RunRow = { id: number; tractate: string; perek: number; status: 'active' | 'stopping' | 'queued' | 'done' | 'stopped'; provider: string; waveSize: number; totalTasks: number; createdAt: string; finishedAt: string | null };
 type RawRun = { id: number; tractate: string; perek: number; status: RunRow['status']; provider: string; wave_size: number; total_tasks: number; created_at: string; finished_at: string | null };
 const readRun = (row: RawRun): RunRow => ({ id: row.id, tractate: row.tractate, perek: row.perek, status: row.status, provider: row.provider, waveSize: row.wave_size, totalTasks: row.total_tasks, createdAt: row.created_at, finishedAt: row.finished_at });
 
@@ -26,23 +36,23 @@ export async function listLog(db: D1Database, sinceId = 0, limit = 150): Promise
 }
 
 export async function activeRun(db: D1Database, tractate: string, perek: number): Promise<RunRow | null> {
-  const row = await db.prepare("SELECT * FROM robot_runs WHERE tractate=? AND perek=? AND status IN ('active','stopping') LIMIT 1").bind(tractate, perek).first<RawRun>();
+  const row = await db.prepare("SELECT * FROM robot_runs WHERE tractate=? AND perek=? AND status IN ('active','stopping','queued') LIMIT 1").bind(tractate, perek).first<RawRun>();
   return row ? readRun(row) : null;
 }
 /** Запуск перека: ждущие задания перека (ещё не в запуске) переходят в запуск; limit — только первые N в порядке листов (пробный запуск). null — нечего запускать или запуск уже идёт. */
-export async function createRun(db: D1Database, input: { tractate: string; perek: number; provider: string; waveSize: number; limit?: number }, now = new Date().toISOString()): Promise<{ run: RunRow; tasks: number } | null> {
+export async function createRun(db: D1Database, input: { tractate: string; perek: number; provider: string; waveSize: number; limit?: number; queued?: boolean }, now = new Date().toISOString()): Promise<{ run: RunRow; tasks: number } | null> {
   if (await activeRun(db, input.tractate, input.perek)) return null;
   const free = (await db.prepare("SELECT id,refs_json FROM robot_tasks WHERE tractate=? AND perek=? AND status='queued' AND run_id IS NULL").bind(input.tractate, input.perek).all<{ id: number; refs_json: string }>()).results
     .map((row) => ({ id: row.id, key: refKey((JSON.parse(row.refs_json) as string[])[0] ?? '') })).sort((a, b) => a.key - b.key || a.id - b.id);
   const chosen = (input.limit && input.limit > 0 ? free.slice(0, input.limit) : free).map((row) => row.id);
   if (!chosen.length) return null;
-  await db.prepare("INSERT INTO robot_runs (tractate,perek,status,provider,wave_size,total_tasks,created_at,updated_at) VALUES (?,?,'active',?,?,?,?,?)").bind(input.tractate, input.perek, input.provider, input.waveSize, chosen.length, now, now).run();
+  await db.prepare("INSERT INTO robot_runs (tractate,perek,status,provider,wave_size,total_tasks,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(input.tractate, input.perek, input.queued ? 'queued' : 'active', input.provider, input.waveSize, chosen.length, now, now).run();
   const run = (await db.prepare("SELECT * FROM robot_runs WHERE id=(SELECT MAX(id) FROM robot_runs)").first<RawRun>())!;
   await db.prepare("UPDATE robot_tasks SET run_id=? WHERE status='queued' AND run_id IS NULL AND id IN (SELECT value FROM json_each(?))").bind(run.id, JSON.stringify(chosen)).run();
   return { run: readRun(run), tasks: chosen.length };
 }
 export async function listRuns(db: D1Database, finishedSince = new Date(Date.now() - 3600_000).toISOString()): Promise<(RunRow & { remaining: number; inFlight: number; okTasks: number; failedTasks: number })[]> {
-  const rows = (await db.prepare("SELECT * FROM robot_runs WHERE status IN ('active','stopping') OR finished_at>? ORDER BY id DESC LIMIT 20").bind(finishedSince).all<RawRun>()).results;
+  const rows = (await db.prepare("SELECT * FROM robot_runs WHERE status IN ('active','stopping','queued') OR finished_at>? ORDER BY id DESC LIMIT 20").bind(finishedSince).all<RawRun>()).results;
   const out = [];
   for (const row of rows) {
     const counts = await db.prepare("SELECT SUM(status IN ('queued','claimed')) AS remaining, SUM(status='claimed') AS inflight FROM robot_tasks WHERE run_id=?").bind(row.id).first<{ remaining: number | null; inflight: number | null }>();
@@ -59,11 +69,11 @@ export async function inFlightBatches(db: D1Database): Promise<BatchRow[]> {
   return (await db.prepare("SELECT * FROM robot_batches WHERE status IN ('submitting','submitted','processing') ORDER BY id").all<RawBatch>()).results.map(readBatch);
 }
 /** Резервирует пакет для запуска: не больше RUN_BATCHES пакетов на запуск и не больше MAX_BATCHES всего. null — нельзя. */
-export async function reserveBatch(db: D1Database, run: RunRow, taskIds: number[], requests: { id: string; prompt: string }[], now = new Date().toISOString()): Promise<number | null> {
+export async function reserveBatch(db: D1Database, run: RunRow, taskIds: number[], requests: { id: string; prompt: string }[], now = new Date().toISOString(), limits: RunLimits = DEFAULT_RUN_LIMITS): Promise<number | null> {
   const result = await db.prepare(`INSERT INTO robot_batches (run_id,provider,provider_batch_id,status,task_ids_json,requests_json,submitted_at,total_count)
     SELECT ?,?,'','submitting',?,?,?,? WHERE (SELECT COUNT(*) FROM robot_batches WHERE run_id=? AND status IN ('submitting','submitted','processing'))<?
     AND (SELECT COUNT(*) FROM robot_batches WHERE status IN ('submitting','submitted','processing'))<?`)
-    .bind(run.id, run.provider, JSON.stringify(taskIds), JSON.stringify(requests), now, taskIds.length, run.id, RUN_BATCHES, MAX_BATCHES).run();
+    .bind(run.id, run.provider, JSON.stringify(taskIds), JSON.stringify(requests), now, taskIds.length, run.id, limits.runBatches, limits.maxBatches).run();
   if (result.meta.changes !== 1) return null;
   return (await db.prepare('SELECT MAX(id) AS id FROM robot_batches').first<{ id: number }>())!.id;
 }
@@ -134,4 +144,42 @@ export async function runInFlight(db: D1Database, runId: number): Promise<number
 export async function runById(db: D1Database, id: number): Promise<RunRow | null> {
   const row = await db.prepare('SELECT * FROM robot_runs WHERE id=?').bind(id).first<RawRun>();
   return row ? readRun(row) : null;
+}
+
+// ——— очередь переков ———
+/** Очередь на паузе: после ручной остановки идущего перека или сбоя отправки следующий перек сам не стартует. */
+export async function queuePaused(db: D1Database): Promise<boolean> {
+  try { return (await db.prepare("SELECT value FROM robot_settings WHERE key='queue_paused'").first<{ value: string }>())?.value === '1'; } catch { return false; } // таблицы ещё нет (миграция не применена)
+}
+export async function setQueuePaused(db: D1Database, paused: boolean): Promise<void> {
+  await db.prepare("INSERT INTO robot_settings (key,value) VALUES ('queue_paused',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(paused ? '1' : '0').run();
+}
+export async function queuedRuns(db: D1Database): Promise<RunRow[]> {
+  return (await db.prepare("SELECT * FROM robot_runs WHERE status='queued' ORDER BY id").all<RawRun>()).results.map(readRun);
+}
+/** Самый ранний перек из очереди становится идущим, если идущих меньше предела и очередь не на паузе. Один запрос, безопасен при одновременных вызовах. */
+export async function promoteNextRun(db: D1Database, activeRuns: number, now = new Date().toISOString()): Promise<RunRow | null> {
+  if (await queuePaused(db)) return null;
+  const result = await db.prepare("UPDATE robot_runs SET status='active',updated_at=? WHERE id=(SELECT id FROM robot_runs WHERE status='queued' ORDER BY id LIMIT 1) AND (SELECT COUNT(*) FROM robot_runs WHERE status IN ('active','stopping'))<?").bind(now, activeRuns).run();
+  if (result.meta.changes !== 1) return null;
+  const row = await db.prepare("SELECT * FROM robot_runs WHERE status='active' AND updated_at=? ORDER BY id LIMIT 1").bind(now).first<RawRun>();
+  return row ? readRun(row) : null;
+}
+/** Снять перек с очереди: задания возвращаются в ручную очередь. */
+export async function cancelQueuedRun(db: D1Database, runId: number, now = new Date().toISOString()): Promise<boolean> {
+  const result = await db.prepare("UPDATE robot_runs SET status='stopped',updated_at=?,finished_at=? WHERE id=? AND status='queued'").bind(now, now, runId).run();
+  if (result.meta.changes !== 1) return false;
+  await db.prepare("UPDATE robot_tasks SET run_id=NULL WHERE run_id=? AND batch_id IS NULL AND status='queued'").bind(runId).run();
+  return true;
+}
+export async function activeRunsCount(db: D1Database): Promise<number> {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM robot_runs WHERE status IN ('active','stopping')").first<{ n: number }>())?.n ?? 0;
+}
+/** Итог запуска для журнала: пакеты, заданий принято и с ошибками, токены, длительность. */
+export async function runStats(db: D1Database, runId: number, now = new Date().toISOString()): Promise<{ batches: number; ok: number; failed: number; input: number; output: number; minutes: number } | null> {
+  const run = await runById(db, runId);
+  if (!run) return null;
+  const row = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(ok_count),0) AS ok, COALESCE(SUM(failed_count),0) AS failed, COALESCE(SUM(input_tokens),0) AS i, COALESCE(SUM(output_tokens),0) AS o, MIN(submitted_at) AS first FROM robot_batches WHERE run_id=?').bind(runId).first<{ n: number; ok: number; failed: number; i: number; o: number; first: string | null }>();
+  const from = Date.parse(row?.first ?? run.createdAt);
+  return { batches: row?.n ?? 0, ok: row?.ok ?? 0, failed: row?.failed ?? 0, input: row?.i ?? 0, output: row?.o ?? 0, minutes: Math.max(1 / 60, (Date.parse(now) - from) / 60000) };
 }

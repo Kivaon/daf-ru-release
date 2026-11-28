@@ -14,7 +14,7 @@ import { providerFor } from '../../robotProvider';
 import { runTick, startRun, stopRun } from '../../robotEngine';
 import { checkProviderFor, checkTick } from '../../checkEngine';
 import { checkStates, queueChecks } from '../../../db/checkStore';
-import { listLog, listRuns } from '../../../db/robotRunStore';
+import { cancelQueuedRun, limitsFromEnv, listLog, listRuns, queuePaused, queuedRuns, setQueuePaused } from '../../../db/robotRunStore';
 import { inPerek } from '../../robotPlan';
 import { TRACTATES } from '../../talmudCatalog';
 import { cancelQueued, cancelQueuedByRefs, mapStates, peekTask, taskById, releaseByRefs, releaseClaimed, retryFailed, tasksForRefs, toFirstRefs } from '../../../db/robotTaskStore';
@@ -121,10 +121,10 @@ export async function POST(request: Request) {
       // состояние запусков и журнал для экрана; заодно «тик» движка (повторные вызовы безопасны)
       const provider = providerFor(env as unknown as Record<string, unknown>);
       const load = (t: string, p: string) => loadPageUnits(env.DB, t, p, assetFetcher(request));
-      try { await runTick(env.DB, { provider, load, tasksPerTick: Number((env as unknown as Record<string, unknown>).ROBOT_TICK_TASKS) || undefined }); } catch (error) { console.error('Robot tick failed', error instanceof Error ? error.message : 'unknown'); }
+      try { await runTick(env.DB, { provider, load, tasksPerTick: Number((env as unknown as Record<string, unknown>).ROBOT_TICK_TASKS) || undefined, limits: limitsFromEnv(env as unknown as Record<string, unknown>) }); } catch (error) { console.error('Robot tick failed', error instanceof Error ? error.message : 'unknown'); }
       try { await checkTick(env.DB, { provider: checkProviderFor(env as unknown as Record<string, unknown>), load }); } catch (error) { console.error('Check tick failed', error instanceof Error ? error.message : 'unknown'); }
       const since = Number.isInteger(input.sinceLogId) ? input.sinceLogId as number : 0;
-      return Response.json({ provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun }, runs: await listRuns(env.DB), log: await listLog(env.DB, since) }, noStore);
+      return Response.json({ provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun }, runs: await listRuns(env.DB), queue: { paused: await queuePaused(env.DB) }, log: await listLog(env.DB, since) }, noStore);
     }
     if (action === 'providerCheck') {
       // бесплатная проверка ключа и модели у провайдера (деньги не тратятся)
@@ -138,16 +138,24 @@ export async function POST(request: Request) {
       const states = (await mapStates(env.DB, tractate)).states, pages = sourceIndex.tractates[tractate]?.pages ?? {};
       const need = Object.values(pages).flat().filter((ref) => inPerek(perek, ref) && (!states[ref] || states[ref] === 'e')).length;
       const queued = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(length(task_text)),0) AS chars FROM robot_tasks WHERE tractate=? AND perek=? AND status='queued' AND run_id IS NULL").bind(tractate, perek.n).first<{ n: number; chars: number }>();
-      const running = await env.DB.prepare("SELECT COUNT(*) AS n FROM robot_runs WHERE tractate=? AND perek=? AND status IN ('active','stopping')").bind(tractate, perek.n).first<{ n: number }>();
+      const running = await env.DB.prepare("SELECT COUNT(*) AS n FROM robot_runs WHERE tractate=? AND perek=? AND status IN ('active','stopping','queued')").bind(tractate, perek.n).first<{ n: number }>();
       return Response.json({ need, queuedTasks: queued?.n ?? 0, queuedChars: queued?.chars ?? 0, running: (running?.n ?? 0) > 0, provider: { name: provider.name, label: provider.label, dryRun: provider.dryRun } }, noStore);
     }
     if (action === 'runStart') {
       const { perek } = perekOf(tractate, input.perek);
       const waveSize = Number.isInteger(input.waveSize) ? Math.max(1, Math.min(50, input.waveSize as number)) : 10;
       const limit = Number.isInteger(input.limit) && (input.limit as number) > 0 ? Math.min(input.limit as number, 500) : undefined;
-      const created = await startRun(env.DB, providerFor(env as unknown as Record<string, unknown>), { tractate, perek: perek.n, waveSize, limit });
+      const created = await startRun(env.DB, providerFor(env as unknown as Record<string, unknown>), { tractate, perek: perek.n, waveSize, limit }, new Date().toISOString(), limitsFromEnv(env as unknown as Record<string, unknown>));
+      if (created) await setQueuePaused(env.DB, false).catch(() => undefined); // новая постановка в очередь снимает паузу
       if (!created) throw new BatchError('Запускать нечего: в переке нет ждущих заданий или запуск уже идёт', 409);
-      return Response.json({ ok: true, runId: created.run.id, tasks: created.tasks }, noStore);
+      return Response.json({ ok: true, runId: created.run.id, tasks: created.tasks, queued: created.queued }, noStore);
+    }
+    if (action === 'queuePause' || action === 'queueResume') { await setQueuePaused(env.DB, action === 'queuePause'); return Response.json({ ok: true, paused: action === 'queuePause' }, noStore); }
+    if (action === 'queueStop') {
+      // снять с очереди все ещё не начатые переки; идущий дорабатывает
+      let removed = 0;
+      for (const run of await queuedRuns(env.DB)) if (await cancelQueuedRun(env.DB, run.id)) removed++;
+      return Response.json({ ok: true, removed }, noStore);
     }
     if (action === 'runStop') {
       if (!Number.isInteger(input.runId)) throw new BatchError('Некорректный запрос');

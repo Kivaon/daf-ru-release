@@ -381,3 +381,9 @@
 @keyframes wnFinger{0%,13%{transform:scale(1);opacity:.3}15%,19%{transform:scale(.8);opacity:1}22%{transform:scale(1.5);opacity:0}25%,63%{transform:scale(1);opacity:.3}65%,69%{transform:scale(.8);opacity:1}72%{transform:scale(1.5);opacity:0}75%,100%{transform:scale(1);opacity:.3}}
 @keyframes wnTap{0%,12%{transform:scale(1);opacity:.3}13.5%{transform:scale(.8);opacity:1}15%{transform:scale(1.4);opacity:0}16%{transform:scale(1);opacity:.3}17.5%{transform:scale(.8);opacity:1}19%{transform:scale(1.4);opacity:0}21%,62%{transform:scale(1);opacity:.3}63.5%{transform:scale(.8);opacity:1}65%{transform:scale(1.4);opacity:0}66%{transform:scale(1);opacity:.3}67.5%{transform:scale(.8);opacity:1}69%{transform:scale(1.4);opacity:0}71%,100%{transform:scale(1);opacity:.3}}
 @media (prefers-reduced-motion:reduce){.whatsNewRing,.whatsNewCursor,.whatsNewCard,.whatsNewFinger{animation:none!important}.whatsNewCursor,.whatsNewCard{opacity:1}.whatsNewRing{opacity:1;background:rgba(110,150,230,.3)}.whatsNewFinger{opacity:1}.whatsNewCard.s2{display:none}}
+
+/* очередь переков на /robot */
+.robotQueue{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:8px 0;padding:8px 12px;border:1px solid #cbd7c4;border-radius:8px;background:#f3f8ef;font-size:14px}
+.robotQueue button{padding:3px 10px;border:1px solid #6b8f5a;border-radius:6px;background:#fff;color:#24421a;font:inherit;font-size:13px;cursor:pointer}
+.robotQueue button:disabled{opacity:.5;cursor:default}
+.robotPick{margin:0 6px 0 0;vertical-align:-1px;cursor:pointer}

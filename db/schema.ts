@@ -91,7 +91,7 @@ export const robotTaskUnits = sqliteTable('robot_task_units', {
 export const robotRuns = sqliteTable('robot_runs', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   tractate: text('tractate').notNull(), perek: integer('perek').notNull(),
-  status: text('status', { enum: ['active', 'stopping', 'done', 'stopped'] }).notNull().default('active'),
+  status: text('status', { enum: ['active', 'stopping', 'queued', 'done', 'stopped'] }).notNull().default('active'),
   provider: text('provider').notNull(), waveSize: integer('wave_size').notNull(), totalTasks: integer('total_tasks').notNull().default(0),
   createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(), finishedAt: text('finished_at'),
 });
@@ -126,3 +126,4 @@ export const checkBatches = sqliteTable('check_batches', {
   submittedAt: text('submitted_at').notNull(), checkedAt: text('checked_at'), completedAt: text('completed_at'),
   doneCount: integer('done_count').notNull().default(0), totalCount: integer('total_count').notNull().default(0), error: text('error'),
 });
+export const robotSettings = sqliteTable('robot_settings', { key: text('key').primaryKey(), value: text('value').notNull() });
