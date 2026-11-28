@@ -330,3 +330,54 @@
 .checkActions button:disabled{opacity:.5;cursor:default}.checkNav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px}
 .checkHint{margin:6px 0;color:#475577;font-size:13px}.checkHint.err{color:#b31212}.checkLink{border:0;background:none;color:#1e3a8a;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:0}
 .checkRaw{margin:6px 0 0;padding:8px 10px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;border:1px solid #cfd8ee;border-radius:6px;background:#fff;font:12px/1.5 ui-monospace,Menlo,monospace;color:#14264d}
+
+/* окно «Новое на сайте!» и кнопка «Новое!» в шапке */
+.whatsNewButton{flex:0 0 auto;height:30px;padding:0 11px;border:1px solid #f0c24b;border-radius:15px;background:#f0c24b;color:#153d35;font:700 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.whatsNewButton:hover,.whatsNewButton:focus-visible{background:#f7d675}
+.whatsNew{border:0;border-radius:16px;padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);background:#fbf9f3;color:#1f2d27;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.whatsNew::backdrop{background:rgba(20,30,25,.55)}
+.whatsNewBody{padding:22px 24px;overflow:auto;max-height:calc(100vh - 32px);box-sizing:border-box}
+.whatsNewBody h2{margin:0 0 14px;font:700 24px Georgia,serif}
+.whatsNewBody h3{margin:14px 0 4px;font-size:16px;display:flex;align-items:center;gap:8px}
+.whatsNewBody p{margin:0 0 8px;line-height:1.45;font-size:15px}
+.whatsNewNumber{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#d64528;color:#fff;font:700 13px/1 system-ui}
+.whatsNewFigure{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #d8d2c4;border-radius:10px;background:#f1ede3;margin:6px 0 4px;font-size:14px}
+.whatsNewDemo{display:flex;gap:14px;align-items:stretch;margin:8px 0 4px}
+.whatsNewShots{flex:1 1 auto;min-width:0;display:grid;gap:10px}
+.whatsNewShots figure{margin:0}
+.whatsNewShots figcaption{margin-top:3px;font-size:12px;color:#6b6a5e}
+.whatsNewShot{position:relative;container-type:inline-size;line-height:0}
+.whatsNewShot img{border:1px solid #d8d2c4;border-radius:8px;box-sizing:border-box}
+.whatsNewShot img{display:block;width:100%;height:auto}
+.whatsNewShots figure:first-child{position:relative;z-index:2}
+.whatsNewGestureBox{flex:0 0 150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:10px;border:1px solid #d8d2c4;border-radius:10px;background:#f1ede3}
+.whatsNewGestureBox b,.whatsNewGestureBox small{display:block}.whatsNewGestureBox b{font-size:14px}.whatsNewGestureBox small{font-size:12px;color:#6b6a5e;margin-top:2px}
+.whatsNewPad{position:relative;width:118px;height:80px;border:2px solid #9b9686;border-radius:10px;background:linear-gradient(#fbf9f3,#e9e4d6)}
+.whatsNewScreen{width:70px;height:96px;border-radius:14px}
+.whatsNewTitleMock{font:700 22px Georgia,serif}.whatsNewTitleMock b{color:#a8743a;font-size:17px;margin-left:4px}
+.whatsNewViewMock{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border:1px solid #b9b3a3;border-radius:9px;background:#fbf9f3;color:#2d5a4c;font-weight:600;outline:3px solid #d64528;outline-offset:3px}
+.whatsNewClose{margin-top:12px;padding:10px 24px;border:0;border-radius:10px;background:#1f4a3a;color:#fff;font:600 15px system-ui;cursor:pointer}
+@media (max-width:640px){.whatsNewButton{height:28px;padding:0 9px;font-size:12px}.whatsNewBody{padding:18px 16px}.whatsNewFigure{flex-wrap:wrap}.whatsNewDemo{flex-direction:column}.whatsNewGestureBox{flex:0 0 auto;flex-direction:row;gap:12px;justify-content:flex-start;text-align:left}.whatsNewGestureBox small{display:block}}
+
+/* демонстрация словаря: цикл 12 с, сцены сменяют друг друга */
+.whatsNewRing{position:absolute;box-sizing:border-box;border:3px solid #d64528;border-radius:8px;opacity:0;pointer-events:none}
+.whatsNewRing.s1{animation:wnRing1 12s ease-in-out infinite}.whatsNewRing.s2{animation:wnRing2 12s ease-in-out infinite}
+.whatsNewCursor{position:absolute;margin:-2px 0 0 -2px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));opacity:0;pointer-events:none;z-index:3}
+.whatsNewCursor.s1{animation:wnCur1 12s ease-in-out infinite}.whatsNewCursor.s2{animation:wnCur2 12s ease-in-out infinite}
+.whatsNewCard{position:absolute;z-index:2;width:80cqw;box-sizing:border-box;padding:2.2cqw 3cqw;border:1px solid #b6c6e6;border-radius:2cqw;background:#eef3fc;color:#1d2a44;box-shadow:0 1.5cqw 4cqw rgba(30,50,100,.28);line-height:1.3;font-size:max(7px,2.9cqw);opacity:0;pointer-events:none;text-align:left}
+.whatsNewCard.s1{animation:wnCard1 12s ease-in-out infinite}.whatsNewCard.s2{animation:wnCard2 12s ease-in-out infinite}
+.wcHead{display:flex;align-items:baseline;gap:1.6cqw;margin-bottom:.8cqw;padding-bottom:.8cqw;border-bottom:1px solid #d3dcef}
+.wcWord{font-size:1.9em;font-weight:600;line-height:1.1}.wcPos{font-style:italic;color:#6a7690}.wcRoot{color:#6a7690;margin-left:auto}
+.wcLine{color:#6a7690}.wcLine b{color:#1d2a44;font-weight:700}.wcMeaning{font-weight:700}
+.whatsNewFinger{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:rgba(214,69,40,.55);border:2px solid #d64528;opacity:.3;animation:wnFinger 12s ease-in-out infinite}
+.whatsNewFinger.f1{left:38%;top:52%}.whatsNewFinger.f2{left:62%;top:44%}
+.whatsNewFinger.tap{left:50%;top:55%;animation:wnTap 12s ease-in-out infinite}
+@keyframes wnCur1{0%{opacity:0;transform:translate(60px,45px)}3%{opacity:1}11%,40%{opacity:1;transform:none}44%,100%{opacity:0;transform:none}}
+@keyframes wnCur2{0%,50%{opacity:0;transform:translate(60px,45px)}53%{opacity:1}61%,90%{opacity:1;transform:none}94%,100%{opacity:0;transform:none}}
+@keyframes wnRing1{0%,13%{opacity:0}15%{opacity:1;box-shadow:0 0 0 0 rgba(214,69,40,.6)}22%{box-shadow:0 0 0 12px rgba(214,69,40,0)}23%,40%{opacity:1;background:rgba(110,150,230,.3);box-shadow:none}44%,100%{opacity:0}}
+@keyframes wnRing2{0%,63%{opacity:0}65%{opacity:1;box-shadow:0 0 0 0 rgba(214,69,40,.6)}72%{box-shadow:0 0 0 12px rgba(214,69,40,0)}73%,90%{opacity:1;background:rgba(110,150,230,.3);box-shadow:none}94%,100%{opacity:0}}
+@keyframes wnCard1{0%,19%{opacity:0;transform:translateY(-6px) scale(.97)}23%,40%{opacity:1;transform:none}44%,100%{opacity:0;transform:none}}
+@keyframes wnCard2{0%,69%{opacity:0;transform:translateY(-6px) scale(.97)}73%,90%{opacity:1;transform:none}94%,100%{opacity:0;transform:none}}
+@keyframes wnFinger{0%,13%{transform:scale(1);opacity:.3}15%,19%{transform:scale(.8);opacity:1}22%{transform:scale(1.5);opacity:0}25%,63%{transform:scale(1);opacity:.3}65%,69%{transform:scale(.8);opacity:1}72%{transform:scale(1.5);opacity:0}75%,100%{transform:scale(1);opacity:.3}}
+@keyframes wnTap{0%,12%{transform:scale(1);opacity:.3}13.5%{transform:scale(.8);opacity:1}15%{transform:scale(1.4);opacity:0}16%{transform:scale(1);opacity:.3}17.5%{transform:scale(.8);opacity:1}19%{transform:scale(1.4);opacity:0}21%,62%{transform:scale(1);opacity:.3}63.5%{transform:scale(.8);opacity:1}65%{transform:scale(1.4);opacity:0}66%{transform:scale(1);opacity:.3}67.5%{transform:scale(.8);opacity:1}69%{transform:scale(1.4);opacity:0}71%,100%{transform:scale(1);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.whatsNewRing,.whatsNewCursor,.whatsNewCard,.whatsNewFinger{animation:none!important}.whatsNewCursor,.whatsNewCard{opacity:1}.whatsNewRing{opacity:1;background:rgba(110,150,230,.3)}.whatsNewFinger{opacity:1}.whatsNewCard.s2{display:none}}
