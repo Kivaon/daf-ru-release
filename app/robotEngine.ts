@@ -50,6 +50,8 @@ async function validateOnly(load: LoadUnits, task: TaskRow, text: string): Promi
 
 /** Лимит внешних запросов одного вызова Worker на бесплатном тарифе — 50 (на платном Workers — 1000): за вызов принимается ограниченная порция заданий (по умолчанию 40; на бесплатном тарифе задайте ROBOT_TICK_TASKS=5), остальные — в следующих вызовах. */
 export const DEFAULT_TICK_TASKS = 40;
+/** Пакет в статусе «отправляется» дольше этого времени считается оборванным. */
+export const STUCK_SUBMIT_MS = 3 * 60_000;
 const isBudgetError = (text: string) => /too many subrequests/i.test(text);
 
 async function processBatch(db: D1Database, provider: BatchProvider, load: LoadUnits, batch: BatchRow, run: RunRow | null, results: BatchResult[], now: string, limit: number) {
@@ -106,7 +108,16 @@ export async function runTick(db: D1Database, ctx: { provider: BatchProvider; lo
   await startQueued();
   // А. пакеты в обработке
   for (const batch of await inFlightBatches(db)) {
-    if (batch.status === "submitting") continue; // пакет ещё отправляется другим вызовом
+    if (batch.status === "submitting") {
+      // пакет ещё отправляется другим вызовом; но если отправка оборвалась (вызов прерван между резервом и отправкой), он держит слот запуска вечно
+      if (Date.parse(now) - Date.parse(batch.submittedAt) < STUCK_SUBMIT_MS) continue;
+      if (await finishBatch(db, batch.id, { status: "failed", ok: 0, failed: 0, inputTokens: 0, outputTokens: 0, error: "отправка оборвалась" }, now)) {
+        const run = await runById(db, batch.runId);
+        for (const id of await claimedInBatch(db, batch.id)) await requeueTask(db, id, null, true, now, true);
+        await logEvent(db, "error", "Пакет завис на отправке и снят, его задания вернулись в очередь запуска", { runId: batch.runId, tractate: run?.tractate ?? null, perek: run?.perek ?? null }, now);
+      }
+      continue;
+    }
     const run = await runById(db, batch.runId);
     let status;
     try { status = await ctx.provider.status(batch.providerBatchId, { submittedAt: batch.submittedAt, total: batch.totalCount, now: nowDate }); }

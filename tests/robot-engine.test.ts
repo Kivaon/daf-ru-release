@@ -3,7 +3,7 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { createTask, claimTask, mapStates, peekTask } from "../db/robotTaskStore.ts";
-import { limitsFromEnv, listLog, listRuns, queuePaused, setQueuePaused } from "../db/robotRunStore.ts";
+import { claimForBatch, limitsFromEnv, listLog, listRuns, nextWaveTasks, queuePaused, reserveBatch, runById, setQueuePaused } from "../db/robotRunStore.ts";
 import { burstFromEnv, robotBusy, runBurst, runTick, startRun, stopRun } from "../app/robotEngine.ts";
 import { taskForSelection } from "../app/robotService.ts";
 import { anthropicProvider, mockAnswer, mockProvider, openaiProvider, providerFor, type BatchProvider } from "../app/robotProvider.ts";
@@ -376,4 +376,22 @@ test("проходы внутри минуты: без работы проход
   assert.deepEqual(burstFromEnv({}), { passes: 5, intervalMs: 10_000 });
   assert.deepEqual(burstFromEnv({ ROBOT_BURST_PASSES: "1", ROBOT_BURST_SECONDS: "20" }), { passes: 1, intervalMs: 20_000 });
   assert.deepEqual(burstFromEnv({ ROBOT_BURST_PASSES: "99", ROBOT_BURST_SECONDS: "1" }), { passes: 5, intervalMs: 10_000 });
+});
+
+test("пакет, зависший на отправке, снимается через три минуты, задания возвращаются, запуск идёт дальше и завершается", async () => {
+  const { db, sqlite } = database(); await seed(db);
+  const provider = mockProvider({ delayMs: 30_000 });
+  const created = await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString());
+  // имитация оборванного вызова: пакет зарезервирован и задания взяты, но отправка так и не состоялась
+  const run = (await runById(db, created!.run.id))!, wave = await nextWaveTasks(db, run.id, 2);
+  const batchId = (await reserveBatch(db, run, wave.map((task) => task.id), wave.map((task) => ({ id: `task-${task.id}`, prompt: task.taskText })), T0.toISOString()))!;
+  await claimForBatch(db, batchId, run.id, wave.map((task) => task.id), T0.toISOString());
+  await runTick(db, { provider, load, now: at(60) }); // ещё не зависший: ждём
+  assert.equal((sqlite.prepare("SELECT status FROM robot_batches WHERE id=?").get(batchId) as { status: string }).status, "submitting");
+  await runTick(db, { provider, load, now: at(200) }); // больше трёх минут: снят
+  assert.equal((sqlite.prepare("SELECT status FROM robot_batches WHERE id=?").get(batchId) as { status: string }).status, "failed");
+  assert.equal((sqlite.prepare("SELECT COUNT(*) n FROM robot_tasks WHERE run_id=? AND status='claimed' AND batch_id=?").get(run.id, batchId) as { n: number }).n, 0);
+  assert.ok((await listLog(db)).some((row) => /завис на отправке/.test(row.message)));
+  for (let sec = 260; sec <= 260 + 61 * 14 && (await runById(db, run.id))!.status !== "done"; sec += 61) await runTick(db, { provider, load, now: at(sec) });
+  assert.equal((await runById(db, run.id))!.status, "done"); // запуск не повис навсегда
 });

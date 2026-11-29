@@ -179,7 +179,7 @@ export async function activeRunsCount(db: D1Database): Promise<number> {
 export async function runStats(db: D1Database, runId: number, now = new Date().toISOString()): Promise<{ batches: number; ok: number; failed: number; input: number; output: number; minutes: number } | null> {
   const run = await runById(db, runId);
   if (!run) return null;
-  const row = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(ok_count),0) AS ok, COALESCE(SUM(failed_count),0) AS failed, COALESCE(SUM(input_tokens),0) AS i, COALESCE(SUM(output_tokens),0) AS o, MIN(submitted_at) AS first FROM robot_batches WHERE run_id=?').bind(runId).first<{ n: number; ok: number; failed: number; i: number; o: number; first: string | null }>();
+  const row = await db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(ok_count),0) AS ok, COALESCE(SUM(failed_count),0) AS failed, COALESCE(SUM(input_tokens),0) AS i, COALESCE(SUM(output_tokens),0) AS o, MIN(submitted_at) AS first, MAX(completed_at) AS last FROM robot_batches WHERE run_id=?').bind(runId).first<{ n: number; ok: number; failed: number; i: number; o: number; first: string | null; last: string | null }>();
   const from = Date.parse(row?.first ?? run.createdAt);
-  return { batches: row?.n ?? 0, ok: row?.ok ?? 0, failed: row?.failed ?? 0, input: row?.i ?? 0, output: row?.o ?? 0, minutes: Math.max(1 / 60, (Date.parse(now) - from) / 60000) };
+  return { batches: row?.n ?? 0, ok: row?.ok ?? 0, failed: row?.failed ?? 0, input: row?.i ?? 0, output: row?.o ?? 0, minutes: Math.max(1 / 60, (Date.parse(row?.last ?? now) - from) / 60000) }; // до последнего принятого пакета, а не до момента закрытия запуска
 }
