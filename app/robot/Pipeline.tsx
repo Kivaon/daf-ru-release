@@ -20,6 +20,7 @@ const pageKey = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith
 
 /** Робот: карта, общее «Задание» (из очереди перека или вручную по стороне), общий «Ответ». Одобрение черновиков — на листе или кнопкой стороны. */
 const WAVE = 10; // заданий в одной волне запуска перека
+const PACK_KEY = "daf-ru-robot-pack", ARTICLE_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10, 12], CHAR_OPTIONS = [3000, 6000, 9000, 12000, 20000];
 export default function Pipeline({ tractate, onTractate, labels = {}, initialPerek }: { tractate: string; onTractate: (name: string) => void; labels?: Record<string, string>; initialPerek?: number }) {
   const [perakim, setPerakim] = useState<Perek[]>([]);
   const [runs, setRuns] = useState<RunInfo[]>([]);
@@ -37,8 +38,17 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
   const [checks, setChecks] = useState<CheckState>({});
   const [checksReady, setChecksReady] = useState(false);
   const [perek, setPerek] = useState(1);
-  const [maxArticles, setMaxArticles] = useState(3);
-  const [maxChars, setMaxChars] = useState(6000);
+  // размер задания запоминается в браузере: по умолчанию 5 статей и 9000 букв источников (так переводилось без ошибок)
+  const [maxArticles, setMaxArticles] = useState(5);
+  const [maxChars, setMaxChars] = useState(9000);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PACK_KEY) || "null") as { maxArticles?: number; maxChars?: number } | null;
+      if (saved && ARTICLE_OPTIONS.includes(saved.maxArticles ?? 0)) setMaxArticles(saved.maxArticles!);
+      if (saved && CHAR_OPTIONS.includes(saved.maxChars ?? 0)) setMaxChars(saved.maxChars!);
+    } catch { /* хранилище недоступно — остаются значения по умолчанию */ }
+  }, []);
+  const savePack = (next: { maxArticles: number; maxChars: number }) => { try { localStorage.setItem(PACK_KEY, JSON.stringify(next)); } catch { /* не страшно */ } };
   const [queueTask, setQueueTask] = useState<Copied | null>(null); // очередное ждущее задание перека (показывается сразу)
   const [upcoming, setUpcoming] = useState<Copied | null>(null); // задание после очередного: подгружено заранее, чтобы положить в буфер в момент вставки ответа
   const [custom, setCustom] = useState<Copied | null>(null); // задание, собранное по выделению или вручную
@@ -149,7 +159,7 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
       if (!pre.need && !pre.queuedTasks) { setMessage("В этом переке нечего запускать."); return; }
       setMessage("");
       setAsk({
-        text: `Запустить перек ${p.n} на сервере?\nПровайдер: ${pre.provider.label}.\nРеплик без перевода: ${pre.need}. Заданий уже в очереди: ${pre.queuedTasks} (≈ ${Math.round(pre.queuedChars / 3000)} тыс. токенов на входе).\nНедостающие задания подготовятся сами; отправка волнами по ${WAVE} заданий.${runLimit ? `\nПРОБНЫЙ ЗАПУСК: уйдут только первые ${runLimit} заданий.` : ""}`,
+        text: `Запустить перек ${p.n} на сервере?\nПровайдер: ${pre.provider.label}.\nРеплик без перевода: ${pre.need}. Заданий уже в очереди: ${pre.queuedTasks} (≈ ${Math.round(pre.queuedChars / 3000)} тыс. токенов на входе).\nНедостающие задания подготовятся сами (статей в задании ≤ ${maxArticles}, букв источников ≤ ${maxChars}); отправка волнами по ${WAVE} заданий.${runLimit ? `\nПРОБНЫЙ ЗАПУСК: уйдут только первые ${runLimit} заданий.` : ""}`,
         yes: () => { setAsk(null); void run(async () => {
           if (pre.need > 0) { let from: number | null = 0; while (from !== null) { const part: { next: number | null } = await call({ action: "plan", tractate, perek: p.n, from, maxArticles, maxChars }); from = part.next; setMessage("Готовим задания…"); } }
           const started = await call<{ runId: number; tasks: number; queued?: boolean }>({ action: "runStart", tractate, perek: p.n, waveSize: WAVE, limit: runLimit || undefined });
@@ -176,7 +186,7 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
       setMessage("");
       if (!todo.length) { setMessage(lines.join("; ") || "Нечего ставить в очередь."); return; }
       setAsk({
-        text: `Поставить в очередь переки: ${todo.map((item) => item.n).join(" → ")}?\nОни пойдут по одному, по возрастанию номера; следующий начнётся, когда закончится предыдущий. Недостающие задания подготовятся сами.\n${lines.join("\n")}\nПровайдер: ${provider?.label ?? "?"}.`,
+        text: `Поставить в очередь переки: ${todo.map((item) => item.n).join(" → ")}?\nОни пойдут по одному, по возрастанию номера; следующий начнётся, когда закончится предыдущий. Недостающие задания подготовятся сами: статей в задании ≤ ${maxArticles}, букв источников ≤ ${maxChars}.\n${lines.join("\n")}\nПровайдер: ${provider?.label ?? "?"}.`,
         yes: () => { setAsk(null); void run(async () => {
           let first = 0, queuedCount = 0;
           for (const item of todo) {
@@ -351,8 +361,8 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
   const controls = (
     <div className="robotControls">
       <label>Перек <select value={perek} onChange={(event) => setPerek(Number(event.target.value))}>{perakim.map((p) => <option key={p.n} value={p.n}>{p.n}. {p.he} ({p.start}–{p.end})</option>)}</select></label>
-      <label>Статей в задании ≤ <select value={maxArticles} onChange={(event) => setMaxArticles(Number(event.target.value))}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}</select></label>
-      <label>Букв источников ≤ <select value={maxChars} onChange={(event) => setMaxChars(Number(event.target.value))}>{[3000, 6000, 9000, 12000, 20000].map((n) => <option key={n}>{n}</option>)}</select></label>
+      <label>Статей в задании ≤ <select value={maxArticles} onChange={(event) => { const n = Number(event.target.value); setMaxArticles(n); savePack({ maxArticles: n, maxChars }); }}>{ARTICLE_OPTIONS.map((n) => <option key={n}>{n}</option>)}</select></label>
+      <label>Букв источников ≤ <select value={maxChars} onChange={(event) => { const n = Number(event.target.value); setMaxChars(n); savePack({ maxArticles, maxChars: n }); }}>{CHAR_OPTIONS.map((n) => <option key={n}>{n}</option>)}</select></label>
       <button disabled={busy} onClick={() => void plan()}>Подготовить задания</button>
       <button disabled={busy} onClick={() => void cancel()}>Убрать ждущие</button>
       <button disabled={busy} onClick={() => void releaseAll()}>Вернуть взятые в очередь</button>
