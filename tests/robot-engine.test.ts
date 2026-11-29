@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { createTask, claimTask, mapStates, peekTask } from "../db/robotTaskStore.ts";
 import { limitsFromEnv, listLog, listRuns, queuePaused, setQueuePaused } from "../db/robotRunStore.ts";
-import { runTick, startRun, stopRun } from "../app/robotEngine.ts";
+import { burstFromEnv, robotBusy, runBurst, runTick, startRun, stopRun } from "../app/robotEngine.ts";
 import { taskForSelection } from "../app/robotService.ts";
 import { anthropicProvider, mockAnswer, mockProvider, openaiProvider, providerFor, type BatchProvider } from "../app/robotProvider.ts";
 import { robotTask } from "../app/robotModel.ts";
@@ -344,4 +344,36 @@ test("пакетов на запуск и всего столько, сколь�
   await startRun(second.db, provider, { tractate: "Arakhin", perek: 3, waveSize: 1 }, T0.toISOString());
   for (let i = 0; i < 6; i++) await runTick(second.db, { provider, load, now: at(i * 61) }); // по умолчанию — два
   assert.equal((second.sqlite.prepare("SELECT COUNT(*) n FROM robot_batches WHERE status IN ('submitting','submitted','processing')").get() as { n: number }).n, 2);
+});
+
+// ——— проходы внутри минуты ———
+test("проходы внутри минуты: пакет, готовый через 25 секунд, принимается и следующая волна уходит в ту же минуту", async () => {
+  const { db } = database(); await seed(db);
+  const provider = mockProvider({ delayMs: 25_000 });
+  await startRun(db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString());
+  let clock = T0.getTime(); const passAt: number[] = [];
+  const passes = await runBurst(async (now) => { passAt.push((now!.getTime() - T0.getTime()) / 1000); await runTick(db, { provider, load, now }); }, () => robotBusy(db),
+    { passes: 6, intervalMs: 10_000, sleep: async (ms) => { clock += ms; }, clock: () => new Date(clock) });
+  assert.equal(passes, 6); assert.deepEqual(passAt, [0, 10, 20, 30, 40, 50]);
+  const log = await listLog(db);
+  assert.equal(log.filter((row) => /Волна: отправлено/.test(row.message)).length, 3); // две волны сразу (два слота) и третья после приёма первой — всё внутри одной минуты
+  assert.equal(log.filter((row) => /Пакет получен/.test(row.message)).length >= 1, true);
+  // по одному проходу в минуту: за те же две минуты уходит одна волна (второй проход только принимает результат)
+  const single = database(); await seed(single.db);
+  await startRun(single.db, provider, { tractate: "Arakhin", perek: 3, waveSize: 2 }, T0.toISOString());
+  await runTick(single.db, { provider, load, now: at(0) }); await runTick(single.db, { provider, load, now: at(60) });
+  assert.equal((await listLog(single.db)).filter((row) => /Волна: отправлено/.test(row.message)).length, 1);
+});
+
+test("проходы внутри минуты: без работы проход один; ошибка прохода не останавливает остальные; настройки из секретов", async () => {
+  const { db } = database();
+  let calls = 0, slept = 0;
+  assert.equal(await runBurst(async () => { calls++; }, () => robotBusy(db), { passes: 5, sleep: async () => { slept++; } }), 1); // ни запусков, ни пакетов
+  assert.deepEqual([calls, slept], [1, 0]);
+  let n = 0;
+  assert.equal(await runBurst(async () => { n++; if (n === 2) throw new Error("сбой"); }, async () => true, { passes: 4, sleep: async () => undefined }), 4);
+  assert.equal(n, 4);
+  assert.deepEqual(burstFromEnv({}), { passes: 5, intervalMs: 10_000 });
+  assert.deepEqual(burstFromEnv({ ROBOT_BURST_PASSES: "1", ROBOT_BURST_SECONDS: "20" }), { passes: 1, intervalMs: 20_000 });
+  assert.deepEqual(burstFromEnv({ ROBOT_BURST_PASSES: "99", ROBOT_BURST_SECONDS: "1" }), { passes: 5, intervalMs: 10_000 });
 });

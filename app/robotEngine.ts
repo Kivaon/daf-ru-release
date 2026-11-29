@@ -178,3 +178,28 @@ export async function runTick(db: D1Database, ctx: { provider: BatchProvider; lo
   if (summary.finished > 0) await startQueued(); // перек закончился: следующий начнётся уже в этом проходе (первая волна уйдёт в следующем)
   return summary;
 }
+
+/** Есть ли что двигать: идущие или ждущие в очереди запуски, пакеты в обработке. */
+export async function robotBusy(db: D1Database): Promise<boolean> {
+  const open = await db.prepare("SELECT (SELECT COUNT(*) FROM robot_runs WHERE status IN ('active','stopping','queued')) AS runs, (SELECT COUNT(*) FROM robot_batches WHERE status IN ('submitting','submitted','processing')) AS batches").first<{ runs: number; batches: number }>();
+  return Boolean(open?.runs || open?.batches);
+}
+
+export type BurstOptions = { passes?: number; intervalMs?: number; sleep?: (ms: number) => Promise<void>; clock?: () => Date };
+/** Cron срабатывает раз в минуту, а пакет у провайдера может закончиться в любую секунду: проход повторяется внутри минуты каждые intervalMs, пока есть что двигать.
+ *  Так ночью (экран /robot закрыт) слот простаивает секунды, а не минуту. Ошибка одного прохода не останавливает остальные. Возвращает число проходов. */
+export async function runBurst(pass: (now: Date | undefined) => Promise<unknown>, busy: () => Promise<boolean>, options: BurstOptions = {}): Promise<number> {
+  const passes = Math.max(1, options.passes ?? 5), interval = options.intervalMs ?? 10_000, sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let done = 0;
+  for (let index = 0; index < passes; index++) {
+    try { await pass(options.clock?.()); } catch (error) { console.error("Robot burst pass failed", error instanceof Error ? error.message : "unknown"); }
+    done++;
+    if (index < passes - 1) { if (!(await busy().catch(() => false))) break; await sleep(interval); }
+  }
+  return done;
+}
+/** ROBOT_BURST_PASSES (проходов за минуту, по умолчанию 5; 1 — как раньше, один проход) и ROBOT_BURST_SECONDS (интервал, по умолчанию 10). */
+export function burstFromEnv(env: Record<string, unknown>): BurstOptions {
+  const bounded = (value: unknown, min: number, max: number, fallback: number) => { const n = Number(value); return Number.isInteger(n) && n >= min && n <= max ? n : fallback; };
+  return { passes: bounded(env.ROBOT_BURST_PASSES, 1, 6, 5), intervalMs: bounded(env.ROBOT_BURST_SECONDS, 5, 30, 10) * 1000 };
+}
