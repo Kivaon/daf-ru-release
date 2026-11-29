@@ -39,7 +39,7 @@ test('source snapshot has refs from source pages, no translation-derived denomin
  const data=JSON.parse(readFileSync(new URL('../app/data/source-index.json',import.meta.url),'utf8'));
  for(const t of TRACTATES){const index=data.tractates[t.sefaria];assert.ok(index);for(const [page,items] of Object.entries(index.pages) as [string,string[]][]){assert.ok(pagesFor(t).includes(page));assert.equal(new Set(items).size,items.length);assert.ok(items.every(ref=>ref.startsWith(page+':')));}}
  assert.equal(Object.keys(data.tractates.Pesachim.pages).length,240);assert.equal(Object.values(data.tractates.Pesachim.pages).flat().length,3519);
- assert.ok(data.tractates.Shekalim.error);
+ assert.equal(data.tractates.Shekalim, undefined);
 });
 test('SQL aggregates drafts across editors once and never returns private text or owners',async()=>{
  const sqlite=new DatabaseSync(':memory:');for(const file of ['0000_amused_newton_destine','0001_spanning_articles','0002_user_roles','0003_editor_batches','0004_flashy_zaladane','0007_robot_drafts'])sqlite.exec(readFileSync(new URL(`../drizzle/${file}.sql`,import.meta.url),'utf8'));

@@ -5,7 +5,6 @@ export const TRACTATES: Tractate[] = [
   { sefaria:"Shabbat", shas:"shabbos", ru:"Шаббат", he:"שבת", lastDaf:157, lastSide:"b" },
   { sefaria:"Eruvin", shas:"eruvin", ru:"Эрувин", he:"עירובין", lastDaf:105, lastSide:"a" },
   { sefaria:"Pesachim", shas:"pesachim", ru:"Псахим", he:"פסחים", lastDaf:121, lastSide:"b" },
-  { sefaria:"Shekalim", shas:"shekalim", ru:"Шкалим", he:"שקלים", lastDaf:22, lastSide:"b" },
   { sefaria:"Yoma", shas:"yoma", ru:"Йома", he:"יומא", lastDaf:88, lastSide:"a" },
   { sefaria:"Sukkah", shas:"sukkah", ru:"Сукка", he:"סוכה", lastDaf:56, lastSide:"b" },
   { sefaria:"Beitzah", shas:"beitzah", ru:"Бейца", he:"ביצה", lastDaf:40, lastSide:"b" },
