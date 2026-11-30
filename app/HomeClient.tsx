@@ -176,10 +176,10 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   useEffect(() => { if (!whatsNewSeen()) setWhatsNewOpen(true); }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
-  // прототип: нижняя шторка с переводом (только телефон, включается адресом ?sheet=1, выключается ?sheet=0)
+  // нижняя шторка с переводом: основной вид на телефоне; прежний вид можно вернуть адресом ?sheet=0 (а ?sheet=1 снова включает шторку)
   // Правило: размер шторки меняет только жест читателя; положение и масштаб листа — только сам читатель (пальцем или кнопками над листом).
   type SheetState = "peek" | "half" | "full";
-  const [sheetFlag, setSheetFlag] = useState(false);
+  const [sheetFlag, setSheetFlag] = useState(true);
   const [sheetState, setSheetState] = useState<SheetState>("peek");
   const [viewportH, setViewportH] = useState(800);
   const replySwipe = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -202,8 +202,8 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   useEffect(() => {
     try {
       const flag = new URLSearchParams(window.location.search).get("sheet");
-      if (flag === "1") window.localStorage.setItem("daf-ru:sheet", "1"); else if (flag === "0") window.localStorage.removeItem("daf-ru:sheet");
-      setSheetFlag(window.localStorage.getItem("daf-ru:sheet") === "1");
+      if (flag === "1" || flag === "0") window.localStorage.setItem("daf-ru:sheet", flag);
+      setSheetFlag(window.localStorage.getItem("daf-ru:sheet") !== "0");
     } catch { /* хранилище недоступно: шторка выключена */ }
     const resize = () => setViewportH(window.innerHeight);
     resize();
