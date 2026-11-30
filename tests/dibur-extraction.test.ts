@@ -31,7 +31,7 @@ test('жирное <b> важнее любых разделителей',()=>{
  assert.equal(diburOf(he,"ארבעה ראשי שנים הן. בכל דוכתי תני הן. ועוד"),'ארבעה ראשי שנים הן');
 });
 
-test('настоящий снимок Рош ха-Шана 2а: дибуры Тосафот короткие',()=>{
+test('настоящий снимок Рош а-Шана 2а: дибуры Тосафот короткие',()=>{
  const snapshot=JSON.parse(readFileSync(new URL('../public/comments/Rosh_Hashanah/2a.json',import.meta.url),'utf8'));
  const refs=Array.from({length:12},(_,i)=>`2a:${i+1}`);
  const comments=sourceComments(linksFromCommentSnapshot(snapshot),'Rosh Hashanah',refs);

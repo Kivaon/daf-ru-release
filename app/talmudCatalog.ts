@@ -8,7 +8,7 @@ export const TRACTATES: Tractate[] = [
   { sefaria:"Yoma", shas:"yoma", ru:"Йома", he:"יומא", lastDaf:88, lastSide:"a" },
   { sefaria:"Sukkah", shas:"sukkah", ru:"Сукка", he:"סוכה", lastDaf:56, lastSide:"b" },
   { sefaria:"Beitzah", shas:"beitzah", ru:"Бейца", he:"ביצה", lastDaf:40, lastSide:"b" },
-  { sefaria:"Rosh Hashanah", shas:"rosh-hashanah", ru:"Рош ха-Шана", he:"ראש השנה", lastDaf:35, lastSide:"a" },
+  { sefaria:"Rosh Hashanah", shas:"rosh-hashanah", ru:"Рош а-Шана", he:"ראש השנה", lastDaf:35, lastSide:"a" },
   { sefaria:"Taanit", shas:"taanis", ru:"Таанит", he:"תענית", lastDaf:31, lastSide:"a" },
   { sefaria:"Megillah", shas:"megillah", ru:"Мегила", he:"מגילה", lastDaf:32, lastSide:"a" },
   { sefaria:"Moed Katan", shas:"moed-katan", ru:"Моэд Катан", he:"מועד קטן", lastDaf:29, lastSide:"a" },
