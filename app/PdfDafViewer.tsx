@@ -249,7 +249,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef }: {
+export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -267,6 +267,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   zoomTargetRef?: MutableRefObject<((x: number, y: number) => TextRect | null) | null>;
   // связка: выбор реплики внизу подстраивает лист (подвинуть к реплике, масштаб не менять)
   focusBlockRef?: MutableRefObject<((blockId: string) => void) | null>;
+  // жест масштабирования двумя пальцами (на тачпаде) над листом меняет масштаб листа, а не страницы; значение — новый масштаб листа
+  onZoom?: (zoom: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -494,6 +496,74 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     if (event.altKey || (coarsePointer() && doubleTap)) open();
     else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
+  // Масштаб листа жестом: сначала лист плавно масштабируется стилем, через 0,18 с без движения масштаб применяется и лист перерисовывается;
+  // точка под курсором остаётся под курсором.
+  const zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  const pinch = useRef<{ base: number; f: number; ox: number; oy: number; cx: number; cy: number; timer: number } | null>(null);
+  const afterZoom = useRef<{ ox: number; oy: number; cx: number; cy: number; ratio: number } | null>(null);
+  useEffect(() => {
+    if (!onZoom) return;
+    const stage = stageRef.current, view = stage?.parentElement;
+    if (!stage || !view) return;
+    const MIN = 0.6, MAX = 2.5;
+    const begin = (x: number, y: number) => {
+      if (!pinch.current) {
+        const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+        pinch.current = { base: zoomNow.current, f: 1, ox: x - stageBox.left, oy: y - stageBox.top, cx: x - viewBox.left, cy: y - viewBox.top, timer: 0 };
+        stage.style.transformOrigin = `${pinch.current.ox}px ${pinch.current.oy}px`;
+      }
+      return pinch.current;
+    };
+    const commit = () => {
+      const p = pinch.current;
+      if (!p) return;
+      pinch.current = null;
+      const target = Math.round(p.base * p.f * 100) / 100;
+      if (Math.abs(target - zoomNow.current) < 0.01) { stage.style.transform = ""; stage.style.transformOrigin = ""; return; }
+      afterZoom.current = { ox: p.ox, oy: p.oy, cx: p.cx, cy: p.cy, ratio: target / p.base };
+      onZoom(target);
+    };
+    const update = (p: NonNullable<typeof pinch.current>, factor: number) => {
+      p.f = Math.min(MAX / p.base, Math.max(MIN / p.base, factor));
+      stage.style.transform = `scale(${p.f})`;
+      window.clearTimeout(p.timer);
+      p.timer = window.setTimeout(commit, 180);
+    };
+    // Chrome, Edge, Firefox: щипок на тачпаде приходит как колесо с зажатым Ctrl
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const p = begin(event.clientX, event.clientY);
+      update(p, p.f * Math.exp(-event.deltaY * 0.01));
+    };
+    // Safari: собственные события жеста
+    const gestureStart = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number }; begin(e.clientX, e.clientY); };
+    const gestureChange = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number; scale: number }; update(begin(e.clientX, e.clientY), e.scale); };
+    const gestureEnd = (event: Event) => { event.preventDefault(); const p = pinch.current; if (p) window.clearTimeout(p.timer); commit(); };
+    view.addEventListener("wheel", wheel, { passive: false });
+    view.addEventListener("gesturestart", gestureStart);
+    view.addEventListener("gesturechange", gestureChange);
+    view.addEventListener("gestureend", gestureEnd);
+    return () => {
+      view.removeEventListener("wheel", wheel);
+      view.removeEventListener("gesturestart", gestureStart);
+      view.removeEventListener("gesturechange", gestureChange);
+      view.removeEventListener("gestureend", gestureEnd);
+      if (pinch.current) window.clearTimeout(pinch.current.timer);
+    };
+  }, [onZoom]);
+  // лист перерисован в новом масштабе: снимаем временное масштабирование и возвращаем точку под курсор
+  useEffect(() => {
+    const move = afterZoom.current, stage = stageRef.current, view = stage?.parentElement;
+    if (!move || !stage || !view || status !== "ready") return;
+    afterZoom.current = null;
+    stage.style.transform = ""; stage.style.transformOrigin = "";
+    const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+    const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop;
+    view.scrollLeft = left + move.ox * move.ratio - move.cx;
+    view.scrollTop = top + move.oy * move.ratio - move.cy;
+  }, [size.width, size.height, status]);
   useEffect(() => {
     if (!focusBlockRef) return;
     focusBlockRef.current = (blockId) => {

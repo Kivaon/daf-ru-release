@@ -470,3 +470,7 @@
 /* связка в шторке: выключена — серая цепочка, включена — зелёная плашка */
 .sheetNav .linkToggle{color:#8a958f;border-color:#c6cec8;background:transparent}
 .sheetNav .linkToggle.on{color:#1f4a3a;border-color:#8fb0a0;background:#dfeae3}
+
+/* мишень на компьютере: вернуть базовый масштаб листа 150% */
+.dafNavigation .zoomTarget{display:inline-grid;place-items:center;margin-left:auto;width:32px;height:32px;padding:0;color:#315f51}
+.dafNavigation .zoomTarget:disabled{opacity:.4;cursor:default}
