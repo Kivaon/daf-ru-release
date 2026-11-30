@@ -186,7 +186,8 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, canSwipe, enterFro
             // строка (или колонка комментария), на которую нажали, по ширине рамки; вне текста — общий читабельный масштаб
             const line = doubleTapZoom.resolve?.((px - view.current.x) / view.current.scale, (py - view.current.y) / view.current.scale);
             if (line) {
-              const target = Math.min(max, Math.max(fit * 2.2, (frameW - 16) / Math.max(1, line.width)));
+              // по 10% запаса слева и справа от строки
+              const target = Math.min(max, Math.max(fit * 2.2, (frameW - 16) / Math.max(1, line.width * 1.2)));
               apply({ scale: target, x: frameW / 2 - (line.left + line.width / 2) * target, y: frameH * 0.4 - (line.top + line.height / 2) * target });
             } else {
               const target = Math.min(max, fit * doubleTapZoom.to / 100), ratio = target / view.current.scale;
