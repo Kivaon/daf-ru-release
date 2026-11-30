@@ -391,37 +391,39 @@
 /* ===== Прототип: нижняя шторка с переводом (телефон, ?sheet=1) ===== */
 @media(max-width:640px){
   body.sheetMode{overflow:hidden;height:100dvh;overscroll-behavior:none}
+  html:has(body.sheetMode){overscroll-behavior-x:none}
   body.sheetMode .siteFooter{display:none}
-  /* шапка сайта скрыта и выезжает по кнопке ☰ в шторке */
-  body.sheetMode .topbar{position:fixed;top:0;left:0;right:0;z-index:40;transform:translateY(-100%);transition:transform .25s ease}
-  body.sheetMode .topbar.sheetMenuOpen{transform:none}
-  body.sheetMode .workspace{display:block;position:relative;height:100dvh;min-height:0}
-  body.sheetMode .dafPane{position:absolute;left:0;right:0;top:0;bottom:var(--sheet-visible,120px);height:auto;display:flex;flex-direction:column;padding:0;border-bottom:0;overflow:hidden}
+  body.sheetMode .brand>span:not(.brandPages){display:none}
+  body.sheetMode .whatsNewButton,body.sheetMode .mobileEmail,body.sheetMode .mobileIcon{display:none}
+  body.sheetMode .topbar .account>span,body.sheetMode .topbar .account>.accountLink,body.sheetMode .topbar .account>.signInButton{display:flex}
+  body.sheetMode .workspace{display:block;position:relative;height:calc(100dvh - 52px);min-height:0}
+  body.sheetMode .dafPane{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;display:flex;flex-direction:column;padding:0;border-bottom:0;overflow:hidden}
   body.sheetMode .dafViewport{flex:1 1 auto;height:auto;min-height:0}
   body.sheetMode .compactNavigation,body.sheetMode .replyNavigation{display:none}
   body.sheetMode .studyPane{position:fixed;left:0;right:0;bottom:0;z-index:25;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;border-radius:18px 18px 0 0;background:#f3efe3;box-shadow:0 -4px 22px rgba(20,30,25,.3);padding:0 12px 28px}
   body.sheetMode .studyPane.sheetSnap{transition:top .32s cubic-bezier(.2,.8,.2,1)}
-  body.sheetMode .viewSettingsPanel{position:fixed;left:12px;right:12px;top:12px;width:auto;max-height:calc(100dvh - 24px);overflow:auto;z-index:45}
+  body.sheetMode .viewSettingsPanel{position:fixed;left:12px;right:12px;top:60px;width:auto;max-height:calc(100dvh - 72px);overflow:auto;z-index:45}
 }
-.sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:8px 12px 8px;padding-top:max(8px,env(safe-area-inset-top,0px));background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+/* главная полоса в режиме шторки: логотип, трактат, страница, «Вид», меню */
+.headerPick{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;margin:0 4px}
+.headerPick select{flex:1 1 0;min-width:0;max-width:110px;height:36px;padding:0 16px 0 8px;border:1px solid rgba(249,243,222,.38);border-radius:8px;background:rgba(249,243,222,.08);color:#f9f3de;font:600 13px system-ui}
+.headerPick select:nth-of-type(2){flex:0 0 66px;padding-right:14px}
+.headerPick option{color:#17342e;background:#fff}
+.headerPick .viewSettings{margin:0;flex:0 0 auto}
+.headerPick .viewSettingsButton{height:36px;padding:0 9px;border:1px solid rgba(249,243,222,.38);border-radius:8px;background:transparent;color:#f9f3de;font:600 13px system-ui}
+.headerPick .viewSettingsButton span{display:none}
+.sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:8px 12px 8px;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .sheetGrab{width:42px;height:5px;border-radius:3px;background:#cfc9b8;margin:0 auto 8px}
-.sheetRow,.sheetNav{display:flex;align-items:center;gap:6px}
-.sheetRow{margin-bottom:6px}
-.sheetSpacer{flex:1}
-.sheetRow>button,.sheetRow .viewSettingsButton,.sheetRow .printPageButton,.sheetNav>button{flex:0 0 auto;height:38px;min-width:38px;border:1px solid #c6cec8;border-radius:10px;background:transparent;color:#17342e;font:600 14px system-ui;cursor:pointer;margin:0}
-.sheetRow .viewSettings{margin:0}
-.sheetRow .viewSettingsButton{padding:0 9px}
-.sheetRow .sheetPage{flex:0 1 auto;min-width:0;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sheetNav>button{flex:0 0 38px}
+.sheetNav{display:flex;align-items:center;gap:6px}
+.sheetNav>button,.sheetNav .printPageButton{flex:0 0 38px;height:38px;min-width:38px;border:1px solid #c6cec8;border-radius:10px;background:transparent;color:#17342e;font:600 14px system-ui;cursor:pointer;margin:0;padding:0}
 .sheetNav>button:disabled{opacity:.4}
 .sheetTitle{flex:1;min-width:0}
 .sheetTitle b{display:block;font:700 15px/1.25 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheetTitle span{display:block;font-size:12px;color:#6b7d73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheetNav .sheetLens{flex:0 0 auto;width:auto;padding:0 12px;border:0;border-radius:16px;background:#f0c24b;color:#153d35;font:600 12px system-ui}
-.pagePicker{position:fixed;left:12px;right:12px;top:12px;z-index:45;padding:12px;border:1px solid #c9cdc2;border-radius:12px;background:#fbfaf6;box-shadow:0 10px 30px rgba(20,30,25,.3);cursor:default}
-.pickerRow{display:flex;gap:6px;align-items:center}
-.pickerRow select{flex:1;min-width:0;height:40px;font-size:14px}
-.pickerRow button{flex:0 0 40px;height:40px;border:1px solid #c6cec8;border-radius:10px;background:transparent;font-size:16px}
-.pickerPdf{display:block;margin-top:10px;font-size:13px;color:#315f51}
-.lensTools{position:absolute;left:8px;bottom:8px;z-index:6;display:flex;gap:6px;pointer-events:none}
+.sideReply{position:fixed;z-index:30;width:24px;height:76px;margin-top:-38px;border:0;background:rgba(21,61,53,.55);color:#f9f3de;font-size:26px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,25,.25)}
+.sideReply:disabled{opacity:.25}
+.sideLeft{left:0;border-radius:0 12px 12px 0}
+.sideRight{right:0;border-radius:12px 0 0 12px}
+.lensTools{position:absolute;left:8px;top:8px;z-index:6;display:flex;gap:6px;pointer-events:none}
 .lensTools button{pointer-events:auto;padding:7px 11px;border:0;border-radius:16px;background:rgba(21,61,53,.92);color:#f9f3de;font:600 12px system-ui;box-shadow:0 2px 8px rgba(20,30,25,.35);cursor:pointer}

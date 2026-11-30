@@ -12,7 +12,7 @@ export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void; fi
 // scrolled by swiping outside the frame. The content is placed with a CSS transform;
 // `--sheet-scale` tells the content the scale, so that small notes can be drawn at a
 // readable size.
-export function PanZoom({ children, apiRef, onScale, onSwipe }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void }) {
+export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleTapZoom }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void; inset?: number; doubleTapZoom?: { below: number; to: number } }) {
   const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ x: 0, y: 0, scale: 1 });
@@ -21,13 +21,18 @@ export function PanZoom({ children, apiRef, onScale, onSwipe }: { children: (foc
   const moved = useRef(false);
   const user = useRef(false);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
+  const lastTap = useRef<{ x: number; y: number; t: number } | null>(null);
+  const insetRef = useRef(0);
+  const doubleTapRef = useRef(false);
+  doubleTapRef.current = !!doubleTapZoom;
+  insetRef.current = inset;
 
   const limits = useCallback(() => {
     const f = frame.current, c = content.current;
     if (!f || !c) return { fit: 1, max: 1.4, width: 1, height: 1, frameW: 1, frameH: 1 };
     const width = c.offsetWidth || 1, height = c.offsetHeight || 1;
     const fit = f.clientWidth / width;
-    return { fit, max: Math.max(fit * 2.5, 1.4), width, height, frameW: f.clientWidth, frameH: f.clientHeight };
+    return { fit, max: doubleTapRef.current ? Math.max(fit * 5, 1.8) : Math.max(fit * 2.5, 1.4), width, height, frameW: f.clientWidth, frameH: Math.max(1, f.clientHeight - insetRef.current) };
   }, []);
 
   const apply = useCallback((next: View) => {
@@ -54,6 +59,9 @@ export function PanZoom({ children, apiRef, onScale, onSwipe }: { children: (foc
     observer.observe(f); observer.observe(c);
     return () => observer.disconnect();
   }, [apply, limits]);
+
+  // шторка закрывает нижнюю часть рамки: лист продолжается под ней и прокручивается так, чтобы нижний край можно было поднять над шторкой
+  useEffect(() => { if (user.current) apply(view.current); else apply({ x: 0, y: 0, scale: limits().fit }); }, [inset, apply, limits]);
 
   const focus = useCallback((box: Box) => {
     const { frameH } = limits();
@@ -124,10 +132,28 @@ export function PanZoom({ children, apiRef, onScale, onSwipe }: { children: (foc
       if (wasPinch && view.current.scale <= limits().fit * 1.12) { user.current = false; apply({ x: 0, y: view.current.y, scale: limits().fit }); }
       const start = swipe.current;
       swipe.current = null;
+      const edge = (x: number) => x < 28 || x > window.innerWidth - 28; // у края экрана жест «назад» браузера
+      let swiped = false;
       // на 100% быстрый горизонтальный жест листает страницы
-      if (start && onSwipe && !wasPinch && view.current.scale <= limits().fit * 1.03) {
+      if (start && onSwipe && !wasPinch && !edge(start.x) && view.current.scale <= limits().fit * 1.03) {
         const dx = event.clientX - start.x, dy = event.clientY - start.y;
-        if (Math.abs(dx) >= 70 && Math.abs(dy) <= Math.abs(dx) * 0.45 && Date.now() - start.t < 800) { moved.current = true; onSwipe(dx < 0 ? 1 : -1); }
+        if (Math.abs(dx) >= 60 && Math.abs(dy) <= Math.abs(dx) * 0.55 && Date.now() - start.t < 800) { moved.current = true; swiped = true; onSwipe(dx < 0 ? 1 : -1); }
+      }
+      // двойное касание на мелком масштабе приближает до читабельного (в обратную сторону — жестами или кнопкой «По ширине»)
+      if (doubleTapZoom && start && !wasPinch && !swiped && !moved.current && Date.now() - start.t < 400) {
+        const now = Date.now(), prev = lastTap.current;
+        if (prev && now - prev.t < 350 && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) < 30) {
+          lastTap.current = null;
+          const { fit, max, frameW, frameH } = limits();
+          if (view.current.scale < fit * doubleTapZoom.below / 100) {
+            const target = Math.min(max, fit * doubleTapZoom.to / 100), ratio = target / view.current.scale;
+            const box = frame.current!.getBoundingClientRect(), px = event.clientX - box.left, py = event.clientY - box.top;
+            const c = content.current;
+            if (c) { c.style.transition = "transform .25s ease"; window.setTimeout(() => { c.style.transition = ""; }, 280); }
+            user.current = true; moved.current = true; // второе касание не должно открыть словарь
+            apply({ scale: target, x: frameW / 2 - (px - view.current.x) * ratio, y: frameH * 0.4 - (py - view.current.y) * ratio });
+          }
+        } else lastTap.current = { x: event.clientX, y: event.clientY, t: now };
       }
     }}
     onPointerCancel={(event) => { touched.current.delete(event.pointerId); gesture.current = null; swipe.current = null; }}
