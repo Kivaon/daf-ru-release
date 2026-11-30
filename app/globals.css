@@ -420,3 +420,6 @@
 .sideRight{right:0;border-radius:12px 0 0 12px}
 .lensTools{position:absolute;left:8px;top:8px;z-index:6;display:flex;gap:6px;pointer-events:none}
 .lensTools button{pointer-events:auto;padding:7px 11px;border:0;border-radius:16px;background:rgba(21,61,53,.92);color:#f9f3de;font:600 12px system-ui;box-shadow:0 2px 8px rgba(20,30,25,.35);cursor:pointer}
+
+@keyframes panEnter{from{translate:var(--enter,0) 0}to{translate:0 0}}
+@media (prefers-reduced-motion:reduce){.panZoomContent{animation:none!important}}

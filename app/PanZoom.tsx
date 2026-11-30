@@ -12,7 +12,7 @@ export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void; fi
 // scrolled by swiping outside the frame. The content is placed with a CSS transform;
 // `--sheet-scale` tells the content the scale, so that small notes can be drawn at a
 // readable size.
-export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleTapZoom }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void; inset?: number; doubleTapZoom?: { below: number; to: number; resolve?: (x: number, y: number) => Box | null } }) {
+export function PanZoom({ children, apiRef, onScale, onSwipe, canSwipe, enterFrom = 0, inset = 0, doubleTapZoom }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void; canSwipe?: (direction: 1 | -1) => boolean; enterFrom?: 1 | -1 | 0; inset?: number; doubleTapZoom?: { below: number; to: number; resolve?: (x: number, y: number) => Box | null } }) {
   const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ x: 0, y: 0, scale: 1 });
@@ -22,6 +22,7 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
   const user = useRef(false);
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   const lastTap = useRef<{ x: number; y: number; t: number } | null>(null);
+  const slide = useRef<{ dx: number } | null>(null);
   const insetRef = useRef(0);
   const doubleTapRef = useRef(false);
   doubleTapRef.current = !!doubleTapZoom;
@@ -93,6 +94,22 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
     setView(next: View) { user.current = true; apply(next); },
   }), [apply, limits, focus]);
 
+  // страница едет за пальцем (скольжение): рамка и лист остаются на месте, меняется только смещение
+  const offset = (dx: number) => {
+    const c = content.current;
+    if (!c) return;
+    c.style.transition = "none";
+    c.style.boxShadow = "0 0 24px rgba(0,0,0,.35)";
+    c.style.transform = `translate(${view.current.x + dx}px, ${view.current.y}px) scale(${view.current.scale})`;
+  };
+  const settle = (animate: boolean) => {
+    const c = content.current;
+    if (!c) return;
+    c.style.transition = animate ? "transform .22s ease-out" : "none";
+    c.style.transform = `translate(${view.current.x}px, ${view.current.y}px) scale(${view.current.scale})`;
+    window.setTimeout(() => { c.style.transition = ""; c.style.boxShadow = ""; }, 240);
+  };
+
   const pinch = () => {
     const [a, b] = [...touched.current.values()];
     return { distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
@@ -109,8 +126,19 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
       const last = touched.current.get(event.pointerId);
       if (!last) return;
       if (touched.current.size === 1) {
+        if (slide.current) {
+          const s = swipe.current;
+          if (s) { slide.current.dx = event.clientX - s.x; offset(slide.current.dx); }
+          return;
+        }
         const dx = event.clientX - last.x, dy = event.clientY - last.y;
         if (!moved.current && Math.hypot(dx, dy) < 6) return;
+        // на 100% в ширину горизонтальное движение листает страницы: лист едет за пальцем (у края экрана — жест «назад» браузера, его не трогаем)
+        const s = swipe.current;
+        if (!moved.current && onSwipe && s && s.x >= 28 && s.x <= window.innerWidth - 28 && view.current.scale <= limits().fit * 1.03 && Math.abs(event.clientX - s.x) > Math.abs(event.clientY - s.y) * 1.2) {
+          slide.current = { dx: event.clientX - s.x }; moved.current = true; offset(slide.current.dx);
+          return;
+        }
         moved.current = true; user.current = true;
         touched.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
         apply({ ...view.current, x: view.current.x + dx, y: view.current.y + dy });
@@ -126,19 +154,24 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
       }
     }}
     onPointerUp={(event) => {
+      if (slide.current) {
+        const dx = slide.current.dx, dir: 1 | -1 = dx < 0 ? 1 : -1, { frameW } = limits(), c = content.current;
+        slide.current = null; swipe.current = null; touched.current.delete(event.pointerId); gesture.current = null;
+        if (c && Math.abs(dx) >= Math.max(70, frameW * 0.22) && (canSwipe?.(dir) ?? true)) {
+          // страница уезжает, после чего открывается соседняя и въезжает с другой стороны
+          c.style.transition = "transform .2s ease-in";
+          c.style.transform = `translate(${view.current.x - dir * frameW * 1.05}px, ${view.current.y}px) scale(${view.current.scale})`;
+          window.setTimeout(() => onSwipe?.(dir), 200);
+        } else settle(true);
+        return;
+      }
       const wasPinch = gesture.current !== null;
       touched.current.delete(event.pointerId); gesture.current = null;
       // после сведения пальцев лист у 100% «прилипает» по ширине
       if (wasPinch && view.current.scale <= limits().fit * 1.12) { user.current = false; apply({ x: 0, y: view.current.y, scale: limits().fit }); }
       const start = swipe.current;
       swipe.current = null;
-      const edge = (x: number) => x < 28 || x > window.innerWidth - 28; // у края экрана жест «назад» браузера
-      let swiped = false;
-      // на 100% быстрый горизонтальный жест листает страницы
-      if (start && onSwipe && !wasPinch && !edge(start.x) && view.current.scale <= limits().fit * 1.03) {
-        const dx = event.clientX - start.x, dy = event.clientY - start.y;
-        if (Math.abs(dx) >= 60 && Math.abs(dy) <= Math.abs(dx) * 0.55 && Date.now() - start.t < 800) { moved.current = true; swiped = true; onSwipe(dx < 0 ? 1 : -1); }
-      }
+      const swiped = false;
       // двойное касание на мелком масштабе приближает до читабельного (в обратную сторону — жестами или кнопкой «По ширине»)
       if (doubleTapZoom && start && !wasPinch && !swiped && !moved.current && Date.now() - start.t < 400) {
         const now = Date.now(), prev = lastTap.current;
@@ -163,9 +196,9 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
         } else lastTap.current = { x: event.clientX, y: event.clientY, t: now };
       }
     }}
-    onPointerCancel={(event) => { touched.current.delete(event.pointerId); gesture.current = null; swipe.current = null; }}
+    onPointerCancel={(event) => { touched.current.delete(event.pointerId); gesture.current = null; swipe.current = null; if (slide.current) { slide.current = null; settle(true); } }}
     // a drag that ends over a word is not a tap on it
     onClickCapture={(event) => { if (moved.current) { event.stopPropagation(); event.preventDefault(); moved.current = false; } }}>
-    <div ref={content} className="panZoomContent">{children(focus)}</div>
+    <div ref={content} className="panZoomContent" style={enterFrom ? ({ animation: "panEnter .26s ease-out both", "--enter": `${enterFrom * 100}vw` } as React.CSSProperties) : undefined}>{children(focus)}</div>
   </div>;
 }
