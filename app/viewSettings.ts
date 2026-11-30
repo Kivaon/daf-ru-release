@@ -15,12 +15,14 @@ export type ViewSettings = {
   explanation: boolean;
   rashi: boolean;
   tosafot: boolean;
+  /** Связка листа и перевода: выбор реплики в одном месте подстраивает другое. Выключено — ничего само не двигается. */
+  link: boolean;
 };
 export type ViewFlag = Exclude<keyof ViewSettings, "mode">;
 
 export const VIEW_KEY = "daf-ru-view-v1";
-export const VIEW_FLAGS: readonly ViewFlag[] = ["original", "niqqud", "title", "translation", "explanation", "rashi", "tosafot"];
-export const DEFAULT_VIEW: ViewSettings = { mode: "reply", original: true, niqqud: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true };
+export const VIEW_FLAGS: readonly ViewFlag[] = ["original", "niqqud", "title", "translation", "explanation", "rashi", "tosafot", "link"];
+export const DEFAULT_VIEW: ViewSettings = { mode: "reply", original: true, niqqud: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true, link: false };
 
 export function normalizeView(raw: unknown): ViewSettings {
   const view: ViewSettings = { ...DEFAULT_VIEW };

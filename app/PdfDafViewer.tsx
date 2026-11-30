@@ -249,7 +249,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef }: {
+export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -265,6 +265,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   openBy?: { open: "click" | "double" | "twoFinger" };
   // кадру, который приближает лист двойным касанием, сообщается строка под пальцем (ширина строки Гемары в этом месте или колонки комментария)
   zoomTargetRef?: MutableRefObject<((x: number, y: number) => TextRect | null) | null>;
+  // связка: выбор реплики внизу подстраивает лист (подвинуть к реплике, масштаб не менять)
+  focusBlockRef?: MutableRefObject<((blockId: string) => void) | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -492,6 +494,24 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     if (event.altKey || (coarsePointer() && doubleTap)) open();
     else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
+  useEffect(() => {
+    if (!focusBlockRef) return;
+    focusBlockRef.current = (blockId) => {
+      const lines = blocks[blockId]?.lines ?? [];
+      if (!lines.length) return;
+      if (onFocus) {
+        const left = Math.min(...lines.map((line) => line.left)), top = Math.min(...lines.map((line) => line.top));
+        onFocus({ left, top, width: Math.max(...lines.map((line) => line.left + line.width)) - left, height: Math.max(...lines.map((line) => line.top + line.height)) - top });
+        return;
+      }
+      const stage = stageRef.current, view = stage?.parentElement;
+      if (!stage || !view) return;
+      const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+      const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
+      view.scrollTo({ ...centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, lines, Object.values(blocks).flatMap((block) => block.lines), { width: view.clientWidth, height: view.clientHeight }), behavior: "smooth" });
+    };
+    return () => { focusBlockRef.current = null; };
+  }, [blocks, onFocus, focusBlockRef]);
   useEffect(() => {
     if (!zoomTargetRef) return;
     zoomTargetRef.current = (x, y) => lineBoxAt(pageWords, columnWords, x, y);
