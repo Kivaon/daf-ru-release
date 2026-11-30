@@ -32,7 +32,7 @@ export const TRACTATES: Tractate[] = [
   { sefaria:"Menachot", shas:"menachos", ru:"Менахот", he:"מנחות", lastDaf:110, lastSide:"a" },
   { sefaria:"Chullin", shas:"chullin", ru:"Хулин", he:"חולין", lastDaf:142, lastSide:"a" },
   { sefaria:"Bekhorot", shas:"bechoros", ru:"Бехорот", he:"בכורות", lastDaf:61, lastSide:"a" },
-  { sefaria:"Arakhin", shas:"arachin", ru:"Арахин", he:"ערכין", lastDaf:34, lastSide:"a" },
+  { sefaria:"Arakhin", shas:"arachin", ru:"Эрхин", he:"ערכין", lastDaf:34, lastSide:"a" },
   { sefaria:"Temurah", shas:"temurah", ru:"Тмура", he:"תמורה", lastDaf:34, lastSide:"a" },
   { sefaria:"Keritot", shas:"kereisos", ru:"Критот", he:"כריתות", lastDaf:28, lastSide:"b" },
   { sefaria:"Meilah", shas:"meilah", ru:"Меила", he:"מעילה", lastDaf:22, lastSide:"a" },
