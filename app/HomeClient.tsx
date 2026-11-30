@@ -195,6 +195,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const focusBlock = useRef<((blockId: string) => void) | null>(null);
   const linkFocus = useRef(false);
   const programmaticScrollUntil = useRef(0);
+  const lastFollowed = useRef("");
   const slideEnter = useRef<{ dir: 1 | -1; from: string; to: string | null } | null>(null);
   const zoomTarget = useRef<((x: number, y: number) => { left: number; top: number; width: number; height: number } | null) | null>(null);
   const boxRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -417,7 +418,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     else { linkFocus.current = true; focusBlock.current?.(selectedBlock); window.setTimeout(() => { linkFocus.current = false; }, 500); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedBlock]);
-  // при включённой связке прокрутка сплошного перевода в шторке выбирает реплику у верхнего края, и лист следует за ней
+  // при включённой связке прокрутка сплошного перевода в шторке подвигает лист к реплике у верхнего края; выбранная реплика при этом не меняется
   useEffect(() => {
     if (!sheetMode || !view.link || view.mode !== "page") return;
     const root = studyRef.current;
@@ -431,8 +432,13 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
         const edge = root.getBoundingClientRect().top + (head?.offsetHeight ?? 60) + 6;
         for (const item of root.querySelectorAll<HTMLElement>(".flowItem[data-ref]")) {
           if (item.getBoundingClientRect().bottom > edge) {
+            // выделение статьи не меняется: за позицией обзора в переводе следует только лист
             const ref = item.dataset.ref;
-            if (ref && ref !== selectedRef.current) { selSource.current = "text"; setSelectedBlock(ref); }
+            if (ref && ref !== lastFollowed.current) {
+              lastFollowed.current = ref;
+              linkFocus.current = true; focusBlock.current?.(ref);
+              window.setTimeout(() => { linkFocus.current = false; }, 300);
+            }
             break;
           }
         }
