@@ -423,3 +423,6 @@
 
 @keyframes panEnter{from{translate:var(--enter,0) 0}to{translate:0 0}}
 @media (prefers-reduced-motion:reduce){.panZoomContent{animation:none!important}}
+
+.studyContents{display:contents}
+@media(max-width:640px){body.sheetMode .studyContents{display:block}body.sheetMode .studyPane{overflow-x:hidden}}
