@@ -407,8 +407,8 @@
   body.sheetMode .studyPane.sheetSnap{transition:top .32s cubic-bezier(.2,.8,.2,1)}
   body.sheetMode .viewSettingsPanel{position:fixed;left:auto;right:12px;top:106px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;z-index:45}
 }
-.sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px;height:80px;display:flex;align-items:center;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
-.sheetGrab{position:absolute;left:50%;top:6px;width:42px;height:5px;margin:0 0 0 -21px;border-radius:3px;background:#cfc9b8}
+.sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px;height:58px;display:flex;align-items:center;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.sheetGrab{position:absolute;left:50%;top:4px;width:42px;height:5px;margin:0 0 0 -21px;border-radius:3px;background:#cfc9b8}
 .sheetNav{display:flex;align-items:center;gap:6px;width:100%}
 .sheetNav>button,.sheetNav .printPageButton{flex:0 0 38px;height:38px;min-width:38px;border:1px solid #c6cec8;border-radius:10px;background:transparent;color:#17342e;font:600 14px system-ui;cursor:pointer;margin:0;padding:0}
 .sheetNav>button:disabled{opacity:.4}
@@ -457,3 +457,11 @@
 .dafNavigation .viewChips button{height:auto;border:1px solid #c6cec8;border-radius:999px;background:transparent;font-size:12.5px}
 .dafNavigation .viewChips button.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
 .dafNavigation .viewChips button:disabled{opacity:.45}
+
+/* кнопка экспорта в шторке: значок по центру и тот же цвет, что у связки и «Вид» */
+.sheetNav .printPageButton{display:inline-grid;place-items:center;padding:0;border:1px solid #8fb0a0;background:#dfeae3;color:#1f4a3a}
+.sheetNav .printPageButton svg{display:block;margin:0}
+
+/* связка выключена: значок читается, но не выглядит включённым */
+.linkToggle{color:#6f7f77;border-color:#aeb8b1}
+.linkToggle.on{color:#1f4a3a;border-color:#8fb0a0}
