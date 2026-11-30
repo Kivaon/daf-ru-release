@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
 import { abbreviationMate, LETTER_BOTTOM, LETTER_TOP, letterBand, mergeSplitWords, tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
@@ -13,6 +13,7 @@ import { coarsePointer, createTapTracker } from "./doubleTap";
 import { createOpenGate } from "./openGate";
 import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
+import { lineBoxAt } from "./pdfZoomTarget";
 
 export type DafSegment = { id: string; kind: string; text: string };
 
@@ -248,7 +249,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" } }: {
+export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -262,6 +263,8 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   onWordClick?: (hit: PdfWordHit) => void;
   // how the dictionary is opened with a mouse or a trackpad (settings); on a touch screen it is always a quick double tap
   openBy?: { open: "click" | "double" | "twoFinger" };
+  // кадру, который приближает лист двойным касанием, сообщается строка под пальцем (ширина строки Гемары в этом месте или колонки комментария)
+  zoomTargetRef?: MutableRefObject<((x: number, y: number) => TextRect | null) | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -279,6 +282,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   const [alignmentWarning, setAlignmentWarning] = useState("");
   const [blocks, setBlocks] = useState<Record<string, LocatedBlock>>({});
   const [pageWords, setPageWords] = useState<WordRect[]>([]);
+  const [columnWords, setColumnWords] = useState<WordRect[][]>([]);
   const [commentaryBlocks, setCommentaryBlocks] = useState<Record<string, LocatedBlock>>({});
   const [commentaryZones, setCommentaryZones] = useState<Array<TextRect & { ref: string }>>([]);
   const [hoveredBlock, setHoveredBlock] = useState<string | null>(null);
@@ -430,7 +434,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
         canvas.style.width = `${viewport.width}px`; canvas.style.height = `${viewport.height}px`;
-        setSize({ width: viewport.width, height: viewport.height }); setPageWords(makeWords((item) => isOnPage(item))); setBlocks(locatedBlocks); setCommentaryBlocks(locatedCommentary); setCommentaryZones(commentAreas(locatedZones, 3.5 * zoom, 30 * zoom));
+        setSize({ width: viewport.width, height: viewport.height }); setPageWords(makeWords((item) => isOnPage(item))); setColumnWords(commentaryColumns); setBlocks(locatedBlocks); setCommentaryBlocks(locatedCommentary); setCommentaryZones(commentAreas(locatedZones, 3.5 * zoom, 30 * zoom));
         renderTaskRef.current?.cancel();
         const context = canvas.getContext("2d", { alpha: false });
         if (!context) throw new Error("Canvas unavailable");
@@ -488,6 +492,11 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     if (event.altKey || (coarsePointer() && doubleTap)) open();
     else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
+  useEffect(() => {
+    if (!zoomTargetRef) return;
+    zoomTargetRef.current = (x, y) => lineBoxAt(pageWords, columnWords, x, y);
+    return () => { zoomTargetRef.current = null; };
+  }, [pageWords, columnWords, zoomTargetRef]);
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();

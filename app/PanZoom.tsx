@@ -12,7 +12,7 @@ export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void; fi
 // scrolled by swiping outside the frame. The content is placed with a CSS transform;
 // `--sheet-scale` tells the content the scale, so that small notes can be drawn at a
 // readable size.
-export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleTapZoom }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void; inset?: number; doubleTapZoom?: { below: number; to: number } }) {
+export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleTapZoom }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void; inset?: number; doubleTapZoom?: { below: number; to: number; resolve?: (x: number, y: number) => Box | null } }) {
   const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ x: 0, y: 0, scale: 1 });
@@ -146,12 +146,19 @@ export function PanZoom({ children, apiRef, onScale, onSwipe, inset = 0, doubleT
           lastTap.current = null;
           const { fit, max, frameW, frameH } = limits();
           if (view.current.scale < fit * doubleTapZoom.below / 100) {
-            const target = Math.min(max, fit * doubleTapZoom.to / 100), ratio = target / view.current.scale;
             const box = frame.current!.getBoundingClientRect(), px = event.clientX - box.left, py = event.clientY - box.top;
             const c = content.current;
             if (c) { c.style.transition = "transform .25s ease"; window.setTimeout(() => { c.style.transition = ""; }, 280); }
             user.current = true; moved.current = true; // второе касание не должно открыть словарь
-            apply({ scale: target, x: frameW / 2 - (px - view.current.x) * ratio, y: frameH * 0.4 - (py - view.current.y) * ratio });
+            // строка (или колонка комментария), на которую нажали, по ширине рамки; вне текста — общий читабельный масштаб
+            const line = doubleTapZoom.resolve?.((px - view.current.x) / view.current.scale, (py - view.current.y) / view.current.scale);
+            if (line) {
+              const target = Math.min(max, Math.max(fit * 2.2, (frameW - 16) / Math.max(1, line.width)));
+              apply({ scale: target, x: frameW / 2 - (line.left + line.width / 2) * target, y: frameH * 0.4 - (line.top + line.height / 2) * target });
+            } else {
+              const target = Math.min(max, fit * doubleTapZoom.to / 100), ratio = target / view.current.scale;
+              apply({ scale: target, x: frameW / 2 - (px - view.current.x) * ratio, y: frameH * 0.4 - (py - view.current.y) * ratio });
+            }
           }
         } else lastTap.current = { x: event.clientX, y: event.clientY, t: now };
       }

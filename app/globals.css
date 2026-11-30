@@ -393,25 +393,18 @@
   body.sheetMode{overflow:hidden;height:100dvh;overscroll-behavior:none}
   html:has(body.sheetMode){overscroll-behavior-x:none}
   body.sheetMode .siteFooter{display:none}
-  body.sheetMode .brand>span:not(.brandPages){display:none}
-  body.sheetMode .whatsNewButton,body.sheetMode .mobileEmail,body.sheetMode .mobileIcon{display:none}
-  body.sheetMode .topbar .account>span,body.sheetMode .topbar .account>.accountLink,body.sheetMode .topbar .account>.signInButton{display:flex}
   body.sheetMode .workspace{display:block;position:relative;height:calc(100dvh - 52px);min-height:0}
-  body.sheetMode .dafPane{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;display:flex;flex-direction:column;padding:0;border-bottom:0;overflow:hidden}
+  body.sheetMode .dafPane{position:absolute;left:0;right:0;top:0;bottom:0;height:auto;display:flex;flex-direction:column;padding:4px 8px 0;border-bottom:0;overflow:hidden}
   body.sheetMode .dafViewport{flex:1 1 auto;height:auto;min-height:0}
-  body.sheetMode .compactNavigation,body.sheetMode .replyNavigation{display:none}
+  body.sheetMode .replyNavigation,body.sheetMode .compactNavigation .zoomControls{display:none}
+  body.sheetMode .compactNavigation{flex:0 0 auto;padding:2px 0 6px}
+  body.sheetMode .compactNavigation .viewSettings{margin:0 0 0 auto;flex:0 0 auto}
+  body.sheetMode .compactNavigation .viewSettingsButton{height:36px;padding:0 9px}
+  body.sheetMode .compactNavigation .viewSettingsButton span{display:none}
   body.sheetMode .studyPane{position:fixed;left:0;right:0;bottom:0;z-index:25;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;border-radius:18px 18px 0 0;background:#f3efe3;box-shadow:0 -4px 22px rgba(20,30,25,.3);padding:0 12px 28px}
   body.sheetMode .studyPane.sheetSnap{transition:top .32s cubic-bezier(.2,.8,.2,1)}
   body.sheetMode .viewSettingsPanel{position:fixed;left:12px;right:12px;top:60px;width:auto;max-height:calc(100dvh - 72px);overflow:auto;z-index:45}
 }
-/* главная полоса в режиме шторки: логотип, трактат, страница, «Вид», меню */
-.headerPick{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;margin:0 4px}
-.headerPick select{flex:1 1 0;min-width:0;max-width:110px;height:36px;padding:0 16px 0 8px;border:1px solid rgba(249,243,222,.38);border-radius:8px;background:rgba(249,243,222,.08);color:#f9f3de;font:600 13px system-ui}
-.headerPick select:nth-of-type(2){flex:0 0 66px;padding-right:14px}
-.headerPick option{color:#17342e;background:#fff}
-.headerPick .viewSettings{margin:0;flex:0 0 auto}
-.headerPick .viewSettingsButton{height:36px;padding:0 9px;border:1px solid rgba(249,243,222,.38);border-radius:8px;background:transparent;color:#f9f3de;font:600 13px system-ui}
-.headerPick .viewSettingsButton span{display:none}
 .sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:8px 12px 8px;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .sheetGrab{width:42px;height:5px;border-radius:3px;background:#cfc9b8;margin:0 auto 8px}
 .sheetNav{display:flex;align-items:center;gap:6px}
