@@ -410,7 +410,6 @@
 .sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px;height:58px;display:flex;align-items:center;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .sheetGrab{position:absolute;left:50%;top:4px;width:42px;height:5px;margin:0 0 0 -21px;border-radius:3px;background:#cfc9b8}
 .sheetNav{position:relative;display:flex;align-items:center;gap:6px;width:100%;--btn-space:82px}
-.sheetNav.hasDown{--btn-space:126px}
 .sheetBtns{display:flex;gap:6px;margin-left:auto;position:relative;z-index:1}
 .sheetBtns>button,.sheetNav .printPageButton{flex:0 0 38px;height:38px;min-width:38px;border:1px solid #c6cec8;border-radius:10px;background:transparent;color:#17342e;font:600 14px system-ui;cursor:pointer;margin:0;padding:0}
 .sheetBtns>button:disabled{opacity:.4}
@@ -467,3 +466,6 @@
 /* связка выключена: значок читается, но не выглядит включённым */
 .linkToggle{color:#6f7f77;border-color:#aeb8b1}
 .linkToggle.on{color:#1f4a3a;border-color:#8fb0a0}
+/* связка в шторке: выключена — серая цепочка, включена — зелёная плашка */
+.sheetNav .linkToggle{color:#8a958f;border-color:#c6cec8;background:transparent}
+.sheetNav .linkToggle.on{color:#1f4a3a;border-color:#8fb0a0;background:#dfeae3}
