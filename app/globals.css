@@ -173,11 +173,12 @@
 .pageFlowHead i{margin-left:auto;font-style:normal}
 .pageFlowText{margin:0;font:16px/1.7 Georgia,'Times New Roman',serif;color:#22352f}
 .pageFlowNote{margin:0;font:13px Inter,system-ui,sans-serif;color:#6b7d73}
-.flowItem{padding:1px 2px;border-radius:4px;cursor:pointer;transition:background .12s}
+.flowItem{padding:0 2px;border-radius:0;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .flowItem sup{margin-right:3px;font:600 10px Inter,system-ui,sans-serif;color:#a07a3a}
-.flowItem:hover{background:#efeadb}
+.flowItem:hover{background:linear-gradient(transparent 15%,#efeadb 15%,#efeadb 98%,transparent 98%)}
 .flowItem:focus-visible{outline:2px solid #31715d;outline-offset:1px}
-.flowItem.selected{background:#f3e3b6;box-shadow:0 0 0 2px #f3e3b6}
+/* заливка выбранной фразы — узкая полоса по высоте букв, как заливка реплики на листе (не по всей высоте строки) */
+.flowItem.selected,.flowItem.selected:hover{background:linear-gradient(transparent 15%,#f3e3b6 15%,#f3e3b6 98%,transparent 98%);box-shadow:none}
 .flowItem.untranslated{color:#8a958f}
 .flowItem .flowOriginal{font:15px/1.6 'Frank Ruhl Libre','Times New Roman',serif}
 .flowItem small{font:11px Inter,system-ui,sans-serif;color:#9aa49e}
