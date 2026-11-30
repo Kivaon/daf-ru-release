@@ -12,7 +12,7 @@ export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void; fi
 // scrolled by swiping outside the frame. The content is placed with a CSS transform;
 // `--sheet-scale` tells the content the scale, so that small notes can be drawn at a
 // readable size.
-export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void }) {
+export function PanZoom({ children, apiRef, onScale, onSwipe }: { children: (focus: (box: Box) => void) => ReactNode; apiRef?: MutableRefObject<PanZoomApi | null>; onScale?: (percent: number) => void; onSwipe?: (direction: 1 | -1) => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ x: 0, y: 0, scale: 1 });
@@ -20,6 +20,7 @@ export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box:
   const gesture = useRef<{ distance: number; midX: number; midY: number; start: View } | null>(null);
   const moved = useRef(false);
   const user = useRef(false);
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
 
   const limits = useCallback(() => {
     const f = frame.current, c = content.current;
@@ -93,6 +94,7 @@ export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box:
     onPointerDown={(event) => {
       touched.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       moved.current = false;
+      swipe.current = touched.current.size === 1 ? { x: event.clientX, y: event.clientY, t: Date.now() } : null;
       if (touched.current.size === 2) gesture.current = { ...pinch(), start: { ...view.current } };
     }}
     onPointerMove={(event) => {
@@ -115,8 +117,20 @@ export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box:
         apply({ scale: start.scale * ratio, x: now.midX - box.left - (fromX - start.x) * ratio, y: now.midY - box.top - (fromY - start.y) * ratio });
       }
     }}
-    onPointerUp={(event) => { touched.current.delete(event.pointerId); gesture.current = null; }}
-    onPointerCancel={(event) => { touched.current.delete(event.pointerId); gesture.current = null; }}
+    onPointerUp={(event) => {
+      const wasPinch = gesture.current !== null;
+      touched.current.delete(event.pointerId); gesture.current = null;
+      // после сведения пальцев лист у 100% «прилипает» по ширине
+      if (wasPinch && view.current.scale <= limits().fit * 1.12) { user.current = false; apply({ x: 0, y: view.current.y, scale: limits().fit }); }
+      const start = swipe.current;
+      swipe.current = null;
+      // на 100% быстрый горизонтальный жест листает страницы
+      if (start && onSwipe && !wasPinch && view.current.scale <= limits().fit * 1.03) {
+        const dx = event.clientX - start.x, dy = event.clientY - start.y;
+        if (Math.abs(dx) >= 70 && Math.abs(dy) <= Math.abs(dx) * 0.45 && Date.now() - start.t < 800) { moved.current = true; onSwipe(dx < 0 ? 1 : -1); }
+      }
+    }}
+    onPointerCancel={(event) => { touched.current.delete(event.pointerId); gesture.current = null; swipe.current = null; }}
     // a drag that ends over a word is not a tap on it
     onClickCapture={(event) => { if (moved.current) { event.stopPropagation(); event.preventDefault(); moved.current = false; } }}>
     <div ref={content} className="panZoomContent">{children(focus)}</div>
