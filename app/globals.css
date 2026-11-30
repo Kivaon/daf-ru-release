@@ -387,3 +387,24 @@
 .robotQueue button{padding:3px 10px;border:1px solid #6b8f5a;border-radius:6px;background:#fff;color:#24421a;font:inherit;font-size:13px;cursor:pointer}
 .robotQueue button:disabled{opacity:.5;cursor:default}
 .robotPick{margin:0 6px 0 0;vertical-align:-1px;cursor:pointer}
+
+/* ===== Прототип: нижняя шторка с переводом и «линза» на листе (телефон, ?sheet=1) ===== */
+@media(max-width:640px){
+  body.sheetMode{overflow:hidden;height:100dvh;overscroll-behavior:none}
+  body.sheetMode .siteFooter{display:none}
+  body.sheetMode .workspace{display:block;position:relative;height:calc(100dvh - 52px);min-height:0}
+  body.sheetMode .dafPane{position:absolute;left:0;right:0;top:0;bottom:var(--sheet-visible,96px);height:auto;display:flex;flex-direction:column;padding:4px 8px 6px;border-bottom:0;overflow:hidden}
+  body.sheetMode .dafViewport{flex:1 1 auto;height:auto;min-height:0}
+  body.sheetMode .studyPane{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:25;overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:18px 18px 0 0;background:#f3efe3;box-shadow:0 -4px 22px rgba(20,30,25,.3);padding:0 12px 28px;will-change:transform}
+  body.sheetMode .studyPane.sheetSnap{transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+}
+.sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:8px 12px;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.sheetGrab{width:42px;height:5px;border-radius:3px;background:#cfc9b8;margin:0 auto 8px}
+.sheetNav{display:flex;align-items:center;gap:8px}
+.sheetTitle{flex:1;min-width:0}
+.sheetTitle b{display:block;font:700 15px/1.25 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheetTitle span{display:block;font-size:12px;color:#6b7d73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheetNav button{flex:0 0 36px;height:36px;border:1px solid #c6cec8;border-radius:10px;background:transparent;color:#17342e;font-size:16px;cursor:pointer}
+.sheetNav button:disabled{opacity:.4}
+.sheetNav .sheetLens{flex:0 0 auto;width:auto;padding:0 12px;border:0;border-radius:16px;background:#d9d5c8;font:600 12px system-ui}
+.sheetNav .sheetLens.on{background:#f0c24b;color:#153d35}

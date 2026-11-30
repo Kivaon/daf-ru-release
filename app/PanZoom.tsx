@@ -5,7 +5,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, type MutableRefObj
 type Box = { left: number; top: number; width: number; height: number };
 type View = { x: number; y: number; scale: number };
 /** Управление листом снаружи (кнопки «−», «+» и «%» в полосе над листом). 100% — лист по ширине рамки. */
-export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void };
+export type PanZoomApi = { zoomBy: (factor: number) => void; fit: () => void; fitBox: (box: Box) => void; getView: () => View; setView: (view: View) => void };
 
 // A frame in which its content is moved with one finger and enlarged by pinching.
 // The frame never changes size and nothing outside it moves, so the rest of the page is
@@ -70,6 +70,16 @@ export function PanZoom({ children, apiRef, onScale }: { children: (focus: (box:
       apply({ scale, x: cx - (cx - now.x) * ratio, y: cy - (cy - now.y) * ratio });
     },
     fit() { user.current = false; apply({ x: 0, y: 0, scale: limits().fit }); },
+    // «линза»: рамка целиком занята этим фрагментом листа по ширине
+    fitBox(box: Box) {
+      const { fit, max, frameW, frameH } = limits();
+      const scale = Math.min(max, Math.max(fit, (frameW - 24) / Math.max(1, box.width)));
+      const tall = box.height * scale >= frameH - 24;
+      user.current = true;
+      apply({ scale, x: frameW / 2 - (box.left + box.width / 2) * scale, y: tall ? -box.top * scale + 12 : frameH / 2 - (box.top + box.height / 2) * scale });
+    },
+    getView() { return { ...view.current }; },
+    setView(next: View) { user.current = true; apply(next); },
   }), [apply, limits]);
 
   const pinch = () => {
