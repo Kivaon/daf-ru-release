@@ -559,3 +559,7 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
   body .articlePopup>header .studyNavigation .phraseBox em u{display:none}
   body .articlePopup>header .studyNavigation .studyTools{gap:6px}
 }
+@media(max-width:640px){
+  .articlePopup>header{padding:0 8px 0 14px;min-height:58px}
+  .articlePopup>header .popupSheetNav{flex:1;min-width:0}
+}
