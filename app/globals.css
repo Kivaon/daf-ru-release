@@ -507,3 +507,17 @@ body.sheetMode .sheetHead .viewSettingsPanel{left:auto;right:12px}
 body.sheetMode .sheetHead .viewSettingsPanel{position:fixed;left:auto;right:12px;top:auto;bottom:calc(100dvh - var(--sheetTop) + 6px);width:min(300px,calc(100vw - 24px));max-height:calc(var(--sheetTop) - 70px);overflow:auto}
 body.sheetMode .studyPane[data-sheet="full"] .sheetHead .viewSettingsPanel{top:calc(var(--sheetTop) + 64px);bottom:auto;max-height:calc(100dvh - var(--sheetTop) - 80px)}
 body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
+
+.studyNavigation .phraseNav{display:flex;align-items:center;gap:6px;flex:0 1 340px;min-width:230px;font:12px Inter,system-ui,sans-serif}
+.studyNavigation .phraseStep{flex:0 0 68px;width:68px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0;border:1px solid #d2cec4;border-radius:7px;background:#faf8f2;color:#315f51;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.studyNavigation .phraseStep i{font:600 12px Inter,system-ui,sans-serif;font-style:normal;color:#b17c38}
+.studyNavigation .phraseStep:disabled{opacity:.35;cursor:default}
+.studyNavigation .phraseStep:not(:disabled):hover{background:#e8eee8;border-color:#8b9e91}
+.studyNavigation .phraseTitle{position:relative;flex:1 1 auto;min-width:0;text-align:center;cursor:pointer}
+.studyNavigation .phraseTitle em{display:block;font:normal 19px/1.2 Georgia,serif;color:#173f35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studyNavigation .phraseTitle select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.studyNavigation .phraseTitle:hover em{text-decoration:underline dotted}
+.studyNavigation>div{flex:1 1 auto;gap:12px}
+.studyNavigation .studyTools{gap:10px}
+.studyNavigation .phraseTitle em u{text-decoration:none}
+@media(max-width:1230px){.studyNavigation .phraseTitle em u{display:none}.studyNavigation .phraseStep{flex-basis:60px;width:60px}}
