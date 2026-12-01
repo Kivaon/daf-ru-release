@@ -55,23 +55,21 @@ function TapAnimation() {
   );
 }
 
-export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [touch, setTouch] = useState(false);
-  useEffect(() => { setTouch(coarsePointer()); }, [open]);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) { element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
-    if (!open && element.open) element.close();
-  }, [open]);
-  const close = () => { markSeen(); onClose(); };
+type Topic = { id: string; title: string; hint: string; ready: boolean; isNew?: boolean };
+
+/** Содержание: готовые темы открывают «мультик», остальные пока помечены. Порядок — по плану (docs/HOWTO.md). */
+const TOPICS: Topic[] = [
+  { id: "address", title: "Выбрать трактат, лист и фразу", hint: "адрес вверху листа и в строке перевода", ready: false },
+  { id: "view", title: "Листать и увеличивать лист", hint: "стрелки, щипок, колесо, мишень", ready: false },
+  { id: "modes", title: "Вид и режимы: Лист / Фраза", hint: "что показывать и как переключать", ready: true, isNew: true },
+  { id: "phrase", title: "Режим «Фраза»", hint: "статья фразы, переход к соседним", ready: false },
+  { id: "sheet", title: "Режим «Лист» и статья фразы", hint: "весь лист подряд, окно статьи", ready: false },
+  { id: "dictionary", title: "Словарь: узнать слово", hint: "карточка слова: корень, форма, значение", ready: true, isNew: true },
+];
+
+function DictionaryLesson({ touch }: { touch: boolean }) {
   return (
-    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close} onClick={(event) => { if (event.target === dialog.current) close(); }}>
-      <div className="whatsNewBody">
-        <h2 id="whatsNewTitle">Новое на сайте!</h2>
-        <section>
-          <h3><span className="whatsNewNumber">1</span> Словарь</h3>
+    <>
           <p>{touch
             ? "Нажмите на нужное слово два раза подряд (двойной тап): откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."
             : "Наведите на нужное слово и нажмите правой кнопкой мыши или кликните двумя пальцами по трекпаду: откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."}</p>
@@ -94,16 +92,74 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
             </div>
             {touch ? <TapAnimation /> : <TrackpadAnimation />}
           </div>
-        </section>
-        <section>
-          <h3><span className="whatsNewNumber">2</span> Вид</h3>
+    </>
+  );
+}
+
+function ModesLesson() {
+  return (
+    <>
           <p>Настройте показ под себя: что показывать (оригинал, объяснение, Раши, Тосфот, огласовки) (кнопка «Вид» рядом с названием листа). Два значка в полосе листа переключают режим: «Лист» — перевод всего листа, «Фраза» — статья выбранной фразы.</p>
           <div className="whatsNewFigure" aria-hidden="true">
             <span className="whatsNewTitleMock">Хулин <b>40а</b></span>
             <span className="whatsNewViewMock">{SLIDERS}<span>Вид</span></span>
           </div>
-        </section>
-        <button type="button" className="whatsNewClose" onClick={close} autoFocus>Понятно</button>
+    </>
+  );
+}
+
+export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [touch, setTouch] = useState(false);
+  const [topic, setTopic] = useState<string | null>(null);
+  useEffect(() => { setTouch(coarsePointer()); }, [open]);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) { setTopic(null); element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
+    if (!open && element.open) element.close();
+  }, [open]);
+  const close = () => { markSeen(); onClose(); };
+  const current = TOPICS.find((item) => item.id === topic);
+  const back = () => { setTopic(null); requestAnimationFrame(() => dialog.current?.querySelector(".whatsNewBody")?.scrollTo(0, 0)); };
+  return (
+    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close}
+      onCancel={(event) => { if (topic) { event.preventDefault(); back(); } }}
+      onClick={(event) => { if (event.target === dialog.current) { if (topic) back(); else close(); } }}>
+      <div className="whatsNewBody">
+        {current ? (
+          <>
+            <div className="whatsNewTop">
+              <button type="button" className="whatsNewBack" onClick={back}>← Содержание</button>
+              <button type="button" className="whatsNewX" onClick={back} aria-label="Закрыть тему и вернуться к содержанию">×</button>
+            </div>
+            <h2 id="whatsNewTitle">{current.title}</h2>
+            <section>
+              {current.id === "dictionary" ? <DictionaryLesson touch={touch} /> : <ModesLesson />}
+            </section>
+            <button type="button" className="whatsNewClose" onClick={back} autoFocus>К содержанию</button>
+          </>
+        ) : (
+          <>
+            <div className="whatsNewTop">
+              <h2 id="whatsNewTitle">Как мне…?</h2>
+              <button type="button" className="whatsNewX" onClick={close} aria-label="Закрыть">×</button>
+            </div>
+            <p className="whatsNewLead">Выберите тему: короткая анимация покажет, как это делается.</p>
+            <ol className="whatsNewToc">
+              {TOPICS.map((item, index) => (
+                <li key={item.id}>
+                  <button type="button" disabled={!item.ready} onClick={() => setTopic(item.id)}>
+                    <span className="whatsNewNumber">{index + 1}</span>
+                    <span className="whatsNewTocText"><b>{item.title}</b><small>{item.ready ? item.hint : "готовится"}</small></span>
+                    {item.ready && item.isNew && <i className="whatsNewBadge">Новое</i>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="whatsNewClose" onClick={close} autoFocus>Закрыть</button>
+          </>
+        )}
       </div>
     </dialog>
   );
