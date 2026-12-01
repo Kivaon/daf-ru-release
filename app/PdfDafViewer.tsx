@@ -15,6 +15,8 @@ import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
 import { lineBoxAt } from "./pdfZoomTarget";
 
+const RENDER_ZOOM = 2.5;
+
 export type DafSegment = { id: string; kind: string; text: string };
 
 type TextRect = { left: number; top: number; width: number; height: number };
@@ -249,7 +251,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom }: {
+export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -270,6 +272,9 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   // жест масштабирования двумя пальцами (на тачпаде) над листом меняет масштаб листа, а не страницы; значение — новый масштаб листа
   onZoom?: (zoom: number) => void;
 }) {
+  // на компьютере лист рисуется один раз в высоком разрешении, а масштаб (zoomProp) меняет только размер показа: перерисовки после жеста нет
+  const zoom = onZoom ? RENDER_ZOOM : zoomProp;
+  const shown = onZoom ? zoomProp / zoom : 1;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const centeredFor = useRef("");
@@ -496,51 +501,60 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     if (event.altKey || (coarsePointer() && doubleTap)) open();
     else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
-  // Масштаб листа жестом: сначала лист плавно масштабируется стилем, через 0,18 с без движения масштаб применяется и лист перерисовывается;
-  // точка под курсором остаётся под курсором.
-  const zoomNow = useRef(zoom);
-  zoomNow.current = zoom;
-  const pinch = useRef<{ base: number; f: number; ox: number; oy: number; cx: number; cy: number; timer: number } | null>(null);
-  const afterZoom = useRef<{ ox: number; oy: number; cx: number; cy: number; ratio: number } | null>(null);
+  // Масштаб листа жестом на тачпаде: размер показа меняется сразу, без перерисовки; точка под курсором остаётся под курсором.
+  // Через 0,15 с без движения новый масштаб сообщается наружу (кнопка «150%» и сохранение).
+  const scaledLines = (list: TextRect[]) => shown === 1 ? list : list.map((line) => ({ left: line.left * shown, top: line.top * shown, width: line.width * shown, height: line.height * shown }));
+  const zoomNow = useRef(zoomProp);
+  zoomNow.current = zoomProp;
+  const renderNow = useRef(zoom);
+  renderNow.current = zoom;
+  const sizeNow = useRef(size);
+  sizeNow.current = size;
   useEffect(() => {
     if (!onZoom) return;
-    const stage = stageRef.current, view = stage?.parentElement;
-    if (!stage || !view) return;
+    const stage = stageRef.current, view = stage?.parentElement, inner = stage?.firstElementChild as HTMLElement | null | undefined;
+    if (!stage || !view || !inner) return;
     const MIN = 0.6, MAX = 2.5;
-    const begin = (x: number, y: number) => {
-      if (!pinch.current) {
+    type Gesture = { z0: number; z: number; ox: number; oy: number; cx: number; cy: number; timer: number };
+    let g: Gesture | null = null;
+    const begin = (x: number, y: number): Gesture => {
+      if (!g) {
         const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
-        pinch.current = { base: zoomNow.current, f: 1, ox: x - stageBox.left, oy: y - stageBox.top, cx: x - viewBox.left, cy: y - viewBox.top, timer: 0 };
-        stage.style.transformOrigin = `${pinch.current.ox}px ${pinch.current.oy}px`;
+        g = { z0: zoomNow.current, z: zoomNow.current, ox: x - stageBox.left, oy: y - stageBox.top, cx: x - viewBox.left, cy: y - viewBox.top, timer: 0 };
       }
-      return pinch.current;
+      return g;
     };
     const commit = () => {
-      const p = pinch.current;
-      if (!p) return;
-      pinch.current = null;
-      const target = Math.round(p.base * p.f * 100) / 100;
-      if (Math.abs(target - zoomNow.current) < 0.01) { stage.style.transform = ""; stage.style.transformOrigin = ""; return; }
-      afterZoom.current = { ox: p.ox, oy: p.oy, cx: p.cx, cy: p.cy, ratio: target / p.base };
-      onZoom(target);
+      if (!g) return;
+      const z = Math.round(g.z * 100) / 100;
+      window.clearTimeout(g.timer);
+      g = null;
+      onZoom(z);
     };
-    const update = (p: NonNullable<typeof pinch.current>, factor: number) => {
-      p.f = Math.min(MAX / p.base, Math.max(MIN / p.base, factor));
-      stage.style.transform = `scale(${p.f})`;
-      window.clearTimeout(p.timer);
-      p.timer = window.setTimeout(commit, 180);
+    const setZoomLive = (gesture: Gesture, value: number) => {
+      const z = Math.min(MAX, Math.max(MIN, value));
+      gesture.z = z; zoomNow.current = z;
+      const k = z / renderNow.current, box = sizeNow.current;
+      stage.style.width = `${box.width * k}px`; stage.style.height = `${box.height * k}px`;
+      inner.style.transform = `scale(${k})`;
+      const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+      const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop, ratio = z / gesture.z0;
+      view.scrollLeft = left + gesture.ox * ratio - gesture.cx;
+      view.scrollTop = top + gesture.oy * ratio - gesture.cy;
+      window.clearTimeout(gesture.timer);
+      gesture.timer = window.setTimeout(commit, 150);
     };
     // Chrome, Edge, Firefox: щипок на тачпаде приходит как колесо с зажатым Ctrl
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
-      const p = begin(event.clientX, event.clientY);
-      update(p, p.f * Math.exp(-event.deltaY * 0.01));
+      const gesture = begin(event.clientX, event.clientY);
+      setZoomLive(gesture, gesture.z * Math.exp(-event.deltaY * 0.01));
     };
     // Safari: собственные события жеста
     const gestureStart = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number }; begin(e.clientX, e.clientY); };
-    const gestureChange = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number; scale: number }; update(begin(e.clientX, e.clientY), e.scale); };
-    const gestureEnd = (event: Event) => { event.preventDefault(); const p = pinch.current; if (p) window.clearTimeout(p.timer); commit(); };
+    const gestureChange = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number; scale: number }; const gesture = begin(e.clientX, e.clientY); setZoomLive(gesture, gesture.z0 * e.scale); };
+    const gestureEnd = (event: Event) => { event.preventDefault(); commit(); };
     view.addEventListener("wheel", wheel, { passive: false });
     view.addEventListener("gesturestart", gestureStart);
     view.addEventListener("gesturechange", gestureChange);
@@ -550,20 +564,9 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
       view.removeEventListener("gesturestart", gestureStart);
       view.removeEventListener("gesturechange", gestureChange);
       view.removeEventListener("gestureend", gestureEnd);
-      if (pinch.current) window.clearTimeout(pinch.current.timer);
+      if (g) window.clearTimeout((g as Gesture).timer);
     };
   }, [onZoom]);
-  // лист перерисован в новом масштабе: снимаем временное масштабирование и возвращаем точку под курсор
-  useEffect(() => {
-    const move = afterZoom.current, stage = stageRef.current, view = stage?.parentElement;
-    if (!move || !stage || !view || status !== "ready") return;
-    afterZoom.current = null;
-    stage.style.transform = ""; stage.style.transformOrigin = "";
-    const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
-    const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop;
-    view.scrollLeft = left + move.ox * move.ratio - move.cx;
-    view.scrollTop = top + move.oy * move.ratio - move.cy;
-  }, [size.width, size.height, status]);
   useEffect(() => {
     if (!focusBlockRef) return;
     focusBlockRef.current = (blockId) => {
@@ -578,7 +581,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
       if (!stage || !view) return;
       const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
       const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
-      view.scrollTo({ ...centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, lines, Object.values(blocks).flatMap((block) => block.lines), { width: view.clientWidth, height: view.clientHeight }), behavior: "smooth" });
+      view.scrollTo({ ...centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight }), behavior: "smooth" });
     };
     return () => { focusBlockRef.current = null; };
   }, [blocks, onFocus, focusBlockRef]);
@@ -612,7 +615,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     requestAnimationFrame(() => {
       const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
       const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
-      view.scrollTo(centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, lines, Object.values(blocks).flatMap((block) => block.lines), { width: view.clientWidth, height: view.clientHeight }));
+      view.scrollTo(centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight }));
     });
   }, [status, readyUrl, blocks, selectedBlock, pdfUrl, onFocus]);
   // Once the sheet is drawn, the next and the previous sheets are fetched in the background: turning the page is then instant.
@@ -622,7 +625,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     return () => window.clearTimeout(timer);
   }, [status, readyUrl, pdfUrl]);
   const tractateLabel=label.replace(/\s+\d+[аб]$/,"");
-  return <div ref={stageRef} className="pdfStage" style={{ width: size.width, height: size.height }}>
+  return <div ref={stageRef} className="pdfStage" style={{ width: size.width * shown, height: size.height * shown }}><div className="pdfScale" style={{ width: size.width, height: size.height, transform: shown === 1 ? undefined : `scale(${shown})` }}>
     <canvas ref={canvasRef} aria-label={`Оригинальный PDF, ${label}`} />
     {status === "loading" && <div className="pdfStatus"><div>{dataReady ? "Размечаем лист…" : "Загружаем лист и комментарии Sefaria…"}<small>Подсветка реплик и комментариев появится, когда загрузка закончится.</small></div></div>}
     {status === "error" && <div className="pdfStatus error">Не удалось открыть PDF.<small>{errorMessage}</small><a href={pdfUrl}>Открыть оригинал</a></div>}
@@ -676,5 +679,5 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
       })()}
       {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: letterBand(rect).top, width: rect.width, height: letterBand(rect).bottom - letterBand(rect).top }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
     </div>}
-  </div>;
+  </div></div>;
 }
