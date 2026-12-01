@@ -521,3 +521,11 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
 .studyNavigation .studyTools{gap:10px}
 .studyNavigation .phraseTitle em u{text-decoration:none}
 @media(max-width:1230px){.studyNavigation .phraseTitle em u{display:none}.studyNavigation .phraseStep{flex-basis:60px;width:60px}}
+/* Компьютер: обе зоны на одной сетке. Эталон по отступам — зона перевода (20px от разделителя и края, 16px сверху от верха зоны);
+   эталон по геометрии строк — полоса PDF (кнопки по одной оси). Обе верхние строки одинаковой высоты, линия под ними на одном уровне. */
+@media(min-width:641px){
+  body:not(.sheetMode) .dafPane{padding:16px 20px 8px}
+  body:not(.sheetMode) .studyPane{padding:16px 20px 70px}
+  body:not(.sheetMode) .compactNavigation,body:not(.sheetMode) .studyNavigation{box-sizing:border-box;height:52px;min-height:52px;margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid #d8d3c8;align-items:center}
+  body:not(.sheetMode) .studyNavigation>div{align-items:center}
+}
