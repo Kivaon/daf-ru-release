@@ -529,3 +529,9 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
   body:not(.sheetMode) .compactNavigation,body:not(.sheetMode) .studyNavigation{box-sizing:border-box;height:52px;min-height:52px;margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid #d8d3c8;align-items:center}
   body:not(.sheetMode) .studyNavigation>div{align-items:center}
 }
+/* Компьютер: верхняя строка каждой зоны (от верха до линии) по высоте равна полосе сайта (60px); кнопки по центру этой полосы. */
+@media(min-width:641px){
+  body:not(.sheetMode) .dafPane{padding-top:0}
+  body:not(.sheetMode) .studyPane{padding-top:0}
+  body:not(.sheetMode) .compactNavigation,body:not(.sheetMode) .studyNavigation{height:60px;min-height:60px;padding:0;margin-bottom:12px}
+}
