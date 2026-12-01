@@ -650,3 +650,30 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
 .htDeviceSwitch button{padding:5px 12px;border:1px solid #cfc9b8;border-radius:9px;background:#fff;font:600 13px system-ui;cursor:pointer;color:#1f2d27}
 .htDeviceSwitch button.on{background:#1f4a3a;color:#fff;border-color:#1f4a3a}
 @media (prefers-reduced-motion:reduce){.htCursor{transition:none}.htCursor u.htTap{animation:none}}
+.htMode{width:22px;height:22px;display:grid;place-items:center;border:1px solid #c6cec8;border-radius:6px;background:#fff;color:#6b7d73;font-size:13px}
+.htMode.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
+.htCard{position:relative}
+.htTag{position:absolute;right:8px;top:6px;font-size:9px;color:#6b7d73}
+.htFlow{gap:5px}
+.htUnit{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border:2px solid transparent;border-radius:6px}
+.htUnit>div{flex:1;display:grid;gap:4px;padding-top:3px}
+.htUnit.on{background:rgba(240,194,75,.3);border-color:#d99a1e}
+.htNo{flex:0 0 auto;width:15px;height:15px;display:grid;place-items:center;border-radius:50%;background:#2d6a57;color:#fff;font-size:9px}
+.htDrawerBody{flex:1 1 auto;min-height:0;display:flex;align-items:stretch;gap:4px}
+.htTextWrap{flex:1 1 auto;min-width:0;display:flex}
+.htTextWrap .htCard{flex:1 1 auto;padding:7px;gap:4px}
+.htSide{flex:0 0 18px;align-self:center;height:34px;display:grid;place-items:center;border:1px solid #d2cec4;border-radius:7px;background:#faf8f2;color:#315f51}
+.htMobile .htDrawer{flex-basis:44%}
+.htControls .htPrimary{width:auto;padding:0 14px;background:#1f4a3a;border-color:#1f4a3a;color:#fff;font:600 14px system-ui}
+.htControls>button:not(.htVoice){width:auto;padding:0 12px;height:36px;font:600 13px system-ui}
+.htControls>button:disabled{opacity:.45;cursor:default}
+.htControls{flex-wrap:wrap}
+.htVoice{width:36px;height:36px;font-size:16px}.htVoice:not(.on){opacity:.6}
+.htChapters{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.htChapters button{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #d8d2c4;border-radius:10px;background:#fff;text-align:left;font:inherit;font-size:14px;color:#1f2d27;cursor:pointer}
+.htChapters li.on button{border-color:#d64528;background:#fff5f1;box-shadow:inset 3px 0 0 #d64528;font-weight:600}
+.htChapters li.soon button{background:#f4f1e8;color:#8a8878;cursor:default}
+.htChNum{flex:0 0 auto;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#d64528;color:#fff;font:700 12px/1 system-ui}
+.htChapters li.soon .htChNum{background:#b5b09f}
+.htChTitle{flex:1 1 auto;min-width:0}
+.htChProgress{flex:0 0 auto;font-size:12px;color:#6b6a5e;font-weight:400}

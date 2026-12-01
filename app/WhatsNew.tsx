@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { coarsePointer } from "./doubleTap";
-import HowToLesson, { HOWTO_LESSONS, type Device } from "./HowTo";
+import HowToFilm, { type Device } from "./HowTo";
 
 /** Меняйте версию, когда в окне появилась новость: окно покажется снова один раз. */
 export const WHATS_NEW_VERSION = "2026-11-27";
@@ -56,18 +56,6 @@ function TapAnimation() {
   );
 }
 
-type Topic = { id: string; title: string; hint: string; ready: boolean; isNew?: boolean };
-
-/** Содержание: готовые темы открывают «мультик», остальные пока помечены. Порядок — по плану (docs/HOWTO.md). */
-const TOPICS: Topic[] = [
-  { id: "address", title: "Выбрать трактат, лист и фразу", hint: "адрес вверху листа и в строке перевода", ready: true, isNew: true },
-  { id: "view", title: "Листать и увеличивать лист", hint: "стрелки, щипок, колесо, мишень", ready: false },
-  { id: "modes", title: "Вид и режимы: Лист / Фраза", hint: "что показывать и как переключать", ready: true, isNew: true },
-  { id: "phrase", title: "Режим «Фраза»", hint: "статья фразы, переход к соседним", ready: false },
-  { id: "sheet", title: "Режим «Лист» и статья фразы", hint: "весь лист подряд, окно статьи", ready: false },
-  { id: "dictionary", title: "Словарь: узнать слово", hint: "карточка слова: корень, форма, значение", ready: true, isNew: true },
-];
-
 function DictionaryLesson({ touch }: { touch: boolean }) {
   return (
     <>
@@ -113,35 +101,36 @@ function ModesLesson() {
 function howtoPreview(): boolean {
   try { return window.localStorage.getItem("daf-ru:howto") === "1"; } catch { return false; }
 }
+/** Только для проверки: ?howto=mobile / ?howto=desktop принудительно выбирает вариант (запоминается; ?howto=auto сбрасывает). */
+function forcedDevice(): Device | null {
+  try { const v = window.localStorage.getItem("daf-ru:howto-device"); return v === "mobile" || v === "desktop" ? v : null; } catch { return null; }
+}
 // Адрес с ?howto включает предпросмотр на этом устройстве, ?howto=0 выключает. Читаем при загрузке модуля: позже приложение переписывает адрес.
 if (typeof window !== "undefined") {
   try {
     const flag = new URLSearchParams(window.location.search).get("howto");
     if (flag === "0") window.localStorage.removeItem("daf-ru:howto");
     else if (flag !== null) window.localStorage.setItem("daf-ru:howto", "1");
+    if (flag === "mobile" || flag === "desktop") window.localStorage.setItem("daf-ru:howto-device", flag);
+    else if (flag === "auto" || flag === "0") window.localStorage.removeItem("daf-ru:howto-device");
   } catch { /* хранилище недоступно: предпросмотр не включится */ }
 }
 
 export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [touch, setTouch] = useState(false);
-  const [topic, setTopic] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [device, setDevice] = useState<Device>("desktop");
-  useEffect(() => { setTouch(coarsePointer()); setDevice(coarsePointer() || window.innerWidth <= 640 ? "mobile" : "desktop"); setPreview(howtoPreview()); }, [open]);
+  useEffect(() => { setTouch(coarsePointer()); setDevice(forcedDevice() ?? (coarsePointer() || window.innerWidth <= 640 ? "mobile" : "desktop")); setPreview(howtoPreview()); }, [open]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) { setTopic(null); element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
+    if (open && !element.open) { element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
     if (!open && element.open) element.close();
   }, [open]);
   const close = () => { markSeen(); onClose(); };
-  const current = TOPICS.find((item) => item.id === topic);
-  const back = () => { setTopic(null); requestAnimationFrame(() => dialog.current?.querySelector(".whatsNewBody")?.scrollTo(0, 0)); };
   return (
-    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close}
-      onCancel={(event) => { if (topic) { event.preventDefault(); back(); } }}
-      onClick={(event) => { if (event.target === dialog.current) { if (topic) back(); else close(); } }}>
+    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close} onClick={(event) => { if (event.target === dialog.current) close(); }}>
       <div className="whatsNewBody">
         {!preview ? (
           <>
@@ -150,38 +139,14 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
             <section><h3><span className="whatsNewNumber">2</span> Вид</h3><ModesLesson /></section>
             <button type="button" className="whatsNewClose" onClick={close} autoFocus>Понятно</button>
           </>
-        ) : current ? (
-          <>
-            <div className="whatsNewTop">
-              <button type="button" className="whatsNewBack" onClick={back}>← Содержание</button>
-              <button type="button" className="whatsNewX" onClick={back} aria-label="Закрыть тему и вернуться к содержанию">×</button>
-            </div>
-            <h2 id="whatsNewTitle">{current.title}</h2>
-            <section>
-              {HOWTO_LESSONS[current.id] && <div className="htDeviceSwitch"><button type="button" className={device === "desktop" ? "on" : ""} onClick={() => setDevice("desktop")}>Компьютер</button><button type="button" className={device === "mobile" ? "on" : ""} onClick={() => setDevice("mobile")}>Телефон</button></div>}
-              {HOWTO_LESSONS[current.id] ? <HowToLesson id={current.id} device={device} /> : current.id === "dictionary" ? <DictionaryLesson touch={touch} /> : <ModesLesson />}
-            </section>
-            <button type="button" className="whatsNewClose" onClick={back} autoFocus>К содержанию</button>
-          </>
         ) : (
           <>
             <div className="whatsNewTop">
               <h2 id="whatsNewTitle">Как мне…?</h2>
               <button type="button" className="whatsNewX" onClick={close} aria-label="Закрыть">×</button>
             </div>
-            <p className="whatsNewLead">Выберите тему: короткая анимация покажет, как это делается.</p>
-            <ol className="whatsNewToc">
-              {TOPICS.map((item, index) => (
-                <li key={item.id}>
-                  <button type="button" disabled={!item.ready} onClick={() => setTopic(item.id)}>
-                    <span className="whatsNewNumber">{index + 1}</span>
-                    <span className="whatsNewTocText"><b>{item.title}</b><small>{item.ready ? item.hint : "готовится"}</small></span>
-                    {item.ready && item.isNew && <i className="whatsNewBadge">Новое</i>}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <button type="button" className="whatsNewClose" onClick={close} autoFocus>Закрыть</button>
+            <HowToFilm device={device} />
+            <button type="button" className="whatsNewClose" onClick={close}>Закрыть</button>
           </>
         )}
       </div>
