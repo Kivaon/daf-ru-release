@@ -681,7 +681,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     const view = stageRef.current?.parentElement;
     if (!view) return;
     const GAP = 14, BG = "#d8d5cd";
-    let last = 0, acc = 0, horizontal = false, edgeStart = false, busy = false, timer = 0;
+    let last = 0, acc = 0, horizontal = false, busy = false, timer = 0;
     let live: { dir: 1 | -1; overlay: HTMLDivElement; track: HTMLDivElement; w: number; target: { left: number; top: number } } | null = null;
     const removeOverlay = (overlay: HTMLDivElement, fade: boolean) => {
       if (!fade) { overlay.remove(); return; }
@@ -770,18 +770,24 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       if (now - last > 160) {
         acc = 0;
         horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.5;
-        edgeStart = horizontal && (event.deltaX > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1);
       }
       last = now;
       if (!horizontal) return;
       // горизонтальный жест забираем целиком: иначе браузер уходит по истории
       event.preventDefault();
       const dir: 1 | -1 = event.deltaX > 0 ? 1 : -1;
-      const atEdge = dir > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1;
-      if (!live && !atEdge) { view.scrollLeft += event.deltaX; return; }
-      if (!edgeStart || !slideRef.current.canTurn(live ? live.dir : dir)) { if (!live) return; }
-      if (!live) { live = begin(dir); acc = 0; if (!live) return; }
-      acc += event.deltaX;
+      let dx = event.deltaX;
+      if (!live) {
+        // лист двигается, пока есть куда; как только дошёл до края, остаток того же жеста сразу тянет страницу
+        const before = view.scrollLeft;
+        view.scrollLeft = before + dx;
+        const nowEdge = dir > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1;
+        dx -= view.scrollLeft - before;
+        if (!nowEdge || Math.abs(dx) < 0.5 || !slideRef.current.canTurn(dir)) return;
+        live = begin(dir); acc = 0;
+        if (!live) return;
+      }
+      acc += dx;
       // потянули назад — лист возвращается к краю, соседний уходит
       if (Math.sign(acc) !== live.dir) acc = 0;
       acc = Math.sign(acc) * Math.min(Math.abs(acc), live.w + GAP);
