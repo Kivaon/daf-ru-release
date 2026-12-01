@@ -552,10 +552,8 @@ html{overscroll-behavior-x:none}
 @media(max-width:1330px){.studyNavigation .phraseBox em{font-size:13px}}@media(max-width:1230px){.studyNavigation .phraseStep i{font-size:12px}}
 
 /* всплывающая статья: сверху строка фраз (← адрес →, редактор, «Вид») без значков режимов и связки */
-.articlePopup>header{padding:6px 8px 6px 12px;gap:6px}
+.articlePopup>header{min-height:60px;box-sizing:border-box;padding:0 12px 0 20px;gap:6px}
 body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto;min-height:0;margin:0;padding:0;border:0}
-body .articlePopup>header .studyNavigation>div{gap:8px}
-body .articlePopup>header .studyNavigation .phraseNav{flex:1 1 auto;min-width:0}
 @media(max-width:640px){
   body .articlePopup>header .studyNavigation .phraseStep{flex:0 0 58px;width:58px}
   body .articlePopup>header .studyNavigation .phraseBox em u{display:none}
