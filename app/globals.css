@@ -480,3 +480,4 @@
 .articlePopup{cursor:grab}.articlePopup:active{cursor:grabbing}
 .articlePopupBody p,.articlePopupBody span,.articlePopupBody b,.articlePopupBody h1,.articlePopupBody h2,.articlePopupBody h3,.articlePopupBody bdi,.articlePopupBody .hebrew{cursor:text}
 .articlePopup>header{touch-action:none}
+
