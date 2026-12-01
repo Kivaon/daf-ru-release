@@ -16,6 +16,9 @@ import { commentarySizes, sizeOf } from "./pdfSizes";
 import { lineBoxAt } from "./pdfZoomTarget";
 
 const RENDER_ZOOM = 2.5;
+/** Базовый масштаб листа на компьютере. */
+export const BASE_ZOOM = 1.5;
+const MAX_ZOOM = 2.5;
 
 export type DafSegment = { id: string; kind: string; text: string };
 
@@ -504,6 +507,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
   // Масштаб листа жестом на тачпаде: размер показа меняется сразу, без перерисовки; точка под курсором остаётся под курсором.
   // Через 0,15 с без движения новый масштаб сообщается наружу (кнопка «150%» и сохранение).
   const scaledLines = (list: TextRect[]) => shown === 1 ? list : list.map((line) => ({ left: line.left * shown, top: line.top * shown, width: line.width * shown, height: line.height * shown }));
+  const zoomApi = useRef<{ to: (value: number, line?: TextRect | null, at?: { x: number; y: number }) => void } | null>(null);
   const zoomNow = useRef(zoomProp);
   zoomNow.current = zoomProp;
   const renderNow = useRef(zoom);
@@ -544,6 +548,27 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       window.clearTimeout(gesture.timer);
       gesture.timer = window.setTimeout(commit, 150);
     };
+    // двойной щелчок: сразу нужный масштаб; строка (если есть) ставится по центру, иначе точка под курсором остаётся под курсором
+    zoomApi.current = {
+      to: (value, line, at) => {
+        const z = Math.min(MAX, Math.max(MIN, value)), z0 = zoomNow.current, k = z / renderNow.current, box = sizeNow.current;
+        const before = stage.getBoundingClientRect();
+        stage.style.width = `${box.width * k}px`; stage.style.height = `${box.height * k}px`;
+        inner.style.transform = `scale(${k})`;
+        const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+        const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop;
+        if (line) {
+          view.scrollLeft = left + (line.left + line.width / 2) * k - viewBox.width / 2;
+          view.scrollTop = top + (line.top + line.height / 2) * k - viewBox.height * 0.4;
+        } else if (at) {
+          view.scrollLeft = left + (at.x - before.left) * (z / z0) - (at.x - viewBox.left);
+          view.scrollTop = top + (at.y - before.top) * (z / z0) - (at.y - viewBox.top);
+        }
+        zoomNow.current = z;
+        if (g) { window.clearTimeout((g as Gesture).timer); g = null; }
+        onZoom(Math.round(z * 100) / 100);
+      },
+    };
     // Chrome, Edge, Firefox: щипок на тачпаде приходит как колесо с зажатым Ctrl
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
@@ -564,6 +589,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       view.removeEventListener("gesturestart", gestureStart);
       view.removeEventListener("gesturechange", gestureChange);
       view.removeEventListener("gestureend", gestureEnd);
+      zoomApi.current = null;
       if (g) window.clearTimeout((g as Gesture).timer);
     };
   }, [onZoom]);
@@ -590,6 +616,17 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     zoomTargetRef.current = (x, y) => lineBoxAt(pageWords, columnWords, x, y);
     return () => { zoomTargetRef.current = null; };
   }, [pageWords, columnWords, zoomTargetRef]);
+  // двойной щелчок по листу (и по словам тоже): приблизить эту строку (ширина строки в этом месте плюс по 10% с боков) или вернуть базовый масштаб, если лист уже приближен;
+  // если двойной щелчок занят словарём в настройках, остаётся словарь
+  const zoomByDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (coarsePointer() || !onZoom || openBy.open === "double") return;
+    const api = zoomApi.current, view = stageRef.current?.parentElement;
+    if (!api || !view) return;
+    if (zoomNow.current > BASE_ZOOM + 0.02) { api.to(BASE_ZOOM, null, { x: event.clientX, y: event.clientY }); return; }
+    const at = zoneAt(event), line = lineBoxAt(pageWords, columnWords, at.x, at.y);
+    const target = line ? Math.min(MAX_ZOOM, Math.max(BASE_ZOOM * 1.15, (view.clientWidth - 16) * zoom / (line.width * 1.2))) : MAX_ZOOM;
+    api.to(target, line ? { left: line.left * shown, top: line.top * shown, width: line.width * shown, height: line.height * shown } : null, line ? undefined : { x: event.clientX, y: event.clientY });
+  };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -630,7 +667,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     {status === "loading" && <div className="pdfStatus"><div>{dataReady ? "Размечаем лист…" : "Загружаем лист и комментарии Sefaria…"}<small>Подсветка реплик и комментариев появится, когда загрузка закончится.</small></div></div>}
     {status === "error" && <div className="pdfStatus error">Не удалось открыть PDF.<small>{errorMessage}</small><a href={pdfUrl}>Открыть оригинал</a></div>}
     {status === "ready" && alignmentWarning && <div className="alignmentWarning">{tractateLabel} · {Object.keys(blocks).length ? "Лист размечен частично: " : "Лист открыт, интерактивная разметка отключена: "}{alignmentWarning}</div>}
-    {status === "ready" && <div className="pdfInteraction" aria-label="Интерактивный слой оригинального листа" data-active-comment={hoveredComment ?? ""}>
+    {status === "ready" && <div className="pdfInteraction" aria-label="Интерактивный слой оригинального листа" data-active-comment={hoveredComment ?? ""} onDoubleClick={zoomByDoubleClick}>
       {selected?.lines.map((rect, index) => <span key={`selected-${index}`} className="textHighlight selectedHighlight" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />)}
       {previews.flatMap((block, blockIndex) => block.lines.map((rect, index) => <span key={`preview-${blockIndex}-${index}`} className="textHighlight hoverHighlight" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />))}
       {uniqueComments.filter((comment) => linkedRefs.has(comment.ref) || previewedRefs.has(comment.ref) || comment.ref === hoveredComment).flatMap((comment) => (commentaryBlocks[comment.ref]?.lines ?? []).map((rect, index) => <span key={`${comment.ref}-${index}`} className={`textHighlight commentaryHighlight ${comment.commentator === "Rashi" ? "rashiPdfHighlight" : "tosafotPdfHighlight"}${linkedRefs.has(comment.ref) ? "" : " previewDibur"}`} style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />))}

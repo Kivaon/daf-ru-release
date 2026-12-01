@@ -476,3 +476,7 @@
 .dafNavigation .zoomTarget:disabled{opacity:.4;cursor:default}
 
 .pdfScale{position:absolute;left:0;top:0;transform-origin:0 0}
+
+.articlePopup{cursor:grab}.articlePopup:active{cursor:grabbing}
+.articlePopupBody p,.articlePopupBody span,.articlePopupBody b,.articlePopupBody h1,.articlePopupBody h2,.articlePopupBody h3,.articlePopupBody bdi,.articlePopupBody .hebrew{cursor:text}
+.articlePopup>header{touch-action:none}
