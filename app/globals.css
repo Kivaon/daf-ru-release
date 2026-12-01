@@ -119,6 +119,11 @@
 .topbar .account.open{display:flex}
 .topbar .account>:not(dialog){box-sizing:border-box;width:100%;min-height:46px;margin:0;padding:12px 10px;display:flex;align-items:center;justify-content:flex-start;gap:8px;border:0;border-radius:8px;background:transparent;color:#f9f3de;font:15px Inter,system-ui,sans-serif;text-align:left;text-decoration:none}
 .topbar .account>span{display:flex;max-width:none;white-space:normal;overflow-wrap:anywhere;font-size:13px;color:#e8dcb8}
+.topbar .account>.accountRow{justify-content:space-between;gap:10px}
+.topbar .account .accountRow>span{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#e8dcb8}
+.topbar .account .signOutIcon{flex:0 0 auto;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:#f9f3de;text-decoration:none}
+.topbar .account .signOutIcon:hover,.topbar .account .signOutIcon:focus-visible{background:rgba(249,243,222,.14)}
+.topbar .account>.accountRow:hover{background:transparent}
 .topbar .account>.accountLink,.topbar .account>.signInButton{display:flex}
 .topbar .account>.iconButton,.topbar .account>.aboutProjectButton,.topbar .account>.mapNavLink,.topbar .account>.menuOnly{display:flex}
 .topbar .account .iconButton span{display:inline}
