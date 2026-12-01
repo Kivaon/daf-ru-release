@@ -563,3 +563,5 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
   .articlePopup>header{padding:0 8px 0 14px;min-height:58px}
   .articlePopup>header .popupSheetNav{flex:1;min-width:0}
 }
+
+.popupSide{z-index:2}
