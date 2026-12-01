@@ -543,3 +543,6 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
 .studyNavigation .phraseTitle em u{text-decoration:none}
 @media(max-width:1230px){.studyNavigation .phraseStep{flex-basis:66px;width:66px}.studyNavigation .phraseBox em{font-size:12px}.studyNavigation .studyTools{gap:6px}}
 @media(max-width:1090px){.studyNavigation .phraseBox em u{display:none}}
+
+/* свайп двумя пальцами у края листа не должен уходить в историю браузера */
+.dafViewport{overscroll-behavior:contain}
