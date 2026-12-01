@@ -566,3 +566,11 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
 }
 
 .popupSide{z-index:2}
+
+/* «Что содержит база»: левая колонка с одинаковыми промежутками, правые пункты не растягивают строки левой */
+.aboutProjectMaterials li:nth-child(1){grid-area:1/1}
+.aboutProjectMaterials li:nth-child(2){grid-area:1/2}
+.aboutProjectMaterials li:nth-child(3){grid-area:2/1}
+.aboutProjectMaterials li:nth-child(4){grid-area:2/2/4/3}
+.aboutProjectMaterials li:nth-child(5){grid-area:3/1}
+@media(max-width:600px){.aboutProjectMaterials li:nth-child(n){grid-area:auto}}
