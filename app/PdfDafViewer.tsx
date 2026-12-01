@@ -654,7 +654,11 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     requestAnimationFrame(() => {
       const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
       const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
-      view.scrollTo(centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight }));
+      const smooth = smoothLanding.current === pdfUrl;
+      smoothLanding.current = null;
+      const goal = centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight });
+      landingCache.current.set(`${pdfUrl}|${landingEdge}|${shown}`, { left: goal.left, top: goal.top });
+      view.scrollTo(smooth ? { left: goal.left, top: goal.top, behavior: "smooth" } : { left: goal.left, top: goal.top });
     });
   }, [status, readyUrl, blocks, selectedBlock, pdfUrl, onFocus]);
   // Once the sheet is drawn, the next and the previous sheets are fetched in the background: turning the page is then instant.
@@ -665,15 +669,20 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
   }, [status, readyUrl, pdfUrl]);
   // Скольжение страниц: жест двумя пальцами по листу двигает его сам; если жест начался у края, дальнейшее движение уводит лист
   // и вводит соседний (лист-соседний рисуется заранее из кэша PDF). Отпустили далеко — страница листается, близко — лист возвращается.
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const slideRef = useRef(slideNav);
   slideRef.current = slideNav;
+  // куда садилась страница прошлый раз (ключ: адрес | край посадки | масштаб показа): по этому предсказывается положение при скольжении
+  const landingCache = useRef(new Map<string, { left: number; top: number }>());
+  const smoothLanding = useRef<string | null>(null);
   const slideWait = useRef<{ url: string; overlay: HTMLDivElement; animEnd: number } | null>(null);
   useEffect(() => {
     const view = stageRef.current?.parentElement;
     if (!view) return;
     const GAP = 14, BG = "#d8d5cd";
     let last = 0, acc = 0, horizontal = false, edgeStart = false, busy = false, timer = 0;
-    let live: { dir: 1 | -1; overlay: HTMLDivElement; track: HTMLDivElement; w: number } | null = null;
+    let live: { dir: 1 | -1; overlay: HTMLDivElement; track: HTMLDivElement; w: number; target: { left: number; top: number } } | null = null;
     const removeOverlay = (overlay: HTMLDivElement, fade: boolean) => {
       if (!fade) { overlay.remove(); return; }
       overlay.style.transition = "opacity .22s ease"; overlay.style.opacity = "0";
@@ -698,6 +707,11 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       track.style.cssText = "position:absolute;inset:0;will-change:transform";
       const cur = snapshot(box.width, box.height, ratio), nei = snapshot(box.width, box.height, ratio);
       const place = { x: sheet.left - box.left, y: sheet.top - box.top, w: sheet.width, h: sheet.height };
+      // где соседний лист откроется: вперёд в начале, назад в конце (как посадка на первую или последнюю фразу)
+      const maxL = Math.max(0, view.scrollWidth - view.clientWidth), maxT = Math.max(0, view.scrollHeight - view.clientHeight);
+      const known = landingCache.current.get(`${nav.urlFor(dir)}|${dir > 0 ? "start" : "end"}|${shownRef.current}`);
+      const target = { left: Math.min(maxL, known?.left ?? maxL / 2), top: Math.min(maxT, known?.top ?? (dir > 0 ? 0 : maxT * 0.65)) };
+      const neiPlace = { ...place, x: place.x + view.scrollLeft - target.left, y: place.y + view.scrollTop - target.top };
       cur.style.left = "0"; nei.style.left = `${dir * (box.width + GAP)}px`;
       const cctx = cur.getContext("2d");
       cctx?.drawImage(src, place.x * ratio, place.y * ratio, place.w * ratio, place.h * ratio);
@@ -718,11 +732,11 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
           const tctx = tmp.getContext("2d", { alpha: false });
           if (!tctx) return;
           await page.render({ canvas: tmp, canvasContext: tctx, viewport: vp }).promise;
-          nei.getContext("2d")?.drawImage(tmp, place.x * ratio, place.y * ratio, place.w * ratio, place.h * ratio);
+          nei.getContext("2d")?.drawImage(tmp, neiPlace.x * ratio, neiPlace.y * ratio, neiPlace.w * ratio, neiPlace.h * ratio);
           void pdf.destroy?.();
         } catch { /* соседний лист не нарисовался: скользит пустой фон */ }
       })();
-      return { dir, overlay, track, w: box.width };
+      return { dir, overlay, track, w: box.width, target };
     };
     const setOffset = (d: number) => { if (live) live.track.style.transform = `translateX(${-live.dir * d}px)`; };
     const finish = () => {
@@ -735,6 +749,9 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
         l.track.style.transform = `translateX(${-l.dir * (l.w + GAP)}px)`;
         // загрузка новой страницы начинается сразу, вместе со скольжением, а не после него
         slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay, animEnd: Date.now() + 230 };
+        // под оверлеем лист уже стоит в предсказанном положении; точное положение подгонится плавно, когда разметка будет готова
+        view.scrollTo(l.target.left, l.target.top);
+        smoothLanding.current = nav.urlFor(l.dir);
         nav.onTurn(l.dir);
         window.setTimeout(() => { busy = false; }, 230);
         // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
