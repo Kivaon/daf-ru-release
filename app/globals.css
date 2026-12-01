@@ -520,7 +520,6 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
 .studyNavigation>div{flex:1 1 auto;gap:12px}
 .studyNavigation .studyTools{gap:10px}
 .studyNavigation .phraseTitle em u{text-decoration:none}
-@media(max-width:1230px){.studyNavigation .phraseTitle em u{display:none}.studyNavigation .phraseStep{flex-basis:60px;width:60px}}
 /* Компьютер: обе зоны на одной сетке. Эталон по отступам — зона перевода (20px от разделителя и края, 16px сверху от верха зоны);
    эталон по геометрии строк — полоса PDF (кнопки по одной оси). Обе верхние строки одинаковой высоты, линия под ними на одном уровне. */
 @media(min-width:641px){
@@ -536,3 +535,12 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
   body:not(.sheetMode) .compactNavigation,body:not(.sheetMode) .studyNavigation{height:60px;min-height:60px;padding:0;margin-bottom:12px}
 }
 .dafNavigation select{font:12px Inter,system-ui,sans-serif}
+.studyNavigation .phraseStep{flex:0 0 84px;width:84px}
+.studyNavigation .phraseTitle{display:flex;justify-content:center}
+.studyNavigation .phraseBox{display:grid;max-width:100%;min-width:0}
+.studyNavigation .phraseBox em{grid-area:1/1;font:normal 14px/1.2 Georgia,serif;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.studyNavigation .phraseBox .phraseGhost{visibility:hidden}
+.studyNavigation .phraseTitle:hover .phraseText{text-decoration:underline dotted}
+.studyNavigation .phraseTitle em u{text-decoration:none}
+@media(max-width:1230px){.studyNavigation .phraseStep{flex-basis:66px;width:66px}.studyNavigation .phraseBox em{font-size:12px}.studyNavigation .studyTools{gap:6px}}
+@media(max-width:1090px){.studyNavigation .phraseBox em u{display:none}}
