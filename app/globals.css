@@ -593,3 +593,60 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
 .aboutProjectMaterials li:nth-child(4){grid-area:2/2/4/3}
 .aboutProjectMaterials li:nth-child(5){grid-area:3/1}
 @media(max-width:600px){.aboutProjectMaterials li:nth-child(n){grid-area:auto}}
+
+/* «Как мне…?»: схематичный макет экрана для анимаций (app/HowTo.tsx) */
+.htPlayer{display:grid;gap:10px;margin:6px 0 4px}
+.htWrap{position:relative;width:100%;max-width:640px;margin:0 auto;overflow:hidden}
+.htStage{position:absolute;left:50%;top:0;transform-origin:0 0;margin-left:0;border-radius:12px;background:#e7e3d8;overflow:hidden;box-shadow:0 0 0 1px #cfc9b8}
+.htStage.desktop{left:0}
+.htStage.mobile{left:50%;margin-left:-105px;border-radius:26px;box-shadow:0 0 0 6px #1f2d27}
+.htScreen{position:absolute;inset:0;display:flex;flex-direction:column;font:11px/1.2 system-ui,sans-serif;color:#1f2d27}
+.htBar2{flex:0 0 26px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#153d35;color:#f9f3de;font-weight:700}
+.htBar2 em{font-style:normal;font-size:9px;padding:3px 7px;border-radius:9px;background:#f0c24b;color:#153d35}
+.htMobile .htBar2{padding-top:6px;flex-basis:32px}
+.htCols{flex:1 1 auto;display:grid;grid-template-columns:52% 1fr;min-height:0}
+.htLeft{position:relative;display:flex;flex-direction:column;min-height:0;padding:8px;border-right:1px solid #cfc9b8}
+.htRight{padding:8px;background:#f1eee6;display:flex;flex-direction:column;gap:8px}
+.htStrip{position:relative;display:flex;align-items:center;gap:6px;padding:0 0 7px}
+.htMobile .htStrip{padding:7px 8px;background:#f7f4ec;border-bottom:1px solid #d8d2c4}
+.htSel{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;height:22px;padding:0 7px;border:1px solid #c6cec8;border-radius:6px;background:#fff}
+.htSel b{font-size:8px;color:#6b7d73}
+.htTract{min-width:70px}.htPage{min-width:44px}.htSpacer{flex:1}
+.htIcon{width:20px;height:20px;border:1px solid #c6cec8;border-radius:6px;background:#fff}
+.htMenu{position:absolute;top:26px;z-index:4;display:grid;gap:1px;padding:3px;border:1px solid #b9b3a3;border-radius:7px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.htMobile .htMenu{top:30px}
+.htMenuTract{left:0;min-width:84px}.htMenuPage{left:78px;min-width:52px}
+.htMobile .htMenuTract{left:8px}.htMobile .htMenuPage{left:86px}
+.htMenu span{padding:5px 8px;border-radius:4px}.htMenu span.on{background:#dfeae3;font-weight:700}
+.htPdf{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:repeat(5,1fr);gap:5px;padding:7px;background:#faf8f2;border:1px solid #d6d2c7;border-radius:6px}
+.htMobile .htPdf{margin:8px 8px 0;flex:1 1 auto}
+.htPhrase{display:grid;align-content:center;gap:4px;padding:3px 6px;border:2px solid transparent;border-radius:5px}
+.htPhrase.on{background:rgba(240,194,75,.35);border-color:#d99a1e}
+.htBar{display:block;height:4px;border-radius:2px;background:#b9b6aa}
+.htAddrRow{display:flex;align-items:center;gap:6px}
+.htAddr{flex:1 1 auto;text-align:center;padding:4px 6px;border:1px solid #d2cec4;border-radius:6px;background:#faf8f2;font-size:11px}
+.htStep{width:30px;height:22px;display:grid;place-items:center;border:1px solid #d2cec4;border-radius:6px;background:#faf8f2;color:#315f51}
+.htCard{flex:1 1 auto;display:grid;align-content:start;gap:6px;padding:12px;border:1px solid #d6d2c7;border-top:3px solid #2d6a57;border-radius:8px;background:#fbfaf6}
+.htTitle{display:block;height:9px;width:60%;border-radius:2px;background:#4d6a5e}
+.htGap{height:4px}
+.htDrawer{flex:0 0 38%;margin-top:8px;padding:0 10px 8px;background:#fbfaf6;border-top:1px solid #d6d2c7;border-radius:14px 14px 0 0;box-shadow:0 -4px 12px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:6px}
+.htGrab{width:36px;height:4px;margin:6px auto 0;border-radius:2px;background:#b9b6aa}
+.htDrawerHead{display:flex;align-items:center;gap:6px}
+.htDrawerHead b{flex:1 1 auto;font-size:12px}
+.htText{display:grid;gap:5px}
+.htCursor{position:absolute;left:0;top:0;z-index:9;pointer-events:none;transition:transform .8s cubic-bezier(.4,0,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.htCursor svg{display:block;margin:-2px 0 0 -2px}
+.htCursor u{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;border:3px solid #d64528;opacity:0;text-decoration:none}
+.htCursor u.htTap{animation:htTap .55s ease-out}
+@keyframes htTap{0%{transform:scale(.4);opacity:.95}100%{transform:scale(1.6);opacity:0}}
+.htCaption{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:15px;line-height:1.35}
+.htNum{flex:0 0 auto;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#d64528;color:#fff;font:700 13px/1 system-ui}
+.htControls{display:flex;align-items:center;justify-content:center;gap:12px}
+.htControls>button{width:34px;height:34px;border:1px solid #cfc9b8;border-radius:9px;background:#fff;color:#1f4a3a;font-size:13px;cursor:pointer}
+.htDots{display:flex;gap:8px}
+.htDots button{width:12px;height:12px;padding:0;border:0;border-radius:50%;background:#c9c4b3;cursor:pointer}
+.htDots button.on{background:#1f4a3a;transform:scale(1.25)}
+.htDeviceSwitch{display:flex;gap:6px;margin:0 0 8px}
+.htDeviceSwitch button{padding:5px 12px;border:1px solid #cfc9b8;border-radius:9px;background:#fff;font:600 13px system-ui;cursor:pointer;color:#1f2d27}
+.htDeviceSwitch button.on{background:#1f4a3a;color:#fff;border-color:#1f4a3a}
+@media (prefers-reduced-motion:reduce){.htCursor{transition:none}.htCursor u.htTap{animation:none}}

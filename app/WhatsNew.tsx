@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { coarsePointer } from "./doubleTap";
+import HowToLesson, { HOWTO_LESSONS, type Device } from "./HowTo";
 
 /** Меняйте версию, когда в окне появилась новость: окно покажется снова один раз. */
 export const WHATS_NEW_VERSION = "2026-11-27";
@@ -59,7 +60,7 @@ type Topic = { id: string; title: string; hint: string; ready: boolean; isNew?: 
 
 /** Содержание: готовые темы открывают «мультик», остальные пока помечены. Порядок — по плану (docs/HOWTO.md). */
 const TOPICS: Topic[] = [
-  { id: "address", title: "Выбрать трактат, лист и фразу", hint: "адрес вверху листа и в строке перевода", ready: false },
+  { id: "address", title: "Выбрать трактат, лист и фразу", hint: "адрес вверху листа и в строке перевода", ready: true, isNew: true },
   { id: "view", title: "Листать и увеличивать лист", hint: "стрелки, щипок, колесо, мишень", ready: false },
   { id: "modes", title: "Вид и режимы: Лист / Фраза", hint: "что показывать и как переключать", ready: true, isNew: true },
   { id: "phrase", title: "Режим «Фраза»", hint: "статья фразы, переход к соседним", ready: false },
@@ -108,11 +109,26 @@ function ModesLesson() {
   );
 }
 
+/** Содержание и анимации «Как мне…?» пока в разработке: видны только после захода по адресу с ?howto. У остальных прежнее окно «Новое!». */
+function howtoPreview(): boolean {
+  try { return window.localStorage.getItem("daf-ru:howto") === "1"; } catch { return false; }
+}
+// Адрес с ?howto включает предпросмотр на этом устройстве, ?howto=0 выключает. Читаем при загрузке модуля: позже приложение переписывает адрес.
+if (typeof window !== "undefined") {
+  try {
+    const flag = new URLSearchParams(window.location.search).get("howto");
+    if (flag === "0") window.localStorage.removeItem("daf-ru:howto");
+    else if (flag !== null) window.localStorage.setItem("daf-ru:howto", "1");
+  } catch { /* хранилище недоступно: предпросмотр не включится */ }
+}
+
 export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [touch, setTouch] = useState(false);
   const [topic, setTopic] = useState<string | null>(null);
-  useEffect(() => { setTouch(coarsePointer()); }, [open]);
+  const [preview, setPreview] = useState(false);
+  const [device, setDevice] = useState<Device>("desktop");
+  useEffect(() => { setTouch(coarsePointer()); setDevice(coarsePointer() || window.innerWidth <= 640 ? "mobile" : "desktop"); setPreview(howtoPreview()); }, [open]);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -127,7 +143,14 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
       onCancel={(event) => { if (topic) { event.preventDefault(); back(); } }}
       onClick={(event) => { if (event.target === dialog.current) { if (topic) back(); else close(); } }}>
       <div className="whatsNewBody">
-        {current ? (
+        {!preview ? (
+          <>
+            <h2 id="whatsNewTitle">Новое на сайте!</h2>
+            <section><h3><span className="whatsNewNumber">1</span> Словарь</h3><DictionaryLesson touch={touch} /></section>
+            <section><h3><span className="whatsNewNumber">2</span> Вид</h3><ModesLesson /></section>
+            <button type="button" className="whatsNewClose" onClick={close} autoFocus>Понятно</button>
+          </>
+        ) : current ? (
           <>
             <div className="whatsNewTop">
               <button type="button" className="whatsNewBack" onClick={back}>← Содержание</button>
@@ -135,7 +158,8 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
             </div>
             <h2 id="whatsNewTitle">{current.title}</h2>
             <section>
-              {current.id === "dictionary" ? <DictionaryLesson touch={touch} /> : <ModesLesson />}
+              {HOWTO_LESSONS[current.id] && <div className="htDeviceSwitch"><button type="button" className={device === "desktop" ? "on" : ""} onClick={() => setDevice("desktop")}>Компьютер</button><button type="button" className={device === "mobile" ? "on" : ""} onClick={() => setDevice("mobile")}>Телефон</button></div>}
+              {HOWTO_LESSONS[current.id] ? <HowToLesson id={current.id} device={device} /> : current.id === "dictionary" ? <DictionaryLesson touch={touch} /> : <ModesLesson />}
             </section>
             <button type="button" className="whatsNewClose" onClick={back} autoFocus>К содержанию</button>
           </>
