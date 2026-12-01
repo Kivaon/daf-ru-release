@@ -5,7 +5,7 @@
  */
 export type ViewMode = "reply" | "page";
 export type ViewSettings = {
-  /** reply — одна статья выбранной реплики; page — перевод всего листа сплошным текстом. */
+  /** reply — одна статья выбранной фразы; page — перевод всего листа сплошным текстом. */
   mode: ViewMode;
   original: boolean;
   /** Огласовки оригинала: включено — показывать, если есть данные; выключено — снимать. */
@@ -15,7 +15,7 @@ export type ViewSettings = {
   explanation: boolean;
   rashi: boolean;
   tosafot: boolean;
-  /** Связка листа и перевода: выбор реплики в одном месте подстраивает другое. Выключено — ничего само не двигается. */
+  /** Связка листа и перевода: выбор фразы в одном месте подстраивает другое. Выключено — ничего само не двигается. */
   link: boolean;
 };
 export type ViewFlag = Exclude<keyof ViewSettings, "mode">;
