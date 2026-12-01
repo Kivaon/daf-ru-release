@@ -405,7 +405,7 @@
   body.sheetMode .compactNavigation .viewSettings{width:max-content}
   body.sheetMode .compactNavigation>button{display:none}
   body.sheetMode .studyPane{position:fixed;left:0;right:0;bottom:0;z-index:25;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:0;border-radius:18px 18px 0 0;background:#f3efe3;box-shadow:0 -4px 22px rgba(20,30,25,.3);padding:0 12px 28px}
-  body.sheetMode .studyPane.sheetSnap{transition:top .32s cubic-bezier(.2,.8,.2,1)}
+  body.sheetMode .studyPane.sheetSnap{transition:height .32s cubic-bezier(.2,.8,.2,1)}
   body.sheetMode .viewSettingsPanel{position:fixed;left:auto;right:12px;top:106px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;z-index:45}
 }
 .sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px;height:58px;display:flex;align-items:center;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -418,7 +418,7 @@
 .sheetTitle b{display:block;font:700 18px/1.2 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheetTitle span{display:block;font-size:12px;color:#6b7d73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheetNav .sheetLens{flex:0 0 auto;width:auto;padding:0 12px;border:0;border-radius:16px;background:#f0c24b;color:#153d35;font:600 12px system-ui}
-.sideReply{position:fixed;z-index:30;width:24px;height:76px;margin-top:-38px;border:0;background:rgba(21,61,53,.55);color:#f9f3de;font-size:26px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,25,.25)}
+.sideReply{position:fixed;z-index:30;width:24px;height:76px;margin-bottom:-38px;border:0;background:rgba(21,61,53,.55);color:#f9f3de;font-size:26px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(20,30,25,.25)}
 .sideReply:disabled{opacity:.25}
 .sideLeft{left:0;border-radius:0 12px 12px 0}
 .sideRight{right:0;border-radius:12px 0 0 12px}
@@ -504,8 +504,6 @@ body.sheetMode .dafNavigation .exportSlot .printPageButton{height:36px}
 body.sheetMode .sheetHead .viewSettingsPanel{left:auto;right:12px}
 .sheetNav .viewSettings{margin:0;flex:0 0 auto;position:relative;z-index:1}
 .sheetNav .viewSettingsButton{height:38px;border:1px solid #8fb0a0;border-radius:10px;background:#dfeae3;color:#1f4a3a;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap;justify-content:center}
-body.sheetMode .sheetHead .viewSettingsPanel{position:fixed;left:auto;right:12px;top:auto;bottom:calc(100dvh - var(--sheetTop) + 6px);width:min(300px,calc(100vw - 24px));max-height:calc(var(--sheetTop) - 70px);overflow:auto}
-body.sheetMode .studyPane[data-sheet="full"] .sheetHead .viewSettingsPanel{top:calc(var(--sheetTop) + 64px);bottom:auto;max-height:calc(100dvh - var(--sheetTop) - 80px)}
 body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
 
 .studyNavigation .phraseNav{display:flex;align-items:center;gap:6px;flex:0 1 340px;min-width:230px;font:12px Inter,system-ui,sans-serif}
