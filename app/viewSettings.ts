@@ -51,7 +51,7 @@ export const VIEW_PRESETS: readonly { id: string; label: string; blocks: Partial
   { id: "all", label: "Всё", blocks: { original: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true } },
   { id: "translation", label: "Только перевод", blocks: { original: false, title: false, translation: true, explanation: false, rashi: false, tosafot: false } },
   { id: "original-translation", label: "Оригинал и перевод", blocks: { original: true, title: false, translation: true, explanation: false, rashi: false, tosafot: false } },
-  { id: "no-commentary", label: "Без Раши и Тосафот", blocks: { original: true, title: true, translation: true, explanation: true, rashi: false, tosafot: false } },
+  { id: "no-commentary", label: "Без Раши и Тосфот", blocks: { original: true, title: true, translation: true, explanation: true, rashi: false, tosafot: false } },
 ];
 
 export function applyPreset(view: ViewSettings, id: string): ViewSettings {

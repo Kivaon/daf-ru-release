@@ -97,7 +97,7 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
         </section>
         <section>
           <h3><span className="whatsNewNumber">2</span> Вид</h3>
-          <p>Настройте показ под себя: что показывать (оригинал, объяснение, Раши, Тосафот, огласовки) (кнопка «Вид» рядом с названием листа). Два значка в полосе листа переключают режим: «Лист» — перевод всего листа, «Фраза» — статья выбранной фразы.</p>
+          <p>Настройте показ под себя: что показывать (оригинал, объяснение, Раши, Тосфот, огласовки) (кнопка «Вид» рядом с названием листа). Два значка в полосе листа переключают режим: «Лист» — перевод всего листа, «Фраза» — статья выбранной фразы.</p>
           <div className="whatsNewFigure" aria-hidden="true">
             <span className="whatsNewTitleMock">Хулин <b>40а</b></span>
             <span className="whatsNewViewMock">{SLIDERS}<span>Вид</span></span>

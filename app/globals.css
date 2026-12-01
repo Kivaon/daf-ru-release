@@ -53,6 +53,7 @@
 .aboutProjectCommunity{padding:4px 0}
 .aboutProjectFooter>p{font:italic 18px/1.6 Georgia,serif;max-width:650px}
 .aboutProjectContact{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.aboutProjectSite{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:#52685b;text-align:center}.aboutProjectSite p{margin:0}.aboutProjectSite a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .aboutProjectContact span{font-size:14px;color:#5e7067}
 .aboutProjectContact a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere;font-size:16px}
 @media(max-width:600px){.topbar .account{margin-left:auto;justify-content:flex-end}.aboutProjectColumns{grid-template-columns:1fr;gap:24px}.aboutProjectColumns section+section{padding:24px 0 0;border-left:0;border-top:1px solid var(--line)}.aboutProjectMaterials{padding:20px}.aboutProjectMaterials ul{grid-template-columns:1fr}.aboutProjectContent .aboutProjectLead{padding:22px;font-size:23px}.aboutProjectIntro p{font-size:16px}}

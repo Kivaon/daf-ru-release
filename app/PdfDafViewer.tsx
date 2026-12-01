@@ -824,7 +824,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
         const { zone, x, y } = zoneAt(event);
         setHoveredComment(zone?.ref ?? null);
         const comment = zone ? allComments.find((item) => item.ref === zone.ref) : undefined;
-        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${comment.commentator === "Rashi" ? "Раши" : "Тосафот"} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
+        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${comment.commentator === "Rashi" ? "Раши" : "Тосфот"} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
         else setPageTip(null);
       }} onPointerLeave={() => { setHoveredComment(null); setPageTip(null); }} onClick={(event) => {
         // the place is taken from the click itself: a finger moves nothing before it touches
@@ -853,7 +853,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       {pageTip && <div className="pageTip" style={{ left: pageTip.x, top: pageTip.y }}>{pageTip.text}</div>}
       {jump && (() => {
         const { comment } = jump, pageKey = comment.base.split(":")[0], sheet = sheetLabel(pageKey);
-        const who = comment.commentator === "Rashi" ? "Раши" : "Тосафот";
+        const who = comment.commentator === "Rashi" ? "Раши" : "Тосфот";
         const here = new URL(pdfUrl, "http://x").searchParams;
         const where = beginningPlace(pageKey, `${here.get("daf")}${here.get("amud")}`);
         return <div className={`jumpNote ${comment.commentator === "Rashi" ? "jumpRashi" : "jumpTosafot"}`} role="dialog" aria-label={`${who}: комментарий, начало ${where}`} style={{ left: Math.max(8, Math.min(jump.x, size.width - 268)), top: Math.max(8, Math.min(jump.y + 14, size.height - 170)) }}>

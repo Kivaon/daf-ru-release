@@ -5,7 +5,7 @@ import { BatchError, changeBatch, createBatch, getBatch } from '../../../db/batc
 import { pageIdentity } from '../../batchSources';
 import type { AssetFetcher } from '../../batchSources';
 import { loadPageUnits } from '../../pageUnits';
-// Тексты и комментарии Раши/Тосафот читаются из статических файлов сайта (снимки); Sefaria с сервера отвечает отказом.
+// Тексты и комментарии Раши/Тосфот читаются из статических файлов сайта (снимки); Sefaria с сервера отвечает отказом.
 const assetFetcher=(request:Request):AssetFetcher=>{const binding=(env as unknown as {ASSETS?:{fetch:(request:Request)=>Promise<Response>}}).ASSETS;return (path)=>binding?binding.fetch(new Request(new URL(path,request.url))):fetch(new URL(path,request.url));};
 async function editor(){const user=await getChatGPTUser();if(!user)throw new BatchError('Требуется вход',401);if(!canEdit(await registerAndGetRole(user)))throw new BatchError('Пакеты доступны редакторам',403);return user;}
 const failure=(error:unknown)=>{console.error('Editorial batch failed',error instanceof Error?error.message:'unknown');return Response.json({error:error instanceof Error?error.message:'Не удалось сохранить пакет. Повторите попытку.'},{status:error instanceof BatchError?error.status:503});};

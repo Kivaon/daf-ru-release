@@ -14,7 +14,7 @@ export function perekPages(perek: Perek, allPages: string[]): string[] {
   const first = allPages.indexOf(pageOfRef(perek.start)), last = allPages.indexOf(pageOfRef(perek.end));
   return first < 0 || last < first ? [] : allPages.slice(first, last + 1);
 }
-/** Размер источников статьи в буквах: оригинал Гемары и всех Раши/Тосафот. */
+/** Размер источников статьи в буквах: оригинал Гемары и всех Раши/Тосфот. */
 export const unitChars = (unit: Unit) => unit.parts.reduce((sum, part) => sum + part.original.length + [...part.rashi, ...part.tosafot].reduce((s, c) => s + c.original.length, 0), 0);
 
 /** Делит статьи (по порядку) на порции: не больше maxArticles и, пока это возможно, не больше maxChars. Слишком большая статья идёт одна. */

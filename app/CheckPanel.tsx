@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 type Issue = { id: number; field: "translation" | "explanation" | "rashi" | "tosafot"; ref: string; quoteOriginal: string; quoteTranslation: string; problem: string; suggestion: string; severity: "critical" | "minor"; state: "open" | "accepted" | "rejected" | "manual" };
 type Check = { firstRef: string; refs: string[]; status: string; severity: "none" | "minor" | "critical"; issues: Issue[]; model: string | null; error: string | null; response: string | null; stale: boolean };
 type Item = { ref: string; severity: "minor" | "critical"; open: number };
-const FIELD = { translation: "Перевод", explanation: "Объяснение", rashi: "Раши", tosafot: "Тосафот" };
+const FIELD = { translation: "Перевод", explanation: "Объяснение", rashi: "Раши", tosafot: "Тосфот" };
 const STATE = { open: "", accepted: "правка принята", rejected: "отклонено", manual: "исправлено вручную" };
 
 /** Замечания проверки качества перевода к выбранной статье: принять правку, отклонить, «исправлю сам», перейти к следующей. Только для редакторов. */

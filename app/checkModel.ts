@@ -17,13 +17,13 @@ const clip = (value: unknown, max: number) => (typeof value === "string" ? value
 type Comment = { ref?: string; translation?: string; explanation?: string };
 const comments = (raw: string): Comment[] => { try { const value = JSON.parse(raw || "[]"); return Array.isArray(value) ? value : []; } catch { return []; } };
 
-/** Текст задания: оригинал (Гемара, Раши, Тосафот) и наша статья; ответ — только JSON с замечаниями. */
+/** Текст задания: оригинал (Гемара, Раши, Тосфот) и наша статья; ответ — только JSON с замечаниями. */
 export function buildCheckPrompt(unit: Unit, rows: SavedRow[]): string {
   const first = rows[0];
   const original = unit.parts.map((part) => [
     `[${part.ref}] Гемара: ${part.original}`,
     ...part.rashi.map((item) => `[${item.ref}] Раши: ${item.original}`),
-    ...part.tosafot.map((item) => `[${item.ref}] Тосафот: ${item.original}`),
+    ...part.tosafot.map((item) => `[${item.ref}] Тосфот: ${item.original}`),
   ].join("\n")).join("\n\n");
   const rashi = rows.flatMap((row) => comments(row.rashi_json)), tosafot = rows.flatMap((row) => comments(row.tosafot_json));
   const side = (title: string, list: Comment[]) => list.length ? `${title}:\n${list.map((item) => `[${item.ref ?? ""}] перевод: ${item.translation ?? ""}\nобъяснение: ${item.explanation ?? ""}`).join("\n")}\n` : "";
@@ -33,7 +33,7 @@ export function buildCheckPrompt(unit: Unit, rows: SavedRow[]): string {
 1. Верность перевода: каждая фраза и термин переданы по значению оригинала (не по созвучию и не по похожему, но иному понятию).
 2. Полнота объяснения: названы вопрос или трудность, откуда она возникает, и ход ответа; без этого ответы повисают в воздухе.
 3. Ничего не выдумано и не пропущено; странности текста не пересказаны механически без пометки.
-4. Раши и Тосафот переданы верно и привязаны к своим словам.
+4. Раши и Тосфот переданы верно и привязаны к своим словам.
 5. Артикль иврита передаётся как «а-», а не «ха-»: «а-Шем», «а-Кадош», «а-Гадоль». Каждое «ха-» (и «Ха-») в тексте — замечание «minor»: в suggestion дай то же слово с «а-». Исключение — названия трактатов («Рош ха-Шана»).
 Остальной стиль и мелкие предпочтения замечаниями не считай.
 
@@ -50,7 +50,7 @@ ${original}
 Заголовок: ${first?.title ?? ""}
 Перевод: ${first?.translation ?? ""}
 Объяснение: ${first?.explanation ?? ""}
-${side("Раши", rashi)}${side("Тосафот", tosafot)}`;
+${side("Раши", rashi)}${side("Тосфот", tosafot)}`;
 }
 
 /** Ответ проверяющего → замечания. Некорректный ответ — ошибка, а не «замечаний нет». */

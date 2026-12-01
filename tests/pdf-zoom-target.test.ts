@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { lineBoxAt, type ZoomRect } from "../app/pdfZoomTarget.ts";
 
 const word = (left: number, top: number, width = 40, height = 22): ZoomRect => ({ left, top, width, height });
-// строка Гемары (крупная печать) посередине; Раши (мельче) слева и Тосафот справа на той же высоте, просветы между колонками малы
+// строка Гемары (крупная печать) посередине; Раши (мельче) слева и Тосфот справа на той же высоте, просветы между колонками малы
 const gemara = [word(300, 100), word(345, 100), word(390, 100), word(435, 100)];
 const rashi = [word(240, 102, 28, 18), word(272, 102, 28, 18)]; // вплотную к Гемаре (просвет меньше слова)
 const tosafot = [word(480, 102, 28, 18), word(512, 102, 28, 18), word(544, 102, 28, 18)];
@@ -22,7 +22,7 @@ test("нажатие на Раши даёт ширину колонки Раши
   assert.equal(box.left + box.width, 300);
 });
 
-test("нажатие на Тосафот даёт ширину колонки Тосафот", () => {
+test("нажатие на Тосфот даёт ширину колонки Тосфот", () => {
   const box = lineBoxAt(all, columns, 530, 110)!;
   assert.equal(box.left, 480);
   assert.equal(box.left + box.width, 572);

@@ -16,7 +16,7 @@ const BLOCKS: { flag: Exclude<ViewFlag, "link" | "niqqud" | "translation">; labe
   { flag: "title", label: "Заголовок" },
   { flag: "explanation", label: "Объяснение" },
   { flag: "rashi", label: "Раши" },
-  { flag: "tosafot", label: "Тосафот" },
+  { flag: "tosafot", label: "Тосфот" },
 ];
 
 /** Кнопка «Вид» с выпадающей панелью настроек показа статьи. */

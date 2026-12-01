@@ -61,7 +61,7 @@ export async function fetchSideSnapshot(sefaria: string, key: string, fetcher: t
 }
 
 /**
- * Снимок комментариев Раши и Тосафот к стороне листа (public/comments/<Трактат>/<сторона>.json): только записи links Sefaria
+ * Снимок комментариев Раши и Тосфот к стороне листа (public/comments/<Трактат>/<сторона>.json): только записи links Sefaria
  * (название, ссылка, привязка, текст), нужные для sourceComments; весь список links весит в сотни раз больше.
  * Из записей собирается тот же список, что отдаёт Sefaria, и дальше работает прежний разбор (sourceComments).
  */
