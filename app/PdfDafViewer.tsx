@@ -616,7 +616,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     zoomTargetRef.current = (x, y) => lineBoxAt(pageWords, columnWords, x, y);
     return () => { zoomTargetRef.current = null; };
   }, [pageWords, columnWords, zoomTargetRef]);
-  // двойной щелчок по листу (и по словам тоже): приблизить эту строку (ширина строки в этом месте плюс по 10% с боков) или вернуть базовый масштаб, если лист уже приближен;
+  // двойной щелчок по листу (и по словам тоже): приблизить до ширины этой строки (в этом месте, плюс по 10% с боков), точка под курсором на месте или вернуть базовый масштаб, если лист уже приближен;
   // если двойной щелчок занят словарём в настройках, остаётся словарь
   const zoomByDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
     if (coarsePointer() || !onZoom || openBy.open === "double") return;
@@ -625,7 +625,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     if (zoomNow.current > BASE_ZOOM + 0.02) { api.to(BASE_ZOOM, null, { x: event.clientX, y: event.clientY }); return; }
     const at = zoneAt(event), line = lineBoxAt(pageWords, columnWords, at.x, at.y);
     const target = line ? Math.min(MAX_ZOOM, Math.max(BASE_ZOOM * 1.15, (view.clientWidth - 16) * zoom / (line.width * 1.2))) : MAX_ZOOM;
-    api.to(target, line ? { left: line.left * shown, top: line.top * shown, width: line.width * shown, height: line.height * shown } : null, line ? undefined : { x: event.clientX, y: event.clientY });
+    api.to(target, null, { x: event.clientX, y: event.clientY }); // точка листа под курсором остаётся под курсором
   };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
