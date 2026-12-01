@@ -651,12 +651,6 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     }
     const stage = stageRef.current, view = stage.parentElement;
     if (!view) return;
-    const landing = slideLanding.current;
-    if (landing && landing.url === pdfUrl) {
-      slideLanding.current = null;
-      requestAnimationFrame(() => view.scrollTo(landing.left, landing.top));
-      return;
-    }
     requestAnimationFrame(() => {
       const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
       const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
@@ -673,8 +667,6 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
   // и вводит соседний (лист-соседний рисуется заранее из кэша PDF). Отпустили далеко — страница листается, близко — лист возвращается.
   const slideRef = useRef(slideNav);
   slideRef.current = slideNav;
-  // после листания свайпом новая страница открывается там же, где её показало скольжение, а не перецентрируется на фразу
-  const slideLanding = useRef<{ url: string; left: number; top: number } | null>(null);
   const slideWait = useRef<{ url: string; overlay: HTMLDivElement; animEnd: number } | null>(null);
   useEffect(() => {
     const view = stageRef.current?.parentElement;
@@ -743,7 +735,6 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
         l.track.style.transform = `translateX(${-l.dir * (l.w + GAP)}px)`;
         // загрузка новой страницы начинается сразу, вместе со скольжением, а не после него
         slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay, animEnd: Date.now() + 230 };
-        slideLanding.current = { url: nav.urlFor(l.dir), left: view.scrollLeft, top: view.scrollTop };
         nav.onTurn(l.dir);
         window.setTimeout(() => { busy = false; }, 230);
         // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
