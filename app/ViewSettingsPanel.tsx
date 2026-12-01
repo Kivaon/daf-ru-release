@@ -37,10 +37,6 @@ export default function ViewSettingsPanel({ view, onChange, niqqudAvailable }: P
       <span>Вид</span>
     </button>
     {open && <div className="viewSettingsPanel" id="viewSettingsPanel" role="group" aria-label="Настройки показа">
-      <div className="viewModes" role="radiogroup" aria-label="Режим">
-        <button type="button" role="radio" aria-checked={view.mode === "reply"} className={view.mode === "reply" ? "on" : ""} onClick={() => set({ mode: "reply" })} title="Одна статья выбранной реплики">По реплике</button>
-        <button type="button" role="radio" aria-checked={view.mode === "page"} className={view.mode === "page" ? "on" : ""} onClick={() => set({ mode: "page" })} title="Перевод листа сплошным текстом; статья реплики открывается двойным щелчком">Весь лист</button>
-      </div>
       <div className="viewChips" role="group" aria-label="Показывать">
         {BLOCKS.map((block) => <button type="button" key={block.flag} className={view[block.flag] ? "on" : ""} aria-pressed={view[block.flag]} onClick={() => set({ [block.flag]: !view[block.flag] })}>{block.label}</button>)}
         <button type="button" className={view.niqqud && niqqudAvailable && view.original ? "on" : ""} aria-pressed={view.niqqud} disabled={!niqqudAvailable || !view.original} title={niqqudAvailable ? undefined : "Для этого листа нет огласованного текста"} onClick={() => set({ niqqud: !view.niqqud })}>Огласовки</button>

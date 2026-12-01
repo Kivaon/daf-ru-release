@@ -481,3 +481,7 @@
 .articlePopupBody p,.articlePopupBody span,.articlePopupBody b,.articlePopupBody h1,.articlePopupBody h2,.articlePopupBody h3,.articlePopupBody bdi,.articlePopupBody .hebrew{cursor:text}
 .articlePopup>header{touch-action:none}
 
+
+.viewModeToggle{display:inline-flex;gap:4px;margin-left:6px;flex:0 0 auto}
+.dafNavigation .viewModeToggle button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border:1px solid #aeb8b1;border-radius:6px;background:transparent;color:#6f7f77;cursor:pointer}
+.dafNavigation .viewModeToggle button.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
