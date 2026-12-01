@@ -667,7 +667,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
   // и вводит соседний (лист-соседний рисуется заранее из кэша PDF). Отпустили далеко — страница листается, близко — лист возвращается.
   const slideRef = useRef(slideNav);
   slideRef.current = slideNav;
-  const slideWait = useRef<{ url: string; overlay: HTMLDivElement } | null>(null);
+  const slideWait = useRef<{ url: string; overlay: HTMLDivElement; animEnd: number } | null>(null);
   useEffect(() => {
     const view = stageRef.current?.parentElement;
     if (!view) return;
@@ -733,13 +733,12 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       l.track.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
       if (Math.abs(acc) >= far && nav && nav.canTurn(l.dir)) {
         l.track.style.transform = `translateX(${-l.dir * (l.w + GAP)}px)`;
-        window.setTimeout(() => {
-          slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay };
-          nav.onTurn(l.dir);
-          // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
-          window.setTimeout(() => { if (slideWait.current?.overlay === l.overlay) { slideWait.current = null; removeOverlay(l.overlay, true); } }, 2500);
-          busy = false;
-        }, 230);
+        // загрузка новой страницы начинается сразу, вместе со скольжением, а не после него
+        slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay, animEnd: Date.now() + 230 };
+        nav.onTurn(l.dir);
+        window.setTimeout(() => { busy = false; }, 230);
+        // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
+        window.setTimeout(() => { if (slideWait.current?.overlay === l.overlay) { slideWait.current = null; removeOverlay(l.overlay, true); } }, 2500);
       } else {
         l.track.style.transform = "translateX(0)";
         window.setTimeout(() => { removeOverlay(l.overlay, false); busy = false; }, 230);
@@ -781,8 +780,11 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     const wait = slideWait.current;
     if (!wait || status !== "ready" || readyUrl !== wait.url) return;
     slideWait.current = null;
-    wait.overlay.style.transition = "opacity .25s ease"; wait.overlay.style.opacity = "0";
-    window.setTimeout(() => wait.overlay.remove(), 300);
+    // скольжение дорисовано; если лист готов раньше, ждём конец анимации
+    window.setTimeout(() => {
+      wait.overlay.style.transition = "opacity .16s ease"; wait.overlay.style.opacity = "0";
+      window.setTimeout(() => wait.overlay.remove(), 200);
+    }, Math.max(0, wait.animEnd - Date.now()));
   }, [status, readyUrl]);
   const tractateLabel=label.replace(/\s+\d+[аб]$/,"");
   return <div ref={stageRef} className="pdfStage" style={{ width: size.width * shown, height: size.height * shown }}><div className="pdfScale" style={{ width: size.width, height: size.height, transform: shown === 1 ? undefined : `scale(${shown})` }}>
