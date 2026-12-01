@@ -535,3 +535,4 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
   body:not(.sheetMode) .studyPane{padding-top:0}
   body:not(.sheetMode) .compactNavigation,body:not(.sheetMode) .studyNavigation{height:60px;min-height:60px;padding:0;margin-bottom:12px}
 }
+.dafNavigation select{font:12px Inter,system-ui,sans-serif}
