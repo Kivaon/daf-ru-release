@@ -546,8 +546,6 @@ body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
 
 /* свайп двумя пальцами у края листа не должен уходить в историю браузера */
 .dafViewport{overscroll-behavior:contain}
-.edgeHint{position:fixed;z-index:40;pointer-events:none;display:flex;align-items:center;justify-content:center;border-radius:14px;background:rgba(23,63,53,.88);color:#fff;font:700 15px Inter,system-ui,sans-serif;box-shadow:0 2px 14px rgba(0,0,0,.25);transition:none}
-.edgeHint span{white-space:nowrap}
 html{overscroll-behavior-x:none}
 .studyNavigation .phraseBox em{font:700 15px/1.2 Georgia,serif}.studyNavigation .phraseNav{flex-basis:360px}
 .studyNavigation .phraseStep i{font-size:13px}

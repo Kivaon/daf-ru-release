@@ -254,7 +254,7 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom }: {
+export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom, slideNav }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -274,6 +274,8 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
   focusBlockRef?: MutableRefObject<((blockId: string) => void) | null>;
   // жест масштабирования двумя пальцами (на тачпаде) над листом меняет масштаб листа, а не страницы; значение — новый масштаб листа
   onZoom?: (zoom: number) => void;
+  // компьютер: листание страниц свайпом двумя пальцами у края листа, с показом уходящего и приходящего листа
+  slideNav?: { canTurn: (dir: 1 | -1) => boolean; urlFor: (dir: 1 | -1) => string; onTurn: (dir: 1 | -1) => void };
 }) {
   // на компьютере лист рисуется один раз в высоком разрешении, а масштаб (zoomProp) меняет только размер показа: перерисовки после жеста нет
   const zoom = onZoom ? RENDER_ZOOM : zoomProp;
@@ -661,6 +663,127 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     const timer = window.setTimeout(() => { for (const url of neighbourPdfs(pdfUrl)) void pdfFile(url).catch(() => undefined); }, 1500);
     return () => window.clearTimeout(timer);
   }, [status, readyUrl, pdfUrl]);
+  // Скольжение страниц: жест двумя пальцами по листу двигает его сам; если жест начался у края, дальнейшее движение уводит лист
+  // и вводит соседний (лист-соседний рисуется заранее из кэша PDF). Отпустили далеко — страница листается, близко — лист возвращается.
+  const slideRef = useRef(slideNav);
+  slideRef.current = slideNav;
+  const slideWait = useRef<{ url: string; overlay: HTMLDivElement } | null>(null);
+  useEffect(() => {
+    const view = stageRef.current?.parentElement;
+    if (!view) return;
+    const GAP = 14, BG = "#d8d5cd";
+    let last = 0, acc = 0, horizontal = false, edgeStart = false, busy = false, timer = 0;
+    let live: { dir: 1 | -1; overlay: HTMLDivElement; track: HTMLDivElement; w: number } | null = null;
+    const removeOverlay = (overlay: HTMLDivElement, fade: boolean) => {
+      if (!fade) { overlay.remove(); return; }
+      overlay.style.transition = "opacity .22s ease"; overlay.style.opacity = "0";
+      window.setTimeout(() => overlay.remove(), 260);
+    };
+    const snapshot = (w: number, h: number, ratio: number) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+      canvas.style.cssText = `position:absolute;top:0;width:${w}px;height:${h}px`;
+      const ctx = canvas.getContext("2d");
+      if (ctx) { ctx.fillStyle = BG; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      return canvas;
+    };
+    const begin = (dir: 1 | -1) => {
+      const nav = slideRef.current, src = canvasRef.current;
+      if (!nav || !src) return null;
+      const box = view.getBoundingClientRect(), sheet = src.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const overlay = document.createElement("div");
+      overlay.style.cssText = `position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;overflow:hidden;z-index:30;pointer-events:none;border-radius:8px;background:${BG};box-shadow:inset 0 1px 8px rgba(41,46,42,.1)`;
+      const track = document.createElement("div");
+      track.style.cssText = "position:absolute;inset:0;will-change:transform";
+      const cur = snapshot(box.width, box.height, ratio), nei = snapshot(box.width, box.height, ratio);
+      const place = { x: sheet.left - box.left, y: sheet.top - box.top, w: sheet.width, h: sheet.height };
+      cur.style.left = "0"; nei.style.left = `${dir * (box.width + GAP)}px`;
+      const cctx = cur.getContext("2d");
+      cctx?.drawImage(src, place.x * ratio, place.y * ratio, place.w * ratio, place.h * ratio);
+      track.appendChild(cur); track.appendChild(nei); overlay.appendChild(track); document.body.appendChild(overlay);
+      // соседний лист: страница 1 PDF из кэша, в тех же размерах и на том же месте
+      void (async () => {
+        try {
+          const api = await loadPdfJs();
+          api.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js?v=3";
+          const bytes = await pdfFile(nav.urlFor(dir));
+          const task = api.getDocument({ data: new Uint8Array(bytes.slice(0)) });
+          const pdf = await task.promise as { getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; render: (o: unknown) => { promise: Promise<unknown> } }>; destroy?: () => unknown };
+          const page = await pdf.getPage(1);
+          const scale = place.w * ratio / page.getViewport({ scale: 1 }).width;
+          const vp = page.getViewport({ scale });
+          const tmp = document.createElement("canvas");
+          tmp.width = Math.floor(vp.width); tmp.height = Math.floor(vp.height);
+          const tctx = tmp.getContext("2d", { alpha: false });
+          if (!tctx) return;
+          await page.render({ canvas: tmp, canvasContext: tctx, viewport: vp }).promise;
+          nei.getContext("2d")?.drawImage(tmp, place.x * ratio, place.y * ratio, place.w * ratio, place.h * ratio);
+          void pdf.destroy?.();
+        } catch { /* соседний лист не нарисовался: скользит пустой фон */ }
+      })();
+      return { dir, overlay, track, w: box.width };
+    };
+    const setOffset = (d: number) => { if (live) live.track.style.transform = `translateX(${-live.dir * d}px)`; };
+    const finish = () => {
+      if (!live) return;
+      const l = live, nav = slideRef.current, far = Math.max(110, l.w * 0.25);
+      live = null;
+      busy = true;
+      l.track.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
+      if (Math.abs(acc) >= far && nav && nav.canTurn(l.dir)) {
+        l.track.style.transform = `translateX(${-l.dir * (l.w + GAP)}px)`;
+        window.setTimeout(() => {
+          slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay };
+          nav.onTurn(l.dir);
+          // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
+          window.setTimeout(() => { if (slideWait.current?.overlay === l.overlay) { slideWait.current = null; removeOverlay(l.overlay, true); } }, 2500);
+          busy = false;
+        }, 230);
+      } else {
+        l.track.style.transform = "translateX(0)";
+        window.setTimeout(() => { removeOverlay(l.overlay, false); busy = false; }, 230);
+      }
+      acc = 0;
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (!slideRef.current || event.ctrlKey) return;
+      if (busy) { event.preventDefault(); return; }
+      const now = Date.now();
+      const maxLeft = view.scrollWidth - view.clientWidth;
+      if (now - last > 160) {
+        acc = 0;
+        horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.5;
+        edgeStart = horizontal && (event.deltaX > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1);
+      }
+      last = now;
+      if (!horizontal) return;
+      // горизонтальный жест забираем целиком: иначе браузер уходит по истории
+      event.preventDefault();
+      const dir: 1 | -1 = event.deltaX > 0 ? 1 : -1;
+      const atEdge = dir > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1;
+      if (!live && !atEdge) { view.scrollLeft += event.deltaX; return; }
+      if (!edgeStart || !slideRef.current.canTurn(live ? live.dir : dir)) { if (!live) return; }
+      if (!live) { live = begin(dir); acc = 0; if (!live) return; }
+      acc += event.deltaX;
+      // потянули назад — лист возвращается к краю, соседний уходит
+      if (Math.sign(acc) !== live.dir) acc = 0;
+      acc = Math.sign(acc) * Math.min(Math.abs(acc), live.w + GAP);
+      setOffset(Math.abs(acc));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(finish, 140);
+    };
+    view.addEventListener("wheel", onWheel, { passive: false });
+    return () => { view.removeEventListener("wheel", onWheel); window.clearTimeout(timer); live?.overlay.remove(); };
+  }, []);
+  // новая страница нарисована: оверлей скольжения плавно уходит
+  useEffect(() => {
+    const wait = slideWait.current;
+    if (!wait || status !== "ready" || readyUrl !== wait.url) return;
+    slideWait.current = null;
+    wait.overlay.style.transition = "opacity .25s ease"; wait.overlay.style.opacity = "0";
+    window.setTimeout(() => wait.overlay.remove(), 300);
+  }, [status, readyUrl]);
   const tractateLabel=label.replace(/\s+\d+[аб]$/,"");
   return <div ref={stageRef} className="pdfStage" style={{ width: size.width * shown, height: size.height * shown }}><div className="pdfScale" style={{ width: size.width, height: size.height, transform: shown === 1 ? undefined : `scale(${shown})` }}>
     <canvas ref={canvasRef} aria-label={`Оригинальный PDF, ${label}`} />
