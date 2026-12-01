@@ -482,11 +482,28 @@
 .articlePopup>header{touch-action:none}
 
 
-.viewModeToggle{display:inline-flex;gap:4px;margin-left:18px;flex:0 0 auto}
-.dafNavigation .viewModeToggle button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border:1px solid #aeb8b1;border-radius:6px;background:transparent;color:#6f7f77;cursor:pointer}
-.dafNavigation .viewModeToggle button.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
-
+.viewModeToggle{display:inline-flex;gap:4px;flex:0 0 auto}
+.viewModeToggle button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border:1px solid #aeb8b1;border-radius:6px;background:transparent;color:#6f7f77;cursor:pointer}
+.viewModeToggle button.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
+.sheetNav .viewModeToggle button{width:38px;height:38px;border-radius:10px}
+.studyNavigation>div{flex:1;min-width:0}
+.studyNavigation .studyTools{margin-left:auto;display:flex;align-items:center;gap:16px}
+.studyNavigation .studyTools .linkToggle,.studyNavigation .studyTools .viewSettings{margin-left:0}
+.nearbyPages{display:inline-flex;gap:3px;margin-left:10px}
+.dafNavigation .nearbyPages button{width:auto;min-width:32px;height:30px;padding:0 6px;border:1px solid #c6cec8;border-radius:6px;background:transparent;color:#315f51;font:12px Inter,system-ui,sans-serif;cursor:pointer}
+.dafNavigation .nearbyPages button.active{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a;opacity:1}
+.exportSlot{margin-left:auto;display:inline-flex}
+.dafNavigation .exportSlot .printPageButton{display:inline-grid;place-items:center;width:34px;height:32px;min-width:34px;padding:0;margin:0;border:1px solid #c6cec8;border-radius:6px;background:transparent;color:#315f51}
+.dafNavigation .exportSlot+.originalPdfPrint{margin-left:6px}
+body.sheetMode .dafNavigation .exportSlot .printPageButton{height:36px}
+.sheetNav .sheetTitle{position:static;transform:none;flex:1;min-width:0;padding:0;text-align:left}
+.sheetNav .sheetBtns{gap:14px}
+.sheetNav .sheetBtns .viewModeToggle{gap:4px}
+.sheetNav .viewSettingsButton{min-width:38px;width:38px;padding:0;gap:0}
+.sheetNav .viewSettingsButton span{display:none}
+body.sheetMode .sheetHead .viewSettingsPanel{left:auto;right:12px}
 .sheetNav .viewSettings{margin:0;flex:0 0 auto;position:relative;z-index:1}
-.sheetNav .viewSettingsButton{height:38px;min-width:78px;padding:0 12px;border:1px solid #8fb0a0;border-radius:10px;background:#dfeae3;color:#1f4a3a;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap;justify-content:center}
-body.sheetMode .sheetHead .viewSettingsPanel{position:fixed;left:12px;right:auto;top:auto;bottom:calc(100dvh - var(--sheetTop) + 6px);width:min(300px,calc(100vw - 24px));max-height:calc(var(--sheetTop) - 70px);overflow:auto}
+.sheetNav .viewSettingsButton{height:38px;border:1px solid #8fb0a0;border-radius:10px;background:#dfeae3;color:#1f4a3a;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap;justify-content:center}
+body.sheetMode .sheetHead .viewSettingsPanel{position:fixed;left:auto;right:12px;top:auto;bottom:calc(100dvh - var(--sheetTop) + 6px);width:min(300px,calc(100vw - 24px));max-height:calc(var(--sheetTop) - 70px);overflow:auto}
 body.sheetMode .studyPane[data-sheet="full"] .sheetHead .viewSettingsPanel{top:calc(var(--sheetTop) + 64px);bottom:auto;max-height:calc(100dvh - var(--sheetTop) - 80px)}
+body.sheetMode .dafNavigation .exportSlot+.originalPdfPrint{margin-right:1px}
