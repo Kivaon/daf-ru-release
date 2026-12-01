@@ -559,6 +559,46 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const previousReply=selectedIndex>0?segments[selectedIndex-1]?.id:boundaries.previous?.segments.at(-1)?.id;
   const nextReply=selectedIndex>=0&&selectedIndex<segments.length-1?segments[selectedIndex+1]?.id:boundaries.next?.segments[0]?.id;
   const openReply=(ref:string|undefined,direction:"previous"|"next")=>{if(!ref)return;selSource.current="text";const key=ref.split(":")[0];if(key===pageKey){setSelectedBlock(ref);setSelectedWord(null);return;}setLandingEdge(direction==="previous"?"end":"start");setDaf(Number(key.slice(0,-1)));setSide(key.endsWith("b")?"b":"a");};
+  // компьютер: PgUp/PgDn листают страницы, ↑/↓ переходят между фразами; свайп двумя пальцами у края листа листает страницы
+  const deskNav = useRef({ move, isFirst, isLast, openReply, previousReply, nextReply, sheetMode });
+  deskNav.current = { move, isFirst, isLast, openReply, previousReply, nextReply, sheetMode };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const n = deskNav.current;
+      if (n.sheetMode || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, select, textarea, [contenteditable], dialog, [role=dialog]") || document.querySelector("dialog[open]")) return;
+      if (event.key === "PageDown" && !n.isLast) { event.preventDefault(); n.move(1); }
+      else if (event.key === "PageUp" && !n.isFirst) { event.preventDefault(); n.move(-1); }
+      else if (event.key === "ArrowDown" && n.nextReply) { event.preventDefault(); n.openReply(n.nextReply, "next"); }
+      else if (event.key === "ArrowUp" && n.previousReply) { event.preventDefault(); n.openReply(n.previousReply, "previous"); }
+    };
+    let last = 0, acc = 0, armed = false, done = false;
+    const onWheel = (event: WheelEvent) => {
+      const n = deskNav.current;
+      const view = event.target instanceof Element ? event.target.closest<HTMLElement>(".dafViewport") : null;
+      if (!view || n.sheetMode || event.ctrlKey) return;
+      const now = Date.now();
+      if (now - last > 160) {
+        // новый жест: листаем только если он начался у края листа (или лист не прокручивается вбок)
+        acc = 0; done = false;
+        const right = view.scrollLeft + view.clientWidth >= view.scrollWidth - 2, left = view.scrollLeft <= 1;
+        armed = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.5 && (event.deltaX > 0 ? right : left);
+      }
+      last = now;
+      if (!armed) return;
+      event.preventDefault();
+      if (done) return;
+      acc += event.deltaX;
+      if (Math.abs(acc) < 90) return;
+      done = true;
+      if (acc > 0 && !n.isLast) n.move(1);
+      else if (acc < 0 && !n.isFirst) n.move(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("wheel", onWheel); };
+  }, []);
 
   useEffect(() => {
     if(!selected || status!=="ready") return;
