@@ -482,6 +482,11 @@
 .articlePopup>header{touch-action:none}
 
 
-.viewModeToggle{display:inline-flex;gap:4px;margin-left:6px;flex:0 0 auto}
+.viewModeToggle{display:inline-flex;gap:4px;margin-left:18px;flex:0 0 auto}
 .dafNavigation .viewModeToggle button{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border:1px solid #aeb8b1;border-radius:6px;background:transparent;color:#6f7f77;cursor:pointer}
 .dafNavigation .viewModeToggle button.on{background:#dfeae3;border-color:#8fb0a0;color:#1f4a3a}
+
+.sheetNav .viewSettings{margin:0;flex:0 0 auto;position:relative;z-index:1}
+.sheetNav .viewSettingsButton{height:38px;min-width:78px;padding:0 12px;border:1px solid #8fb0a0;border-radius:10px;background:#dfeae3;color:#1f4a3a;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap;justify-content:center}
+body.sheetMode .sheetHead .viewSettingsPanel{position:fixed;left:12px;right:auto;top:auto;bottom:calc(100dvh - var(--sheetTop) + 6px);width:min(300px,calc(100vw - 24px));max-height:calc(var(--sheetTop) - 70px);overflow:auto}
+body.sheetMode .studyPane[data-sheet="full"] .sheetHead .viewSettingsPanel{top:calc(var(--sheetTop) + 64px);bottom:auto;max-height:calc(100dvh - var(--sheetTop) - 80px)}
