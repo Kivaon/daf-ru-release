@@ -1,4 +1,5 @@
 "use client";
+import data from "./data/howto.json";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /**
@@ -17,33 +18,8 @@ type Chapter = { id: string; title: string; initial: MockState; steps: Step[] };
 const TRACTATES = ["Бехорот", "Хулин", "Псахим"];
 const PAGES = ["40б", "41а", "41б"];
 const TRAVEL = 900;
-const BASE: MockState = { tract: "Бехорот", page: "2а", phrase: 1, mode: "phrase", menu: null };
 
-const CHAPTERS: Chapter[] = [
-  {
-    id: "address", title: "Адрес: трактат, лист, фраза", initial: BASE,
-    steps: [
-      { say: "Начнём с адреса. Нажмите на название трактата над листом.", target: "tr", click: true, set: { menu: "tract" } },
-      { say: "Выберите нужный трактат из списка.", target: "tr-Хулин", click: true, set: { tract: "Хулин", page: "40а", menu: null } },
-      { say: "Теперь лист. Нажмите на номер страницы.", target: "pg", click: true, set: { menu: "page" } },
-      { say: "И выберите нужный лист.", target: "pg-41а", click: true, set: { page: "41а", phrase: 1, menu: null } },
-      { say: "Чтобы выбрать фразу, просто нажмите на неё прямо на листе.", target: "ph3", click: true, set: { phrase: 3 } },
-      { say: "Адрес выбранной фразы всегда виден в строке перевода: трактат, лист и номер фразы.", target: "addr", hold: 800 },
-    ],
-  },
-  {
-    id: "modes", title: "Режимы: «Фраза» и «Лист»", initial: { ...BASE, tract: "Хулин", page: "41а" },
-    steps: [
-      { say: "У перевода два режима. Сейчас включён режим «Фраза»: рядом с листом статья выбранной фразы.", target: "card", hold: 600 },
-      { say: "К соседней фразе можно перейти стрелкой «вперёд».", target: "next", click: true, set: { phrase: 2 } },
-      { say: "Или просто нажать на другую фразу на листе.", target: "ph4", click: true, set: { phrase: 4 } },
-      { say: "Теперь переключимся на режим «Лист».", target: "mode-sheet", click: true, set: { mode: "sheet" } },
-      { say: "Здесь перевод всего листа идёт подряд, фраза за фразой.", target: "tx", hold: 600 },
-      { say: "Нажмите на фразу в тексте, и она подсветится на листе.", target: "sh2", click: true, set: { phrase: 2 } },
-      { say: "Вернуться к одной фразе можно кнопкой «Фраза».", target: "mode-phrase", click: true, set: { mode: "phrase" } },
-    ],
-  },
-];
+const CHAPTERS = (data as { chapters: Chapter[] }).chapters;
 
 /** Главы, которые ещё снимаются: показываются в меню серыми. */
 const COMING = ["Листание и масштаб листа", "Словарь: узнать слово", "Вид: что показывать", "Экспорт и печать"];
@@ -142,10 +118,9 @@ function Mock({ device, s }: { device: Device; s: MockState }) {
 
 const SIZE: Record<Device, { w: number; h: number }> = { desktop: { w: 620, h: 340 }, mobile: { w: 210, h: 400 } };
 
-function russianVoice(): SpeechSynthesisVoice | null {
-  try { return window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("ru")) ?? null; } catch { return null; }
-}
-const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
+type VoiceInfo = { ms?: number; cue?: number };
+/** Текст шага без знаков озвучки (| — пауза, @ — момент нажатия): так он выглядит субтитром. */
+const subtitle = (say: string) => say.replace(/[|@]/g, "").replace(/\s+/g, " ").trim();
 
 export default function HowToFilm({ device }: { device: Device }) {
   const [ci, setCi] = useState(0);
@@ -153,6 +128,8 @@ export default function HowToFilm({ device }: { device: Device }) {
   const [playing, setPlaying] = useState(false);
   const [continuous, setContinuous] = useState(true);
   const [voice, setVoice] = useState(true);
+  const [voices, setVoices] = useState<Record<string, VoiceInfo>>({});
+  const audio = useRef<HTMLAudioElement | null>(null);
   const [applied, setApplied] = useState(false);
   const [scale, setScale] = useState(1);
   const [cursor, setCursor] = useState({ x: 8, y: 8 });
@@ -176,8 +153,8 @@ export default function HowToFilm({ device }: { device: Device }) {
   }, [size.w]);
 
   useEffect(() => { setI(0); setApplied(false); }, [device]);
-  useEffect(() => { if (canSpeak()) window.speechSynthesis.getVoices(); }, []);
-  useEffect(() => () => { if (canSpeak()) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => { fetch("/howto/voice/manifest.json").then((r) => (r.ok ? r.json() : {})).then(setVoices).catch(() => {}); }, []);
+  useEffect(() => () => { audio.current?.pause(); }, []);
 
   const place = useCallback((target: string) => {
     const box = stage.current;
@@ -193,33 +170,31 @@ export default function HowToFilm({ device }: { device: Device }) {
     setPlaying(false);
   }, [i, steps.length, continuous, ci]);
 
-  // Один шаг: курсор идёт к элементу, «нажатие», голос; дальше — когда прошло и время хода, и озвучка.
+  // Один шаг: курсор идёт к элементу, «нажатие», озвучка (mp3); дальше — когда прошло и время хода, и озвучка.
   useEffect(() => {
     setApplied(false);
     const timers: number[] = [];
     timers.push(window.setTimeout(() => place(step.target), 30));
     if (!playing) {
-      if (canSpeak()) window.speechSynthesis.cancel();
+      audio.current?.pause();
       return () => timers.forEach(window.clearTimeout);
     }
-    let moveDone = false, speechDone = false;
-    const next = () => { if (moveDone && speechDone) advance(); };
-    if (step.click) timers.push(window.setTimeout(() => { setTap((n) => n + 1); setApplied(true); }, TRAVEL));
+    const name = `${chapter.id}-${chapter.steps.indexOf(step)}.mp3`;
+    const info = voices[name];
+    let moveDone = false, speechDone = false, ended = false;
+    const next = () => { if (!ended && moveDone && speechDone) { ended = true; advance(); } };
+    if (step.click) timers.push(window.setTimeout(() => { setTap((n) => n + 1); setApplied(true); }, Math.max(TRAVEL, info?.cue ?? 0)));
     timers.push(window.setTimeout(() => { moveDone = true; next(); }, TRAVEL + (step.hold ?? 500)));
-    if (voice && canSpeak()) {
-      const speech = new SpeechSynthesisUtterance(step.say);
-      speech.lang = "ru-RU";
-      const chosen = russianVoice();
-      if (chosen) speech.voice = chosen;
-      speech.onend = () => { speechDone = true; next(); };
-      speech.onerror = () => { speechDone = true; next(); };
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(speech);
-    } else {
-      timers.push(window.setTimeout(() => { speechDone = true; next(); }, Math.max(1800, step.say.length * 60)));
-    }
-    return () => { timers.forEach(window.clearTimeout); if (canSpeak()) window.speechSynthesis.cancel(); };
-  }, [ci, i, playing, voice, device, step, place, advance]);
+    const fallback = () => timers.push(window.setTimeout(() => { speechDone = true; next(); }, Math.max(1800, subtitle(step.say).length * 60)));
+    if (voice && info) {
+      const player = audio.current ?? (audio.current = new Audio());
+      player.onended = () => { speechDone = true; next(); };
+      player.onerror = fallback;
+      player.src = `/howto/voice/${name}`;
+      player.play().catch(fallback);
+    } else fallback();
+    return () => { ended = true; timers.forEach(window.clearTimeout); audio.current?.pause(); };
+  }, [ci, i, playing, voice, device, step, chapter, voices, place, advance]);
 
   const playFrom = (chapterIndex: number, all: boolean) => { setCi(chapterIndex); setI(0); setContinuous(all); setPlaying(true); };
   const total = CHAPTERS.reduce((sum, c) => sum + c.steps.length, 0);
@@ -237,7 +212,7 @@ export default function HowToFilm({ device }: { device: Device }) {
             </span>
           </div>
         </div>
-        <p className="htCaption" aria-live="polite"><span className="htNum">{i + 1}</span>{step.say}</p>
+        <p className="htCaption" aria-live="polite"><span className="htNum">{i + 1}</span>{subtitle(step.say)}</p>
         <div className="htControls">
           <button type="button" className="htPrimary" onClick={() => (playing ? setPlaying(false) : playFrom(ci, true))}>{playing ? "❚❚ Пауза" : "▶ Играть подряд"}</button>
           <button type="button" onClick={() => playFrom(ci, false)} disabled={playing && !continuous}>Только эту главу</button>
