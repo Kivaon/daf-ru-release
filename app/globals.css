@@ -409,6 +409,7 @@
   body.sheetMode .viewSettingsPanel{position:fixed;left:auto;right:12px;top:106px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;z-index:45}
 }
 .sheetHead{position:sticky;top:0;z-index:3;margin:0 -12px;padding:0 12px;height:58px;display:flex;align-items:center;background:#f3efe3;border-radius:18px 18px 0 0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.sheetHead,.sheetHead *{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .sheetGrab{position:absolute;left:50%;top:4px;width:42px;height:5px;margin:0 0 0 -21px;border-radius:3px;background:#cfc9b8}
 .sheetNav{position:relative;display:flex;align-items:center;gap:6px;width:100%;--btn-space:82px}
 .sheetBtns{display:flex;gap:6px;margin-left:auto;position:relative;z-index:1}
