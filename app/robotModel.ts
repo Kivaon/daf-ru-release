@@ -1,10 +1,11 @@
 // Задания для ChatGPT и разбор его ответа: несколько статей в одном задании, каждая проверяется отдельно.
+import { NAMING_RULES_TEXT } from "./namingRules.ts";
 import { emptyDraft, importDraft, missingFields, readiness, type Draft, type Unit } from "./batchModel.ts";
 
 /** Задание на несколько статей. Ответ — JSON-массив: по одному объекту на статью, в каждом ref первой части. */
 export function robotTask(tractate: string, units: Unit[]): string {
   const articles = units.map((unit) => ({ ref: unit.parts[0].ref, sources: unit.parts, template: emptyDraft(unit) }));
-  return `Подготовь учебные статьи DAF-RU на русском: ${units.length} шт. Оригиналы не изменяй и не дополняй. Точный близкий перевод; отдельное краткое объяснение. Для каждого Раши и Тосафот — свой перевод и объяснение. Составную реплику разбери целиком, сохрани перевод каждой части и комментарии обеих сторон под их refs. Заполни все поля шаблона каждой статьи. Верни только JSON-массив, без Markdown и без пояснений: по одному объекту на статью, в том же порядке; в каждом объекте поле ref равно ref первой части статьи; не добавляй original.\nТрактат: ${tractate}\nСтатьи:\n${JSON.stringify(articles)}\nСхема одной статьи (все refs точно из источников):\n{"ref":"…","title":"…","explanation":"…","parts":[{"ref":"…","translation":"…"}],"pages":[{"ref":"…","rashi":[{"ref":"…","translation":"…","explanation":"…"}],"tosafot":[]}]}`;
+  return `Подготовь учебные статьи DAF-RU на русском: ${units.length} шт. Оригиналы не изменяй и не дополняй. Точный близкий перевод; отдельное краткое объяснение. Для каждого Раши и Тосафот — свой перевод и объяснение. Составную реплику разбери целиком, сохрани перевод каждой части и комментарии обеих сторон под их refs. Заполни все поля шаблона каждой статьи. ${NAMING_RULES_TEXT} Верни только JSON-массив, без Markdown и без пояснений: по одному объекту на статью, в том же порядке; в каждом объекте поле ref равно ref первой части статьи; не добавляй original.\nТрактат: ${tractate}\nСтатьи:\n${JSON.stringify(articles)}\nСхема одной статьи (все refs точно из источников):\n{"ref":"…","title":"…","explanation":"…","parts":[{"ref":"…","translation":"…"}],"pages":[{"ref":"…","rashi":[{"ref":"…","translation":"…","explanation":"…"}],"tosafot":[]}]}`;
 }
 
 export type RobotResult =
