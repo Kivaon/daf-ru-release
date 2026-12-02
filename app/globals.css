@@ -580,3 +580,35 @@ body .articlePopup>header .studyNavigation{flex:1 1 auto;min-width:0;height:auto
 .aboutProjectMaterials li:nth-child(4){grid-area:2/2/4/3}
 .aboutProjectMaterials li:nth-child(5){grid-area:3/1}
 @media(max-width:600px){.aboutProjectMaterials li:nth-child(n){grid-area:auto}}
+
+/* Указка для отзывов */
+.feedbackToggle{display:grid;place-items:center;flex:0 0 auto;width:40px;height:38px;border:1px solid rgba(249,243,222,.38);border-radius:8px;background:transparent;color:#f9f3de;cursor:pointer;padding:0}
+.feedbackToggle:hover,.feedbackToggle:focus-visible{background:rgba(249,243,222,.14)}
+.feedbackToggle.on{background:#f0c24b;border-color:#f0c24b;color:#153d35}
+body.feedbackMode,body.feedbackMode *{cursor:crosshair!important}
+body.feedbackMode .feedbackBox,body.feedbackMode .feedbackBox *{cursor:auto!important}
+body.feedbackMode .feedbackBox button{cursor:pointer!important}
+body.feedbackMode .feedbackToggle{cursor:pointer!important}
+body.feedbackMode .pageTip{display:none}
+.feedbackFrame{position:fixed;z-index:2147483000;pointer-events:none;border:2px solid #f0c24b;border-radius:4px;background:rgba(240,194,75,.14);box-sizing:border-box}
+.feedbackBox{position:fixed;z-index:2147483001;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #d8d6cb;border-radius:10px;background:#fbfaf6;color:#17342e;box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.feedbackBox blockquote{margin:0;padding:0 0 0 8px;border-left:3px solid #bf8539;font-size:13px;line-height:1.35;max-height:3.9em;overflow:hidden;color:#4a5b56}
+.feedbackBox textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:84px;max-height:40vh;padding:8px;border:1px solid #d8d6cb;border-radius:8px;font:16px/1.4 inherit;font-family:inherit;color:inherit;background:#fff}
+.feedbackBox p{margin:0;font-size:13px;color:#a32d2d}
+.feedbackBox>div{display:flex;gap:8px;justify-content:space-between}
+.feedbackBox button[type=submit]{flex:1 1 auto;height:36px;border:0;border-radius:8px;background:#153d35;color:#f9f3de;font:600 14px/1 inherit;font-family:inherit}
+.feedbackBox button[type=submit]:disabled{opacity:.5}
+.feedbackBox .feedbackCancel{flex:0 0 40px;height:36px;border:1px solid #d8d6cb;border-radius:8px;background:transparent;color:inherit;font-size:20px;line-height:1}
+.feedbackSent{position:fixed;z-index:2147483001;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 16px;border-radius:18px;background:#153d35;color:#f9f3de;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+
+/* Список отзывов для админа */
+.feedbackTabs{max-width:900px;margin:0 auto 14px;display:flex;gap:8px;flex-wrap:wrap}
+.feedbackTabs button{display:inline-flex;align-items:center;gap:6px;border:1px solid #b9cbc3;border-radius:16px;padding:6px 14px;background:#edf4f0;color:#285c4d;font:inherit;font-size:14px;cursor:pointer}
+.feedbackTabs button.on{background:#153d35;border-color:#153d35;color:#f9f3de}
+.feedbackTabs b{font-size:12px;background:#f0c24b;color:#153d35;border-radius:9px;padding:1px 7px}
+.adminPage article.feedbackRow{display:grid;justify-content:stretch;align-items:start;gap:8px}
+.feedbackHead{display:flex!important;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.feedbackRow p{margin:0}.feedbackWhere{font-size:13px}.feedbackWhere a{color:#356b59}
+.feedbackRow blockquote{margin:0;padding-left:10px;border-left:3px solid #bf8539;color:#4a5b56;font-size:14px}
+.feedbackText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
+.adminPage article.feedbackRow>.adminActions{display:flex;flex-wrap:wrap;align-items:center}

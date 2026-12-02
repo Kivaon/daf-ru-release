@@ -127,3 +127,15 @@ export const checkBatches = sqliteTable('check_batches', {
   doneCount: integer('done_count').notNull().default(0), totalCount: integer('total_count').notNull().default(0), error: text('error'),
 });
 export const robotSettings = sqliteTable('robot_settings', { key: text('key').primaryKey(), value: text('value').notNull() });
+
+// Отзывы вошедших пользователей с привязкой к месту (указка). Письма админу и автору уходят из этой же строки.
+export const feedback = sqliteTable('feedback', {
+  id: text('id').primaryKey(), userId: text('user_id').notNull(), email: text('email').notNull(), name: text('name').notNull(),
+  tractate: text('tractate').notNull().default(''), ref: text('ref').notNull().default(''),
+  part: text('part').notNull().default('other'), quote: text('quote').notNull().default(''),
+  targetJson: text('target_json').notNull().default('{}'), contextJson: text('context_json').notNull().default('{}'),
+  text: text('text').notNull(), status: text('status', { enum: ['new', 'done', 'rejected'] }).notNull().default('new'),
+  adminMail: text('admin_mail').notNull().default('pending'), userMail: text('user_mail').notNull().default('pending'),
+  nextAt: integer('next_at').notNull().default(0), attempts: integer('attempts').notNull().default(0),
+  lease: text('lease'), error: text('error'), createdAt: text('created_at').notNull(),
+});
