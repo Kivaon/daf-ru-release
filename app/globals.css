@@ -612,3 +612,8 @@ body.feedbackMode .pageTip{display:none}
 .feedbackRow blockquote{margin:0;padding-left:10px;border-left:3px solid #bf8539;color:#4a5b56;font-size:14px}
 .feedbackText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
 .adminPage article.feedbackRow>.adminActions{display:flex;flex-wrap:wrap;align-items:center}
+.feedbackShot{display:block;max-width:420px}.feedbackShot img{display:block;max-width:100%;border:1px solid #d8d3c8;border-radius:8px}
+.feedbackBox .feedbackThumb{position:relative;align-self:flex-start;max-width:100%}.feedbackBox .feedbackThumb img{display:block;max-width:100%;max-height:110px;border:1px solid #d8d6cb;border-radius:6px}.feedbackBox .feedbackThumb button{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:1px solid #d8d6cb;background:#fff;color:#17342e;font-size:14px;line-height:1;padding:0}
+.feedbackBox .feedbackThumb.waiting{min-height:34px;width:120px;border-radius:6px;background:linear-gradient(90deg,#eee9dd,#f7f3ea,#eee9dd);background-size:200% 100%;animation:feedbackWait 1.2s linear infinite}@keyframes feedbackWait{to{background-position:-200% 0}}
+.adminPage .roleSelect{font:inherit;padding:6px 8px;border:1px solid var(--line,#ccc);border-radius:8px;background:var(--panel,#fff);color:inherit}
+.adminPage article>.adminActions{display:flex;flex-direction:column;gap:8px;align-items:stretch}

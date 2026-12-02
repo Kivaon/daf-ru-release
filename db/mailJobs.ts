@@ -15,11 +15,12 @@ export function allReady(refs:string[],rows:SavedRow[],requirements:Map<string,R
 }
 export type MailConfig={MAILJET_API_KEY?:string;MAILJET_SECRET_KEY?:string};
 export const MAIL_RECIPIENT='info@daf-ru.com';
-export async function sendMail(config:MailConfig,id:string,subject:string,body:string,fetcher:typeof fetch=fetch,to=MAIL_RECIPIENT){
+export type MailAttachment={ContentType:string;Filename:string;Base64Content:string};
+export async function sendMail(config:MailConfig,id:string,subject:string,body:string,fetcher:typeof fetch=fetch,to=MAIL_RECIPIENT,attachments:MailAttachment[]=[]){
  if(!config.MAILJET_API_KEY||!config.MAILJET_SECRET_KEY)throw new Error('Mailjet: ключи не настроены');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));
  const campaign='dafru-'+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
- const response=await fetcher('https://api.mailjet.com/v3.1/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Basic '+btoa(config.MAILJET_API_KEY+':'+config.MAILJET_SECRET_KEY)},signal:AbortSignal.timeout(10000),body:JSON.stringify({Messages:[{From:{Email:'info@daf-ru.com',Name:'Команда DAF-RU'},To:[{Email:to}],Subject:subject,TextPart:body,CustomCampaign:campaign,DeduplicateCampaign:true}]})});
+ const response=await fetcher('https://api.mailjet.com/v3.1/send',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Basic '+btoa(config.MAILJET_API_KEY+':'+config.MAILJET_SECRET_KEY)},signal:AbortSignal.timeout(10000),body:JSON.stringify({Messages:[{From:{Email:'info@daf-ru.com',Name:'Команда DAF-RU'},To:[{Email:to}],Subject:subject,TextPart:body,...(attachments.length?{Attachments:attachments}:{}),CustomCampaign:campaign,DeduplicateCampaign:true}]})});
  const result=await response.json() as {Messages?:{Status:string;To?:{MessageUUID?:string}[];Errors?:{ErrorCode?:string;ErrorMessage?:string}[]}[]};
  const message=result.Messages?.[0];
  if(!response.ok||message?.Status!=='success')throw new Error('Mailjet '+response.status+': '+(message?.Errors?.map(e=>e.ErrorCode||e.ErrorMessage).join('; ')||'отправка не подтверждена').slice(0,300));

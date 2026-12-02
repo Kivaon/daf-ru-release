@@ -1,18 +1,18 @@
 import { env } from "cloudflare:workers";
 import { getChatGPTUser } from "../../chatgpt-auth";
-import { registerAndGetRole } from "../../roles";
+import { canComment, registerAndGetRole } from "../../roles";
 import { FeedbackError, feedbackLink, feedbackPlace, parseFeedback } from "../../feedbackModel";
-import { FEEDBACK_STATUSES, listFeedback, saveFeedback, setFeedbackStatus } from "../../../db/feedbackStore";
+import { FEEDBACK_STATUSES, getFeedbackShot, listFeedback, saveFeedback, setFeedbackStatus } from "../../../db/feedbackStore";
 import type { FeedbackStatus } from "../../../db/feedbackStore";
 
-// Отзыв с указкой: пишут все вошедшие (читатель и выше). Письма админу и автору уходят из очереди в worker/index.ts.
+// Отзыв с указкой: пишут комментаторы, редакторы и админ. Письма админу и автору уходят из очереди в worker/index.ts.
 export async function POST(request: Request) {
   try {
     const user = await getChatGPTUser();
     if (!user) throw new FeedbackError("Чтобы оставить отзыв, войдите", 401);
-    await registerAndGetRole(user);
+    if (!canComment(await registerAndGetRole(user))) throw new FeedbackError("Писать вопросы могут комментаторы. Попросите администратора открыть доступ.", 403);
     const raw = await request.text();
-    if (raw.length > 20_000) throw new FeedbackError("Запрос слишком большой", 413);
+    if (raw.length > 300_000) throw new FeedbackError("Запрос слишком большой", 413);
     let body: unknown;
     try { body = JSON.parse(raw); } catch { throw new FeedbackError("Некорректный запрос"); }
     await saveFeedback(env.DB, { userId: user.userId, email: user.email, name: user.displayName }, parseFeedback(body));
@@ -38,6 +38,14 @@ const failure = (error: unknown) => {
 export async function GET(request: Request) {
   try {
     await admin();
+    const shotId = new URL(request.url).searchParams.get("shot");
+    if (shotId) {
+      const shot = await getFeedbackShot(env.DB, shotId);
+      if (!shot) throw new FeedbackError("Снимка нет", 404);
+      const binary = atob(shot.slice(shot.indexOf(",") + 1)), bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } });
+    }
     const wanted = new URL(request.url).searchParams.get("status") || "new";
     const status = wanted === "all" ? "all" : FEEDBACK_STATUSES.find((item) => item === wanted);
     if (!status) throw new FeedbackError("Неизвестный статус");

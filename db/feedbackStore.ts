@@ -10,14 +10,14 @@ type Author = { userId: string; email: string; name: string };
 export async function saveFeedback(db: D1Database, user: Author, input: FeedbackInput, now = new Date()) {
   const id = crypto.randomUUID(), since = new Date(now.getTime() - 86400000).toISOString();
   const result = await db.prepare(
-    `INSERT INTO feedback (id,user_id,email,name,tractate,ref,part,quote,target_json,context_json,text,created_at)
-     SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM feedback WHERE user_id = ? AND created_at > ?) < ?`,
-  ).bind(id, user.userId, user.email, user.name, input.tractate, input.ref, input.part, input.quote, JSON.stringify(input.target), JSON.stringify(input.context), input.text, now.toISOString(), user.userId, since, FEEDBACK_PER_DAY).run();
+    `INSERT INTO feedback (id,user_id,email,name,tractate,ref,part,quote,target_json,context_json,text,created_at,shot)
+     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM feedback WHERE user_id = ? AND created_at > ?) < ?`,
+  ).bind(id, user.userId, user.email, user.name, input.tractate, input.ref, input.part, input.quote, JSON.stringify(input.target), JSON.stringify(input.context), input.text, now.toISOString(), input.shot || null, user.userId, since, FEEDBACK_PER_DAY).run();
   if (result.meta.changes !== 1) throw new FeedbackError("Сегодня отзывов уже достаточно. Попробуйте завтра.", 429);
   return id;
 }
 
-type Job = { id: string; email: string; name: string; tractate: string; ref: string; part: FeedbackPart; quote: string; target_json: string; context_json: string; text: string; admin_mail: string; user_mail: string; attempts: number };
+type Job = { shot?: string | null; id: string; email: string; name: string; tractate: string; ref: string; part: FeedbackPart; quote: string; target_json: string; context_json: string; text: string; admin_mail: string; user_mail: string; attempts: number };
 const parse = <T,>(json: string, fallback: T): T => { try { return JSON.parse(json) as T; } catch { return fallback; } };
 
 /** Одна запись за проход: письмо админу и письмо автору уходят независимо, каждое с повторами и без дублей. */
@@ -29,8 +29,8 @@ export async function deliverFeedbackMail(db: D1Database, config: MailConfig, si
   const lease = crypto.randomUUID();
   const claim = await db.prepare("UPDATE feedback SET lease=?,next_at=? WHERE id=? AND (admin_mail='pending' OR user_mail='pending') AND next_at<=?").bind(lease, now + 60000, job.id, now).run();
   if (claim.meta.changes !== 1) return;
-  const row: FeedbackRow = { id: job.id, email: job.email, name: job.name, tractate: job.tractate, ref: job.ref, part: job.part, quote: job.quote, text: job.text,
-    target: parse<FeedbackTarget>(job.target_json, { kind: "text", label: "", commentRef: "", x: null, y: null, page: "" }),
+  const row: FeedbackRow = { hasShot: Boolean(job.shot), id: job.id, email: job.email, name: job.name, tractate: job.tractate, ref: job.ref, part: job.part, quote: job.quote, text: job.text,
+    target: parse<FeedbackTarget>(job.target_json, { kind: "text", label: "", commentRef: "", x: null, y: null, page: "", role: "", container: "", path: "", vx: null, vy: null }),
     context: parse<FeedbackContext>(job.context_json, { url: "", width: null, height: null, device: "desktop", theme: "", mode: "", agent: "" }) };
   const state = { admin: job.admin_mail, user: job.user_mail };
   let failure = "";
@@ -39,7 +39,8 @@ export async function deliverFeedbackMail(db: D1Database, config: MailConfig, si
     try {
       if (kind === "user" && !job.email.includes("@")) { state.user = "failed"; failure ||= "Нет адреса почты"; continue; }
       const message = kind === "admin" ? feedbackAdminMessage(row, siteOrigin) : feedbackUserMessage(row, siteOrigin);
-      await sendMail(config, `feedback:${kind}:${job.id}`, message.subject, message.body, fetcher, kind === "admin" ? MAIL_RECIPIENT : job.email);
+      const picture = kind === "admin" && job.shot ? [{ ContentType: "image/jpeg", Filename: "otzyv.jpg", Base64Content: job.shot.slice(job.shot.indexOf(",") + 1) }] : [];
+      await sendMail(config, `feedback:${kind}:${job.id}`, message.subject, message.body, fetcher, kind === "admin" ? MAIL_RECIPIENT : job.email, picture);
       state[kind] = "sent";
     } catch (error) { failure = error instanceof Error ? error.message.slice(0, 400) : "Ошибка отправки"; }
   }
@@ -54,21 +55,21 @@ export type FeedbackStatus = "new" | "done" | "rejected";
 export const FEEDBACK_STATUSES: readonly FeedbackStatus[] = ["new", "done", "rejected"];
 export type FeedbackListItem = {
   id: string; name: string; email: string; tractate: string; ref: string; part: FeedbackPart; quote: string; target: FeedbackTarget; context: FeedbackContext;
-  text: string; status: FeedbackStatus; createdAt: string; mail: { admin: string; user: string };
+  text: string; status: FeedbackStatus; createdAt: string; mail: { admin: string; user: string }; hasShot: boolean;
 };
-type ListRow = Job & { status: FeedbackStatus; created_at: string };
+type ListRow = Job & { status: FeedbackStatus; created_at: string; has_shot: number };
 
 /** Список для админа: новые сверху; status — одно из состояний или «all». Письма и адреса видны только админу. */
 export async function listFeedback(db: D1Database, status: FeedbackStatus | "all", limit = 200) {
   const where = status === "all" ? "" : "WHERE status = ?";
-  const query = db.prepare(`SELECT id,email,name,tractate,ref,part,quote,target_json,context_json,text,status,admin_mail,user_mail,created_at FROM feedback ${where} ORDER BY created_at DESC LIMIT ?`);
+  const query = db.prepare(`SELECT id,email,name,tractate,ref,part,quote,target_json,context_json,text,status,admin_mail,user_mail,created_at,shot IS NOT NULL AS has_shot FROM feedback ${where} ORDER BY created_at DESC LIMIT ?`);
   const rows = (await (status === "all" ? query.bind(limit) : query.bind(status, limit)).all<ListRow>()).results;
   const counts = Object.fromEntries((await db.prepare("SELECT status, COUNT(*) AS n FROM feedback GROUP BY status").all<{ status: string; n: number }>()).results.map((row) => [row.status, row.n])) as Record<string, number>;
   const items: FeedbackListItem[] = rows.map((row) => ({
     id: row.id, name: row.name, email: row.email, tractate: row.tractate, ref: row.ref, part: row.part, quote: row.quote,
-    target: parse<FeedbackTarget>(row.target_json, { kind: "text", label: "", commentRef: "", x: null, y: null, page: "" }),
+    target: parse<FeedbackTarget>(row.target_json, { kind: "text", label: "", commentRef: "", x: null, y: null, page: "", role: "", container: "", path: "", vx: null, vy: null }),
     context: parse<FeedbackContext>(row.context_json, { url: "", width: null, height: null, device: "desktop", theme: "", mode: "", agent: "" }),
-    text: row.text, status: row.status, createdAt: row.created_at, mail: { admin: row.admin_mail, user: row.user_mail },
+    text: row.text, status: row.status, createdAt: row.created_at, mail: { admin: row.admin_mail, user: row.user_mail }, hasShot: Boolean(row.has_shot),
   }));
   return { items, counts: { new: counts.new ?? 0, done: counts.done ?? 0, rejected: counts.rejected ?? 0 } };
 }
@@ -76,4 +77,10 @@ export async function listFeedback(db: D1Database, status: FeedbackStatus | "all
 export async function setFeedbackStatus(db: D1Database, id: string, status: FeedbackStatus) {
   const result = await db.prepare("UPDATE feedback SET status = ? WHERE id = ?").bind(status, id).run();
   return result.meta.changes === 1;
+}
+
+/** Снимок одного отзыва (data-URL) — только для админа, отдельным запросом, чтобы список оставался лёгким. */
+export async function getFeedbackShot(db: D1Database, id: string) {
+  const row = await db.prepare("SELECT shot FROM feedback WHERE id = ?").bind(id).first<{ shot: string | null }>();
+  return row?.shot ?? null;
 }

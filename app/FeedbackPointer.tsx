@@ -1,22 +1,24 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { pickAnchor } from "./feedbackAnchor";
+import { describeElement, pickAnchor } from "./feedbackAnchor";
+import type { ElementInfo } from "./feedbackAnchor";
 import { probePdf } from "./feedbackProbe";
+import { captureShot } from "./feedbackShot";
 import type { PickedAnchor } from "./feedbackAnchor";
 
-type Draft = PickedAnchor & { commentRef: string; quote: string; x: number; y: number; rect: { left: number; top: number; width: number; height: number } | null; fx: number | null; fy: number | null };
+type Draft = PickedAnchor & { info: ElementInfo; commentRef: string; quote: string; x: number; y: number; rect: { left: number; top: number; width: number; height: number } | null; fx: number | null; fy: number | null };
 const UI = "[data-feedback-ui]";
 
 /** Указка: кнопка в верхней полосе (для вошедших) и режим отметки места для отзыва. */
 export default function FeedbackPointer({ tractate, selectedRef, mode }: { tractate: string; selectedRef: string; mode: string }) {
   const [active, setActive] = useState(false), [draft, setDraft] = useState<Draft | null>(null), [hover, setHover] = useState<Draft["rect"]>(null);
-  const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
+  const [shot, setShot] = useState<string>(""), [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
   const props = useRef({ tractate, selectedRef, mode }); props.current = { tractate, selectedRef, mode };
   const draftOpen = useRef(false); draftOpen.current = Boolean(draft);
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null), shotJob = useRef<Promise<string> | null>(null), shotToken = useRef(0);
 
-  const close = useCallback(() => { setDraft(null); setText(""); setError(""); setHover(null); }, []);
+  const close = useCallback(() => { shotToken.current++; shotJob.current = null; setShot(""); setDraft(null); setText(""); setError(""); setHover(null); }, []);
   const stop = useCallback(() => { setActive(false); close(); }, [close]);
 
   const pick = useCallback((target: Element | null, event: { clientX: number; clientY: number }, quote: string) => {
@@ -30,7 +32,13 @@ export default function FeedbackPointer({ tractate, selectedRef, mode }: { tract
     const box = target?.getBoundingClientRect();
     // на листе рамка не нужна: отмечается точка, а не весь лист
     const rect = stage ? { left: event.clientX - 14, top: event.clientY - 14, width: 28, height: 28 } : box ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
-    setDraft({ ...anchor, commentRef, quote, x: event.clientX, y: event.clientY, rect, fx: stage ? (event.clientX - stage.left) / stage.width : null, fy: stage ? (event.clientY - stage.top) / stage.height : null });
+    const range = window.getSelection(), selected = quote && range && range.rangeCount ? range.getRangeAt(0).getBoundingClientRect() : null;
+    const token = ++shotToken.current;
+    setShot("pending");
+    const job = captureShot(target, { x: event.clientX, y: event.clientY }, selected ? { left: selected.left, top: selected.top, width: selected.width, height: selected.height } : null);
+    shotJob.current = job;
+    void job.then((url) => { if (token === shotToken.current) setShot(url); });
+    setDraft({ ...anchor, info: describeElement(target), commentRef, quote, x: event.clientX, y: event.clientY, rect, fx: stage ? (event.clientX - stage.left) / stage.width : null, fy: stage ? (event.clientY - stage.top) / stage.height : null });
   }, []);
 
   useEffect(() => {
@@ -89,8 +97,8 @@ export default function FeedbackPointer({ tractate, selectedRef, mode }: { tract
     try {
       const phone = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 800;
       const response = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
-        text, tractate: draft.ref ? props.current.tractate : "", ref: draft.ref, part: draft.part, quote: draft.quote,
-        target: { kind: draft.kind, label: draft.label, commentRef: draft.commentRef, x: draft.fx, y: draft.fy, page: draft.ref.split(":")[0] },
+        shot: shot === "pending" ? await (shotJob.current ?? Promise.resolve("")) : shot, text, tractate: draft.ref ? props.current.tractate : "", ref: draft.ref, part: draft.part, quote: draft.quote,
+        target: { kind: draft.kind, label: draft.label, commentRef: draft.commentRef, role: draft.info.role, container: draft.info.container, path: draft.info.path, vx: draft.x / window.innerWidth, vy: draft.y / window.innerHeight, x: draft.fx, y: draft.fy, page: draft.ref.split(":")[0] },
         context: { url: window.location.pathname + window.location.search, width: window.innerWidth, height: window.innerHeight, device: phone ? "phone" : "desktop", theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light", mode: props.current.mode, agent: navigator.userAgent },
       }) });
       const data = await response.json().catch(() => ({})) as { error?: string };
@@ -100,7 +108,7 @@ export default function FeedbackPointer({ tractate, selectedRef, mode }: { tract
   };
 
   const width = typeof window === "undefined" ? 320 : Math.min(340, window.innerWidth - 16);
-  const place = draft && typeof window !== "undefined" ? { left: Math.max(8, Math.min(draft.x + 12, window.innerWidth - width - 8)), top: Math.max(8, Math.min(draft.y + 12, window.innerHeight - 220)) } : null;
+  const place = draft && typeof window !== "undefined" ? { left: Math.max(8, Math.min(draft.x + 12, window.innerWidth - width - 8)), top: Math.max(8, Math.min(draft.y + 12, window.innerHeight - 380)) } : null;
   const frame = draft?.rect ?? hover;
   return <>
     <button type="button" data-feedback-ui className={`feedbackToggle${active ? " on" : ""}`} aria-label="Указка: отметить место для отзыва" aria-pressed={active} title="Указка: отметить место для отзыва" onClick={() => (active ? stop() : setActive(true))}>
@@ -110,6 +118,7 @@ export default function FeedbackPointer({ tractate, selectedRef, mode }: { tract
       {active && frame && <div data-feedback-ui className="feedbackFrame" style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }} />}
       {draft && place && <form data-feedback-ui className="feedbackBox" style={{ left: place.left, top: place.top, width }} role="dialog" aria-label="Отзыв" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         {draft.quote && <blockquote>{draft.quote}</blockquote>}
+        {shot === "pending" ? <div className="feedbackThumb waiting" aria-label="Готовим снимок" /> : shot ? <div className="feedbackThumb"><img src={shot} alt="Снимок места" /><button type="button" aria-label="Не прикладывать снимок" onClick={() => { shotToken.current++; setShot(""); }}>×</button></div> : null}
         <textarea ref={field} value={text} maxLength={2000} rows={4} aria-label="Текст отзыва" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); void send(); } }} />
         {error && <p role="alert">{error}</p>}
         <div><button type="submit" disabled={busy || !text.trim()}>Отправить</button><button type="button" className="feedbackCancel" aria-label="Закрыть" onClick={close}>×</button></div>

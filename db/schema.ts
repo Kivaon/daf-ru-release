@@ -27,7 +27,7 @@ export const users = sqliteTable("users", {
   userId: text("user_id").notNull(),
   email: text("email").notNull(),
   name: text("name").notNull(),
-  role: text("role", { enum:["reader","editor","admin"] }).notNull().default("reader"),
+  role: text("role", { enum:["reader","commenter","editor","admin"] }).notNull().default("reader"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 }, (table) => [uniqueIndex("users_user_id_unique").on(table.userId)]);
@@ -138,4 +138,6 @@ export const feedback = sqliteTable('feedback', {
   adminMail: text('admin_mail').notNull().default('pending'), userMail: text('user_mail').notNull().default('pending'),
   nextAt: integer('next_at').notNull().default(0), attempts: integer('attempts').notNull().default(0),
   lease: text('lease'), error: text('error'), createdAt: text('created_at').notNull(),
+  // снимок места (JPEG в data-URL), не больше FEEDBACK_MAX_SHOT знаков
+  shot: text('shot'),
 });
