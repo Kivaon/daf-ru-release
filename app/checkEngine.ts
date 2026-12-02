@@ -1,5 +1,6 @@
 // Движок проверок качества перевода: статьи уходят проверяющему моделью пакетом (тот же провайдер, что у Робота, но можно другую модель),
 // ответы разбираются в замечания. Вызывается Cron-ом и экраном /robot; повторные вызовы безопасны (переходы защищены условиями в базе).
+import { EDITORIAL_STANDARD } from "./editorialStandard.ts";
 import { logEvent } from "../db/robotRunStore.ts";
 import { buildCheckPrompt, readCheckResponse, severityOf } from "./checkModel.ts";
 import { parseModelResponse } from "./parseModelResponse.ts";
@@ -114,7 +115,7 @@ export async function checkTick(db: D1Database, ctx: { provider: BatchProvider; 
   if (missing.length) await db.prepare("UPDATE article_checks SET status='failed',error='нет статьи или источника',updated_at=? WHERE batch_id=? AND tractate=? AND first_ref IN (SELECT value FROM json_each(?)) AND status='processing'").bind(now, batchId, tractate, JSON.stringify(missing)).run();
   if (!requests.length) { await db.prepare("UPDATE check_batches SET status='failed',error='нет статей для проверки',completed_at=? WHERE id=?").bind(now, batchId).run(); return summary; }
   try {
-    const providerId = await ctx.provider.submit(requests);
+    const providerId = await ctx.provider.submit(requests, EDITORIAL_STANDARD);
     await db.prepare("UPDATE check_batches SET provider_batch_id=?,status='submitted',units_json=?,requests_json=?,total_count=? WHERE id=?").bind(providerId, JSON.stringify(units), JSON.stringify(requests), requests.length, batchId).run();
     summary.submitted++;
     await logEvent(db, "info", `Проверка: отправлено статей ${requests.length} (${ctx.provider.label})`, where(tractate), now);

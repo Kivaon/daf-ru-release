@@ -188,6 +188,11 @@ test("OpenAI Batch: файл запросов, пакет, опрос, резу�
   const form = calls[0].body as FormData;
   const lines = (await (form.get("file") as Blob).text()).split("\n").map((line) => JSON.parse(line));
   assert.deepEqual([lines[0].custom_id, lines[0].url, lines[0].body.model, lines[0].body.messages[0].content], ["task-1", "/v1/chat/completions", "model-x", "A"]);
+  assert.equal(lines[0].body.messages.length, 1); // без system — только задание
+  await provider.submit([{ id: "task-1", prompt: "A" }], "СТАНДАРТ");
+  const withSystem = JSON.parse((await ((calls.filter((call) => call.url.endsWith("/files")).at(-1)!.body as FormData).get("file") as Blob).text()));
+  assert.deepEqual(withSystem.body.messages.map((m: { role: string }) => m.role), ["system", "user"]);
+  assert.equal(withSystem.body.messages[0].content, "СТАНДАРТ");
   assert.deepEqual(await provider.status(id, { submittedAt: "", total: 2, now: new Date() }), { state: "processing", done: 1, total: 2 });
   assert.equal((await provider.status(id, { submittedAt: "", total: 2, now: new Date() })).state, "completed");
   const results = await provider.results(id, [{ id: "task-1", prompt: "A" }, { id: "task-2", prompt: "B" }, { id: "task-3", prompt: "C" }]);

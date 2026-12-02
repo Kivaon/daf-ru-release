@@ -10,7 +10,8 @@ export interface BatchProvider {
   label: string;
   /** Имитация: ответы проверяются, но не сохраняются, а задания возвращаются в ручную очередь. */
   dryRun: boolean;
-  submit(requests: BatchRequest[]): Promise<string>;
+  /** system — постоянная часть запроса (редакционный стандарт): одинакова во всех запросах пакета, поэтому может кэшироваться провайдером. */
+  submit(requests: BatchRequest[], system?: string): Promise<string>;
   status(batchId: string, info: { submittedAt: string; total: number; now: Date }): Promise<BatchStatus>;
   results(batchId: string, requests: BatchRequest[]): Promise<BatchResult[]>;
   /** Бесплатная проверка подключения (ключ и модель); бросает ошибку с понятным текстом. */
@@ -71,9 +72,9 @@ export function openaiProvider(env: Record<string, unknown>, doFetch: Fetcher = 
       await api(`/models/${encodeURIComponent(model)}`);
       return `Ключ работает, модель «${model}» доступна.`;
     },
-    async submit(requests) {
+    async submit(requests, system) {
       if (!key || !model) throw new Error("не заданы секреты OPENAI_API_KEY и ROBOT_OPENAI_MODEL");
-      const jsonl = requests.map((request) => JSON.stringify({ custom_id: request.id, method: "POST", url: "/v1/chat/completions", body: { model, messages: [{ role: "user", content: request.prompt }] } })).join("\n");
+      const jsonl = requests.map((request) => JSON.stringify({ custom_id: request.id, method: "POST", url: "/v1/chat/completions", body: { model, messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: request.prompt }] } })).join("\n");
       const form = new FormData();
       form.append("purpose", "batch");
       form.append("file", new Blob([jsonl], { type: "application/jsonl" }), "batch.jsonl");
@@ -132,9 +133,9 @@ export function anthropicProvider(env: Record<string, unknown>, doFetch: Fetcher
       await api(`${ANTHROPIC}/v1/models/${encodeURIComponent(model)}`);
       return `Ключ работает, модель «${model}» доступна.`;
     },
-    async submit(requests) {
+    async submit(requests, system) {
       if (!key || !model) throw new Error("не заданы секреты ANTHROPIC_API_KEY и ROBOT_ANTHROPIC_MODEL");
-      const body = { requests: requests.map((request) => ({ custom_id: request.id, params: { model, max_tokens: maxTokens, messages: [{ role: "user", content: request.prompt }] } })) };
+      const body = { requests: requests.map((request) => ({ custom_id: request.id, params: { model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: "user", content: request.prompt }] } })) };
       const batch = (await (await api(`${ANTHROPIC}/v1/messages/batches`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json()) as { id: string };
       return batch.id;
     },

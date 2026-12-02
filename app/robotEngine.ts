@@ -1,5 +1,6 @@
 // Движок запусков перека: волны заданий уходят провайдеру пакетом, результаты принимаются теми же проверками, что и ручной ответ.
 // Вызывается по расписанию (Cron) и при открытом экране /robot; повторные вызовы безопасны (все переходы защищены условиями в базе).
+import { EDITORIAL_STANDARD } from "./editorialStandard.ts";
 import { failTask, MAX_ATTEMPTS, requeueTask } from "../db/robotTaskStore.ts";
 import { addBatchProgress, claimedInBatch, claimForBatch, closeBatch, lockForSettle, unlockSettle, createRun, finishBatch, inFlightBatches, logEvent, RUN_BATCHES, markBatchSubmitted, nextWaveTasks, openRuns, reserveBatch, runById, runInFlight, runTaskCount, setRunStatus, taskById, updateBatchProgress, type BatchRow, type RunRow } from "../db/robotRunStore.ts";
 import { readRobotResponse } from "./robotModel.ts";
@@ -136,7 +137,7 @@ export async function runTick(db: D1Database, ctx: { provider: BatchProvider; lo
     const claimed = await claimForBatch(db, batchId, run.id, tasks.map((task) => task.id), now);
     if (claimed === 0) { await finishBatch(db, batchId, { status: "failed", ok: 0, failed: 0, inputTokens: 0, outputTokens: 0, error: "задания уже заняты" }, now); continue; }
     try {
-      const providerId = await ctx.provider.submit(requests);
+      const providerId = await ctx.provider.submit(requests, EDITORIAL_STANDARD);
       await markBatchSubmitted(db, batchId, providerId);
       summary.submitted++;
       await logEvent(db, "info", `Волна: отправлено заданий ${claimed} (пакет ${providerId}); ждёт отправки в запуске: ${Math.max(0, counts.waiting - claimed)}`, where, now);
