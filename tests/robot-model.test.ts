@@ -11,7 +11,7 @@ test("задание перечисляет статьи по порядку и 
   assert.match(text, /2 шт\./);
   assert.ok(text.indexOf("2a:1") < text.indexOf("2a:2"));
   assert.match(text, /JSON-массив/);
-  assert.match(text, /Второзаконие → Дварим/); assert.match(text, /«а-», без «х»/); assert.match(text, /устойчивую русскую торанскую/); assert.match(text, /сын Йосефа/);
+  assert.match(text, /Второзаконие → Дварим/); assert.match(text, /«а-», без «х»/); assert.match(text, /устойчивую русскую торанскую/); assert.match(text, /сын Йосефа/); assert.match(text, /Машиах бен Давид/);
 });
 
 test("каждая статья ответа проверяется отдельно", () => {
