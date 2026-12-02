@@ -35,6 +35,7 @@ import tbox_gen_speech as tts  # noqa: E402  (только функции; main(
 from pydub import AudioSegment  # noqa: E402
 
 PAUSE_MS = 600
+PAUSE_BETWEEN = 10.0
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "app" / "data" / "howto.json"
 OUT = ROOT / "public" / "howto" / "voice"
@@ -55,8 +56,11 @@ def read_voice_settings() -> dict[str, str]:
 
 async def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--pause", type=float, default=10.0, help="секунд между запросами к сервису (по умолчанию 10)")
     parser.add_argument("--force", action="store_true", help="озвучить заново, даже если текст не менялся")
     args = parser.parse_args()
+    global PAUSE_BETWEEN
+    PAUSE_BETWEEN = args.pause
 
     settings = read_voice_settings()
     voice = settings.get("DEFAULT_VOICE_RU", "ru-RU-DmitryNeural")
@@ -75,8 +79,10 @@ async def main() -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
     chapters = json.loads(SCRIPT.read_text(encoding="utf-8"))["chapters"]
     made = skipped = 0
-    for chapter in chapters:
-        for index, step in enumerate(chapter["steps"]):
+    pending: list[tuple[dict, int, dict]] = [(chapter, index, step) for chapter in chapters for index, step in enumerate(chapter["steps"])]
+    for round_number in range(1, 5):
+        failed: list[tuple[dict, int, dict]] = []
+        for chapter, index, step in pending:
             name = f"{chapter['id']}-{index}.mp3"
             fingerprint = hashlib.sha1(f"{voice}|{rate}|{pitch}|{volume}|{step['say']}".encode()).hexdigest()
             known = manifest.get(name)
@@ -85,41 +91,50 @@ async def main() -> None:
                 continue
             audio = AudioSegment.empty()
             cue: int | None = None
-            for part in re.split(r"(\|+|@)", step["say"]):
-                if not part.strip():
-                    continue
-                if part == "@":
-                    cue = len(audio)
-                elif part.startswith("|"):
-                    audio += AudioSegment.silent(duration=PAUSE_MS * len(part))
-                else:
-                    spoken = tts.clean_text_for_tts(part, replacements=replacements, language="RU")
-                    if not spoken:
+            try:
+                for part in re.split(r"(\|+|@)", step["say"]):
+                    if not part.strip():
                         continue
-                    audio += await synthesize(spoken, voice, rate, pitch, volume)
+                    if part == "@":
+                        cue = len(audio)
+                    elif part.startswith("|"):
+                        audio += AudioSegment.silent(duration=PAUSE_MS * len(part))
+                    else:
+                        spoken = tts.clean_text_for_tts(part, replacements=replacements, language="RU")
+                        if spoken:
+                            audio += await synthesize(spoken, voice, rate, pitch, volume)
+            except RuntimeError as exc:
+                print(f"  ✗ {name}: сервис отказал, вернусь к шагу позже ({str(exc)[:80]})")
+                failed.append((chapter, index, step))
+                continue
             audio.export(OUT / name, format="mp3", bitrate="96k")
             manifest[name] = {"hash": fingerprint, "ms": len(audio), **({"cue": cue} if cue is not None else {})}
             made += 1
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-            print(f"  {name}: {len(audio) / 1000:.1f} с  {step['say']}")
-    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"Готово: озвучено {made}, пропущено {skipped}")
+            print(f"  ✓ {name}: {len(audio) / 1000:.1f} с  {step['say']}")
+        pending = failed
+        args.force = False
+        if not pending:
+            break
+        print(f"Круг {round_number}: не озвучено {len(pending)}, пауза 20 с и ещё раз")
+        await asyncio.sleep(20)
+    print(f"Готово: озвучено {made}, пропущено {skipped}, не удалось {len(pending)}")
 
 
 async def synthesize(text: str, voice: str, rate: str, pitch: str, volume: str) -> AudioSegment:
-    """Один кусок текста -> AudioSegment. Сервис иногда обрывает соединение: повторяем до 8 раз с растущей паузой."""
+    """Один кусок текста -> AudioSegment. Сервис иногда обрывает соединение: повторяем 3 раза, дальше шаг откладывается."""
     last: Exception | None = None
-    for attempt in range(8):
+    for attempt in range(3):
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "part.mp3"
                 await edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, volume=volume).save(str(path))
                 if path.stat().st_size > 0:
-                    await asyncio.sleep(4)  # сервис ограничивает частоту запросов
+                    await asyncio.sleep(PAUSE_BETWEEN)  # сервис ограничивает частоту запросов
                     return AudioSegment.from_mp3(path)
         except Exception as exc:  # noqa: BLE001
             last = exc
-        await asyncio.sleep(5 + attempt * 6)
+        await asyncio.sleep(3 + attempt * 3)
     raise RuntimeError(f"Не удалось озвучить: {text!r}: {last}")
 
 
