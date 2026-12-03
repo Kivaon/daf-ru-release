@@ -13,7 +13,7 @@ if (!rawDir) { console.error("укажите папку с сырыми данн
 let written = 0, skipped: string[] = [], records = 0;
 for (const name of readdirSync(rawDir).filter((item) => item.endsWith(".json")).sort()) {
   const raw = JSON.parse(readFileSync(join(rawDir, name), "utf8")) as { tractate: string; side: string; recs: Array<{ c: string; r: string; a: string; h: string }> };
-  const snapshot = { v: SNAPSHOT_VERSION, recs: raw.recs.map((rec): CommentRecord => ({ c: rec.c === "Rashi" ? "R" : "T", r: String(rec.r || ""), a: String(rec.a || ""), h: typeof rec.h === "string" ? rec.h : JSON.stringify(rec.h ?? "") })) };
+  const snapshot = { v: SNAPSHOT_VERSION, recs: raw.recs.map((rec): CommentRecord => ({ c: rec.c === "Rashi" ? "R" : rec.c === "Rashbam" ? "B" : "T", r: String(rec.r || ""), a: String(rec.a || ""), h: typeof rec.h === "string" ? rec.h : JSON.stringify(rec.h ?? "") })) };
   if (!isCommentSnapshot(snapshot)) { skipped.push(`${name}: формат`); continue; }
   const dir = join(outDir, raw.tractate.replace(/ /g, "_"));
   const textFile = join(textDir, raw.tractate.replace(/ /g, "_"), `${raw.side}.json`);

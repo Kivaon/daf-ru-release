@@ -102,5 +102,5 @@ test('every tractate of the catalog has a word file, except those Dicta does not
     assert.ok(file.order.length > 20 && file.order.reduce((sum: number, key: string) => sum + file.sides[key].length, 0) > 5000, tractate.sefaria);
     assert.match(file.dicta.credit, /Dicta/);
   }
-  assert.deepEqual(missing, ['Shekalim']);
+  assert.deepEqual(missing, []);
 });

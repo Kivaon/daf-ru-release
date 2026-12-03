@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
+import { setPdfProbe } from "./feedbackProbe";
 import { abbreviationMate, LETTER_BOTTOM, LETTER_TOP, letterBand, mergeSplitWords, tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
@@ -13,6 +14,13 @@ import { coarsePointer, createTapTracker } from "./doubleTap";
 import { createOpenGate } from "./openGate";
 import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
+import { lineBoxAt } from "./pdfZoomTarget";
+import { AUTHOR_RU, authorOfRef } from "./sefariaLinks";
+
+const RENDER_ZOOM = 2.5;
+/** Базовый масштаб листа на компьютере. */
+export const BASE_ZOOM = 1.5;
+const MAX_ZOOM = 2.5;
 
 export type DafSegment = { id: string; kind: string; text: string };
 
@@ -248,7 +256,10 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
-export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" } }: {
+// Рашбам печатается в своей колонке рядом с Раши (Псахим с 99б): при поиске по листу он отдельный «комментатор».
+const ownColumn = <T extends { commentator: string; ref: string }>(comment: T): T => /^Rashbam on /.test(comment.ref) ? { ...comment, commentator: "Rashbam" } : comment;
+
+export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom, slideNav }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
   pdfUrl?: string; label?: string; segments?: DafSegment[]; commentary?: CommentaryLink[];
@@ -262,7 +273,18 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   onWordClick?: (hit: PdfWordHit) => void;
   // how the dictionary is opened with a mouse or a trackpad (settings); on a touch screen it is always a quick double tap
   openBy?: { open: "click" | "double" | "twoFinger" };
+  // кадру, который приближает лист двойным касанием, сообщается строка под пальцем (ширина строки Гемары в этом месте или колонки комментария)
+  zoomTargetRef?: MutableRefObject<((x: number, y: number) => TextRect | null) | null>;
+  // связка: выбор реплики внизу подстраивает лист (подвинуть к реплике, масштаб не менять)
+  focusBlockRef?: MutableRefObject<((blockId: string) => void) | null>;
+  // жест масштабирования двумя пальцами (на тачпаде) над листом меняет масштаб листа, а не страницы; значение — новый масштаб листа
+  onZoom?: (zoom: number) => void;
+  // компьютер: листание страниц свайпом двумя пальцами у края листа, с показом уходящего и приходящего листа
+  slideNav?: { canTurn: (dir: 1 | -1) => boolean; urlFor: (dir: 1 | -1) => string; onTurn: (dir: 1 | -1) => void };
 }) {
+  // на компьютере лист рисуется один раз в высоком разрешении, а масштаб (zoomProp) меняет только размер показа: перерисовки после жеста нет
+  const zoom = onZoom ? RENDER_ZOOM : zoomProp;
+  const shown = onZoom ? zoomProp / zoom : 1;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const centeredFor = useRef("");
@@ -279,6 +301,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
   const [alignmentWarning, setAlignmentWarning] = useState("");
   const [blocks, setBlocks] = useState<Record<string, LocatedBlock>>({});
   const [pageWords, setPageWords] = useState<WordRect[]>([]);
+  const [columnWords, setColumnWords] = useState<WordRect[][]>([]);
   const [commentaryBlocks, setCommentaryBlocks] = useState<Record<string, LocatedBlock>>({});
   const [commentaryZones, setCommentaryZones] = useState<Array<TextRect & { ref: string }>>([]);
   const [hoveredBlock, setHoveredBlock] = useState<string | null>(null);
@@ -317,7 +340,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const page = await pdf.getPage(1);
         const viewport = page.getViewport({ scale: zoom });
         let textLayerError = "";
-        const textContent = await page.getTextContent().catch(() => {textLayerError = "Не удалось прочитать текстовый слой PDF. Используйте выбор реплики Sefaria."; return {items:[] as Array<Record<string,unknown>>,styles:{}};});
+        const textContent = await page.getTextContent().catch(() => {textLayerError = "Не удалось прочитать текстовый слой PDF. Используйте выбор фразы Sefaria."; return {items:[] as Array<Record<string,unknown>>,styles:{}};});
         const items = textContent.items.filter((item): item is typeof item & { str: string; transform: number[]; width: number; height: number; fontName: string } => "str" in item && "fontName" in item);
         try {
           const api = pdfjsApi as unknown as { OPS?: Record<string, number> };
@@ -411,7 +434,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           if (segments.length) alignCache.current = { pdfUrl, zoom, segments, alignment };
           locatedBlocks = addOpeningWords(alignment.blocks, openingCandidates, segments, zoom);
           mappingNotice = alignment.warnings.join(" · ");
-          const located = locateCommentary(commentaryColumns, commentary, neighborComments);
+          const located = locateCommentary(commentaryColumns, commentary.map(ownColumn), neighborComments.map(ownColumn));
           const opened = addDiburOpening(located.diburs, makeWords((item) => isOnPage(item)), zoom);
           locatedCommentary = asBlocks(opened);
           located.zones.forEach((ref, word) => locatedZones.push({ ref, left: word.left, top: word.top, width: word.width, height: word.height }));
@@ -430,7 +453,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(viewport.width * ratio); canvas.height = Math.floor(viewport.height * ratio);
         canvas.style.width = `${viewport.width}px`; canvas.style.height = `${viewport.height}px`;
-        setSize({ width: viewport.width, height: viewport.height }); setPageWords(makeWords((item) => isOnPage(item))); setBlocks(locatedBlocks); setCommentaryBlocks(locatedCommentary); setCommentaryZones(commentAreas(locatedZones, 3.5 * zoom, 30 * zoom));
+        setSize({ width: viewport.width, height: viewport.height }); setPageWords(makeWords((item) => isOnPage(item))); setColumnWords(commentaryColumns); setBlocks(locatedBlocks); setCommentaryBlocks(locatedCommentary); setCommentaryZones(commentAreas(locatedZones, 3.5 * zoom, 30 * zoom));
         renderTaskRef.current?.cancel();
         const context = canvas.getContext("2d", { alpha: false });
         if (!context) throw new Error("Canvas unavailable");
@@ -488,6 +511,129 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     if (event.altKey || (coarsePointer() && doubleTap)) open();
     else if (!coarsePointer() && openBy.open === "click") gate.current.click(open);
   };
+  // Масштаб листа жестом на тачпаде: размер показа меняется сразу, без перерисовки; точка под курсором остаётся под курсором.
+  // Через 0,15 с без движения новый масштаб сообщается наружу (кнопка «150%» и сохранение).
+  const scaledLines = (list: TextRect[]) => shown === 1 ? list : list.map((line) => ({ left: line.left * shown, top: line.top * shown, width: line.width * shown, height: line.height * shown }));
+  const zoomApi = useRef<{ to: (value: number, line?: TextRect | null, at?: { x: number; y: number }) => void } | null>(null);
+  const zoomNow = useRef(zoomProp);
+  zoomNow.current = zoomProp;
+  const renderNow = useRef(zoom);
+  renderNow.current = zoom;
+  const sizeNow = useRef(size);
+  sizeNow.current = size;
+  useEffect(() => {
+    if (!onZoom) return;
+    const stage = stageRef.current, view = stage?.parentElement, inner = stage?.firstElementChild as HTMLElement | null | undefined;
+    if (!stage || !view || !inner) return;
+    const MIN = 0.6, MAX = 2.5;
+    type Gesture = { z0: number; z: number; ox: number; oy: number; cx: number; cy: number; timer: number };
+    let g: Gesture | null = null;
+    const begin = (x: number, y: number): Gesture => {
+      if (!g) {
+        const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+        g = { z0: zoomNow.current, z: zoomNow.current, ox: x - stageBox.left, oy: y - stageBox.top, cx: x - viewBox.left, cy: y - viewBox.top, timer: 0 };
+      }
+      return g;
+    };
+    const commit = () => {
+      if (!g) return;
+      const z = Math.round(g.z * 100) / 100;
+      window.clearTimeout(g.timer);
+      g = null;
+      onZoom(z);
+    };
+    const setZoomLive = (gesture: Gesture, value: number) => {
+      const z = Math.min(MAX, Math.max(MIN, value));
+      gesture.z = z; zoomNow.current = z;
+      const k = z / renderNow.current, box = sizeNow.current;
+      stage.style.width = `${box.width * k}px`; stage.style.height = `${box.height * k}px`;
+      inner.style.transform = `scale(${k})`;
+      const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+      const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop, ratio = z / gesture.z0;
+      view.scrollLeft = left + gesture.ox * ratio - gesture.cx;
+      view.scrollTop = top + gesture.oy * ratio - gesture.cy;
+      window.clearTimeout(gesture.timer);
+      gesture.timer = window.setTimeout(commit, 150);
+    };
+    // двойной щелчок: сразу нужный масштаб; строка (если есть) ставится по центру, иначе точка под курсором остаётся под курсором
+    zoomApi.current = {
+      to: (value, line, at) => {
+        const z = Math.min(MAX, Math.max(MIN, value)), z0 = zoomNow.current, k = z / renderNow.current, box = sizeNow.current;
+        const before = stage.getBoundingClientRect();
+        stage.style.width = `${box.width * k}px`; stage.style.height = `${box.height * k}px`;
+        inner.style.transform = `scale(${k})`;
+        const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+        const left = stageBox.left - viewBox.left + view.scrollLeft, top = stageBox.top - viewBox.top + view.scrollTop;
+        if (line) {
+          view.scrollLeft = left + (line.left + line.width / 2) * k - viewBox.width / 2;
+          view.scrollTop = top + (line.top + line.height / 2) * k - viewBox.height * 0.4;
+        } else if (at) {
+          view.scrollLeft = left + (at.x - before.left) * (z / z0) - (at.x - viewBox.left);
+          view.scrollTop = top + (at.y - before.top) * (z / z0) - (at.y - viewBox.top);
+        }
+        zoomNow.current = z;
+        if (g) { window.clearTimeout((g as Gesture).timer); g = null; }
+        onZoom(Math.round(z * 100) / 100);
+      },
+    };
+    // Chrome, Edge, Firefox: щипок на тачпаде приходит как колесо с зажатым Ctrl
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const gesture = begin(event.clientX, event.clientY);
+      setZoomLive(gesture, gesture.z * Math.exp(-event.deltaY * 0.01));
+    };
+    // Safari: собственные события жеста
+    const gestureStart = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number }; begin(e.clientX, e.clientY); };
+    const gestureChange = (event: Event) => { event.preventDefault(); const e = event as unknown as { clientX: number; clientY: number; scale: number }; const gesture = begin(e.clientX, e.clientY); setZoomLive(gesture, gesture.z0 * e.scale); };
+    const gestureEnd = (event: Event) => { event.preventDefault(); commit(); };
+    view.addEventListener("wheel", wheel, { passive: false });
+    view.addEventListener("gesturestart", gestureStart);
+    view.addEventListener("gesturechange", gestureChange);
+    view.addEventListener("gestureend", gestureEnd);
+    return () => {
+      view.removeEventListener("wheel", wheel);
+      view.removeEventListener("gesturestart", gestureStart);
+      view.removeEventListener("gesturechange", gestureChange);
+      view.removeEventListener("gestureend", gestureEnd);
+      zoomApi.current = null;
+      if (g) window.clearTimeout((g as Gesture).timer);
+    };
+  }, [onZoom]);
+  useEffect(() => {
+    if (!focusBlockRef) return;
+    focusBlockRef.current = (blockId) => {
+      const lines = blocks[blockId]?.lines ?? [];
+      if (!lines.length) return;
+      if (onFocus) {
+        const left = Math.min(...lines.map((line) => line.left)), top = Math.min(...lines.map((line) => line.top));
+        onFocus({ left, top, width: Math.max(...lines.map((line) => line.left + line.width)) - left, height: Math.max(...lines.map((line) => line.top + line.height)) - top });
+        return;
+      }
+      const stage = stageRef.current, view = stage?.parentElement;
+      if (!stage || !view) return;
+      const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
+      const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
+      view.scrollTo({ ...centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight }), behavior: "smooth" });
+    };
+    return () => { focusBlockRef.current = null; };
+  }, [blocks, onFocus, focusBlockRef]);
+  useEffect(() => {
+    if (!zoomTargetRef) return;
+    zoomTargetRef.current = (x, y) => lineBoxAt(pageWords, columnWords, x, y);
+    return () => { zoomTargetRef.current = null; };
+  }, [pageWords, columnWords, zoomTargetRef]);
+  // двойной щелчок по листу (и по словам тоже): приблизить до ширины этой строки (в этом месте, плюс по 10% с боков), точка под курсором на месте или вернуть базовый масштаб, если лист уже приближен;
+  // если двойной щелчок занят словарём в настройках, остаётся словарь
+  const zoomByDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (coarsePointer() || !onZoom || openBy.open === "double") return;
+    const api = zoomApi.current, view = stageRef.current?.parentElement;
+    if (!api || !view) return;
+    if (zoomNow.current > BASE_ZOOM + 0.02) { api.to(BASE_ZOOM, null, { x: event.clientX, y: event.clientY }); return; }
+    const at = zoneAt(event), line = lineBoxAt(pageWords, columnWords, at.x, at.y);
+    const target = line ? Math.min(MAX_ZOOM, Math.max(BASE_ZOOM * 1.15, (view.clientWidth - 16) * zoom / (line.width * 1.2))) : MAX_ZOOM;
+    api.to(target, null, { x: event.clientX, y: event.clientY }); // точка листа под курсором остаётся под курсором
+  };
   const wordAt = (x: number, y: number) => pageWords.find((word) => x >= word.left - 1 && x <= word.left + word.width + 1 && y >= word.top - 1 && y <= word.top + word.height + 1);
   const zoneAt = (event: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -496,6 +642,19 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     const x = (event.clientX - box.left) / scale, y = (event.clientY - box.top) / scale;
     return { x, y, scale, zone: commentaryZones.find((rect) => x >= rect.left - 1 && x <= rect.left + rect.width + 1 && y >= rect.top - 1 && y <= rect.top + rect.height + 1) };
   };
+  // «Указка» для отзывов спрашивает у листа, что находится под точкой: реплика Гемары, Раши, Тосафот или другое место листа.
+  useEffect(() => {
+    setPdfProbe((clientX, clientY) => {
+      const pad = stageRef.current?.querySelector<HTMLElement>(".commentaryPad");
+      if (!pad) return null;
+      const at = zoneAt({ clientX, clientY, currentTarget: pad }), word = wordAt(at.x, at.y)?.word ?? "";
+      const comment = at.zone ? allComments.find((item) => item.ref === at.zone!.ref) : undefined;
+      if (comment) return { part: comment.commentator === "Rashi" ? "rashi" : "tosafot", ref: comment.base, commentRef: comment.ref, label: comment.commentator === "Rashi" ? "Раши" : "Тосафот", quote: word };
+      const hit = Object.entries(blocks).find(([, block]) => block.words.some((item) => at.x >= item.left - 1 && at.x <= item.left + item.width + 1 && at.y >= item.top - 1 && at.y <= item.top + item.height + 1));
+      return hit ? { part: "gemara", ref: hit[0], commentRef: "", label: "Оригинал", quote: word } : { part: "pdf", ref: "", commentRef: "", label: "Лист PDF", quote: word };
+    });
+    return () => setPdfProbe(null);
+  });
   // A sheet that has just been opened is shown with the active reply in the middle of the view,
   // not at the place where the previous sheet was left (in a frame that moves the sheet, the frame is told).
   useEffect(() => {
@@ -513,7 +672,11 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     requestAnimationFrame(() => {
       const stageBox = stage.getBoundingClientRect(), viewBox = view.getBoundingClientRect();
       const offsetTop = stageBox.top - viewBox.top + view.scrollTop, offsetLeft = stageBox.left - viewBox.left + view.scrollLeft;
-      view.scrollTo(centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, lines, Object.values(blocks).flatMap((block) => block.lines), { width: view.clientWidth, height: view.clientHeight }));
+      const smooth = smoothLanding.current === pdfUrl;
+      smoothLanding.current = null;
+      const goal = centerScroll({ left: offsetLeft, top: offsetTop, width: stage.offsetWidth }, scaledLines(lines), scaledLines(Object.values(blocks).flatMap((block) => block.lines)), { width: view.clientWidth, height: view.clientHeight });
+      landingCache.current.set(`${pdfUrl}|${landingEdge}|${shown}`, { left: goal.left, top: goal.top });
+      view.scrollTo(smooth ? { left: goal.left, top: goal.top, behavior: "smooth" } : { left: goal.left, top: goal.top });
     });
   }, [status, readyUrl, blocks, selectedBlock, pdfUrl, onFocus]);
   // Once the sheet is drawn, the next and the previous sheets are fetched in the background: turning the page is then instant.
@@ -522,13 +685,155 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
     const timer = window.setTimeout(() => { for (const url of neighbourPdfs(pdfUrl)) void pdfFile(url).catch(() => undefined); }, 1500);
     return () => window.clearTimeout(timer);
   }, [status, readyUrl, pdfUrl]);
+  // Скольжение страниц: жест двумя пальцами по листу двигает его сам; если жест начался у края, дальнейшее движение уводит лист
+  // и вводит соседний (лист-соседний рисуется заранее из кэша PDF). Отпустили далеко — страница листается, близко — лист возвращается.
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const slideRef = useRef(slideNav);
+  slideRef.current = slideNav;
+  // куда садилась страница прошлый раз (ключ: адрес | край посадки | масштаб показа): по этому предсказывается положение при скольжении
+  const landingCache = useRef(new Map<string, { left: number; top: number }>());
+  const smoothLanding = useRef<string | null>(null);
+  const slideWait = useRef<{ url: string; overlay: HTMLDivElement; animEnd: number } | null>(null);
+  useEffect(() => {
+    const view = stageRef.current?.parentElement;
+    if (!view) return;
+    const GAP = 14, BG = "#d8d5cd";
+    let last = 0, acc = 0, horizontal = false, busy = false, timer = 0;
+    let live: { dir: 1 | -1; overlay: HTMLDivElement; track: HTMLDivElement; w: number; target: { left: number; top: number } } | null = null;
+    const removeOverlay = (overlay: HTMLDivElement, fade: boolean) => {
+      if (!fade) { overlay.remove(); return; }
+      overlay.style.transition = "opacity .22s ease"; overlay.style.opacity = "0";
+      window.setTimeout(() => overlay.remove(), 260);
+    };
+    const snapshot = (w: number, h: number, ratio: number) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+      canvas.style.cssText = `position:absolute;top:0;width:${w}px;height:${h}px`;
+      const ctx = canvas.getContext("2d");
+      if (ctx) { ctx.fillStyle = BG; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      return canvas;
+    };
+    const begin = (dir: 1 | -1) => {
+      const nav = slideRef.current, src = canvasRef.current;
+      if (!nav || !src) return null;
+      const box = view.getBoundingClientRect(), sheet = src.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const overlay = document.createElement("div");
+      overlay.style.cssText = `position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;overflow:hidden;z-index:30;pointer-events:none;border-radius:8px;background:${BG};box-shadow:inset 0 1px 8px rgba(41,46,42,.1)`;
+      const track = document.createElement("div");
+      track.style.cssText = "position:absolute;inset:0;will-change:transform";
+      const cur = snapshot(box.width, box.height, ratio), nei = snapshot(box.width, box.height, ratio);
+      const place = { x: sheet.left - box.left, y: sheet.top - box.top, w: sheet.width, h: sheet.height };
+      // где соседний лист откроется: вперёд в начале, назад в конце (как посадка на первую или последнюю фразу)
+      const maxL = Math.max(0, view.scrollWidth - view.clientWidth), maxT = Math.max(0, view.scrollHeight - view.clientHeight);
+      const known = landingCache.current.get(`${nav.urlFor(dir)}|${dir > 0 ? "start" : "end"}|${shownRef.current}`);
+      const target = { left: Math.min(maxL, known?.left ?? maxL / 2), top: Math.min(maxT, known?.top ?? (dir > 0 ? 0 : maxT * 0.65)) };
+      const neiPlace = { ...place, x: place.x + view.scrollLeft - target.left, y: place.y + view.scrollTop - target.top };
+      cur.style.left = "0"; nei.style.left = `${dir * (box.width + GAP)}px`;
+      const cctx = cur.getContext("2d");
+      cctx?.drawImage(src, place.x * ratio, place.y * ratio, place.w * ratio, place.h * ratio);
+      track.appendChild(cur); track.appendChild(nei); overlay.appendChild(track); document.body.appendChild(overlay);
+      // соседний лист: страница 1 PDF из кэша, в тех же размерах и на том же месте
+      void (async () => {
+        try {
+          const api = await loadPdfJs();
+          api.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.js?v=3";
+          const bytes = await pdfFile(nav.urlFor(dir));
+          const task = api.getDocument({ data: new Uint8Array(bytes.slice(0)) });
+          const pdf = await task.promise as { getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; render: (o: unknown) => { promise: Promise<unknown> } }>; destroy?: () => unknown };
+          const page = await pdf.getPage(1);
+          const scale = place.w * ratio / page.getViewport({ scale: 1 }).width;
+          const vp = page.getViewport({ scale });
+          const tmp = document.createElement("canvas");
+          tmp.width = Math.floor(vp.width); tmp.height = Math.floor(vp.height);
+          const tctx = tmp.getContext("2d", { alpha: false });
+          if (!tctx) return;
+          await page.render({ canvas: tmp, canvasContext: tctx, viewport: vp }).promise;
+          nei.getContext("2d")?.drawImage(tmp, neiPlace.x * ratio, neiPlace.y * ratio, neiPlace.w * ratio, neiPlace.h * ratio);
+          void pdf.destroy?.();
+        } catch { /* соседний лист не нарисовался: скользит пустой фон */ }
+      })();
+      return { dir, overlay, track, w: box.width, target };
+    };
+    const setOffset = (d: number) => { if (live) live.track.style.transform = `translateX(${-live.dir * d}px)`; };
+    const finish = () => {
+      if (!live) return;
+      const l = live, nav = slideRef.current, far = Math.max(110, l.w * 0.25);
+      live = null;
+      busy = true;
+      l.track.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
+      if (Math.abs(acc) >= far && nav && nav.canTurn(l.dir)) {
+        l.track.style.transform = `translateX(${-l.dir * (l.w + GAP)}px)`;
+        // загрузка новой страницы начинается сразу, вместе со скольжением, а не после него
+        slideWait.current = { url: nav.urlFor(l.dir), overlay: l.overlay, animEnd: Date.now() + 230 };
+        // под оверлеем лист уже стоит в предсказанном положении; точное положение подгонится плавно, когда разметка будет готова
+        view.scrollTo(l.target.left, l.target.top);
+        smoothLanding.current = nav.urlFor(l.dir);
+        nav.onTurn(l.dir);
+        window.setTimeout(() => { busy = false; }, 230);
+        // страница не открылась (например, быстрый второй жест): оверлей всё равно уходит
+        window.setTimeout(() => { if (slideWait.current?.overlay === l.overlay) { slideWait.current = null; removeOverlay(l.overlay, true); } }, 2500);
+      } else {
+        l.track.style.transform = "translateX(0)";
+        window.setTimeout(() => { removeOverlay(l.overlay, false); busy = false; }, 230);
+      }
+      acc = 0;
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (!slideRef.current || event.ctrlKey) return;
+      if (busy) { event.preventDefault(); return; }
+      const now = Date.now();
+      const maxLeft = view.scrollWidth - view.clientWidth;
+      if (now - last > 160) {
+        acc = 0;
+        horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY) * 1.5;
+      }
+      last = now;
+      if (!horizontal) return;
+      // горизонтальный жест забираем целиком: иначе браузер уходит по истории
+      event.preventDefault();
+      const dir: 1 | -1 = event.deltaX > 0 ? 1 : -1;
+      let dx = event.deltaX;
+      if (!live) {
+        // лист двигается, пока есть куда; как только дошёл до края, остаток того же жеста сразу тянет страницу
+        const before = view.scrollLeft;
+        view.scrollLeft = before + dx;
+        const nowEdge = dir > 0 ? view.scrollLeft >= maxLeft - 2 : view.scrollLeft <= 1;
+        dx -= view.scrollLeft - before;
+        if (!nowEdge || Math.abs(dx) < 0.5 || !slideRef.current.canTurn(dir)) return;
+        live = begin(dir); acc = 0;
+        if (!live) return;
+      }
+      acc += dx;
+      // потянули назад — лист возвращается к краю, соседний уходит
+      if (Math.sign(acc) !== live.dir) acc = 0;
+      acc = Math.sign(acc) * Math.min(Math.abs(acc), live.w + GAP);
+      setOffset(Math.abs(acc));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(finish, 140);
+    };
+    view.addEventListener("wheel", onWheel, { passive: false });
+    return () => { view.removeEventListener("wheel", onWheel); window.clearTimeout(timer); live?.overlay.remove(); };
+  }, []);
+  // новая страница нарисована: оверлей скольжения плавно уходит
+  useEffect(() => {
+    const wait = slideWait.current;
+    if (!wait || status !== "ready" || readyUrl !== wait.url) return;
+    slideWait.current = null;
+    // скольжение дорисовано; если лист готов раньше, ждём конец анимации
+    window.setTimeout(() => {
+      wait.overlay.style.transition = "opacity .16s ease"; wait.overlay.style.opacity = "0";
+      window.setTimeout(() => wait.overlay.remove(), 200);
+    }, Math.max(0, wait.animEnd - Date.now()));
+  }, [status, readyUrl]);
   const tractateLabel=label.replace(/\s+\d+[аб]$/,"");
-  return <div ref={stageRef} className="pdfStage" style={{ width: size.width, height: size.height }}>
+  return <div ref={stageRef} className="pdfStage" style={{ width: size.width * shown, height: size.height * shown }}><div className="pdfScale" style={{ width: size.width, height: size.height, transform: shown === 1 ? undefined : `scale(${shown})` }}>
     <canvas ref={canvasRef} aria-label={`Оригинальный PDF, ${label}`} />
-    {status === "loading" && <div className="pdfStatus"><div>{dataReady ? "Размечаем лист…" : "Загружаем лист и комментарии Sefaria…"}<small>Подсветка реплик и комментариев появится, когда загрузка закончится.</small></div></div>}
+    {status === "loading" && <div className="pdfStatus"><div>{dataReady ? "Размечаем лист…" : "Загружаем лист и комментарии Sefaria…"}<small>Подсветка фраз и комментариев появится, когда загрузка закончится.</small></div></div>}
     {status === "error" && <div className="pdfStatus error">Не удалось открыть PDF.<small>{errorMessage}</small><a href={pdfUrl}>Открыть оригинал</a></div>}
     {status === "ready" && alignmentWarning && <div className="alignmentWarning">{tractateLabel} · {Object.keys(blocks).length ? "Лист размечен частично: " : "Лист открыт, интерактивная разметка отключена: "}{alignmentWarning}</div>}
-    {status === "ready" && <div className="pdfInteraction" aria-label="Интерактивный слой оригинального листа" data-active-comment={hoveredComment ?? ""}>
+    {status === "ready" && <div className="pdfInteraction" aria-label="Интерактивный слой оригинального листа" data-active-comment={hoveredComment ?? ""} onDoubleClick={zoomByDoubleClick}>
       {selected?.lines.map((rect, index) => <span key={`selected-${index}`} className="textHighlight selectedHighlight" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />)}
       {previews.flatMap((block, blockIndex) => block.lines.map((rect, index) => <span key={`preview-${blockIndex}-${index}`} className="textHighlight hoverHighlight" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />))}
       {uniqueComments.filter((comment) => linkedRefs.has(comment.ref) || previewedRefs.has(comment.ref) || comment.ref === hoveredComment).flatMap((comment) => (commentaryBlocks[comment.ref]?.lines ?? []).map((rect, index) => <span key={`${comment.ref}-${index}`} className={`textHighlight commentaryHighlight ${comment.commentator === "Rashi" ? "rashiPdfHighlight" : "tosafotPdfHighlight"}${linkedRefs.has(comment.ref) ? "" : " previewDibur"}`} style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />))}
@@ -537,7 +842,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
         const { zone, x, y } = zoneAt(event);
         setHoveredComment(zone?.ref ?? null);
         const comment = zone ? allComments.find((item) => item.ref === zone.ref) : undefined;
-        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${comment.commentator === "Rashi" ? "Раши" : "Тосафот"} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
+        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${AUTHOR_RU[authorOfRef(comment.ref)]} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
         else setPageTip(null);
       }} onPointerLeave={() => { setHoveredComment(null); setPageTip(null); }} onClick={(event) => {
         // the place is taken from the click itself: a finger moves nothing before it touches
@@ -566,7 +871,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
       {pageTip && <div className="pageTip" style={{ left: pageTip.x, top: pageTip.y }}>{pageTip.text}</div>}
       {jump && (() => {
         const { comment } = jump, pageKey = comment.base.split(":")[0], sheet = sheetLabel(pageKey);
-        const who = comment.commentator === "Rashi" ? "Раши" : "Тосафот";
+        const who = AUTHOR_RU[authorOfRef(comment.ref)];
         const here = new URL(pdfUrl, "http://x").searchParams;
         const where = beginningPlace(pageKey, `${here.get("daf")}${here.get("amud")}`);
         return <div className={`jumpNote ${comment.commentator === "Rashi" ? "jumpRashi" : "jumpTosafot"}`} role="dialog" aria-label={`${who}: комментарий, начало ${where}`} style={{ left: Math.max(8, Math.min(jump.x, size.width - 268)), top: Math.max(8, Math.min(jump.y + 14, size.height - 170)) }}>
@@ -575,7 +880,7 @@ export function PdfDafViewer({ zoom, selectedBlock, landingEdge = "start", onSel
           <div className="jumpActions"><button className="jumpGo" onClick={() => { setJump(null); onOpenPage?.(pageKey, comment.base); }}>Перейти к {sheet}</button><button className="jumpStay" onClick={() => setJump(null)}>Остаться</button></div>
         </div>;
       })()}
-      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: letterBand(rect).top, width: rect.width, height: letterBand(rect).bottom - letterBand(rect).top }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; реплика ${label} ${blockId}`} />))}
+      {Object.entries(blocks).flatMap(([blockId, block]) => block.words.map((rect, index) => <button key={`${blockId}-${index}`} className="wordHit" style={{ left: rect.left, top: letterBand(rect).top, width: rect.width, height: letterBand(rect).bottom - letterBand(rect).top }} onPointerEnter={() => setHoveredBlock(blockId)} onPointerLeave={() => setHoveredBlock(null)} onFocus={() => setHoveredBlock(blockId)} onBlur={() => setHoveredBlock(null)} onClick={(event) => { const double = tapped(event); if (onWordClick && (blockId === selectedBlock || event.altKey)) { askOpen(event, double, () => openWord(rect, blockId)); return; } if (blockId !== selectedBlock) onSelect(blockId, rect.word); }} onDoubleClick={() => { if (!coarsePointer() && openBy.open === "double" && onWordClick) { gate.current.cancel(); openWord(rect, blockId); } }} onContextMenu={(event) => { if (!coarsePointer() && openBy.open === "twoFinger" && onWordClick) { event.preventDefault(); gate.current.cancel(); openWord(rect, blockId); } }} aria-label={`Слово ${rect.word}; фраза ${label} ${blockId}`} />))}
     </div>}
-  </div>;
+  </div></div>;
 }

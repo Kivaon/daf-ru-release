@@ -124,7 +124,7 @@ test('real Nazir Tosafot survives draft reopen and atomic publication without an
  const link=sources['33a'].links.find((l:{ref:string})=>l.ref==='Tosafot on Nazir 33a:2:1');
  const u:Unit={id:'Nazir 33a:2',boundary:false,parts:[{ref:'33a:2',original:sources['33a'].source.he[1],rashi:[],tosafot:[{ref:link.ref,original:link.he}]}]};
  const {db}=database();let state=await createBatch(db,'alice','Nazir','33a',[u]);
- const draft=importDraft(u,{title:'Тест источника',translation:'Тест перевода',explanation:'Тест объяснения',tosafot:[{ref:link.ref,translation:'Тест полного Тосафот',explanation:'Тест комментария'}]},emptyDraft(u));
+ const draft=importDraft(u,{title:'Тест источника',translation:'Тест перевода',explanation:'Тест объяснения',tosafot:[{ref:link.ref,translation:'Тест полного Тосфот',explanation:'Тест комментария'}]},emptyDraft(u));
  state=await changeBatch(db,'alice',{tractate:'Nazir',page:'33a',revision:state.revision,index:0,action:'draft',draft});
  const reopened=await getBatch(db,'alice','Nazir','33a');assert.equal(reopened!.entries[0].unit.parts[0].tosafot[0].original,link.he);
  state=await changeBatch(db,'alice',{tractate:'Nazir',page:'33a',revision:state.revision,index:0,action:'publish'});

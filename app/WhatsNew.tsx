@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { coarsePointer } from "./doubleTap";
+import HowToFilm, { type Device } from "./HowTo";
 
 /** Меняйте версию, когда в окне появилась новость: окно покажется снова один раз. */
 export const WHATS_NEW_VERSION = "2026-11-27";
@@ -55,23 +56,9 @@ function TapAnimation() {
   );
 }
 
-export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [touch, setTouch] = useState(false);
-  useEffect(() => { setTouch(coarsePointer()); }, [open]);
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) { element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
-    if (!open && element.open) element.close();
-  }, [open]);
-  const close = () => { markSeen(); onClose(); };
+function DictionaryLesson({ touch }: { touch: boolean }) {
   return (
-    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close} onClick={(event) => { if (event.target === dialog.current) close(); }}>
-      <div className="whatsNewBody">
-        <h2 id="whatsNewTitle">Новое на сайте!</h2>
-        <section>
-          <h3><span className="whatsNewNumber">1</span> Словарь</h3>
+    <>
           <p>{touch
             ? "Нажмите на нужное слово два раза подряд (двойной тап): откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."
             : "Наведите на нужное слово и нажмите правой кнопкой мыши или кликните двумя пальцами по трекпаду: откроется карточка слова. Это работает и на листе (PDF), и в тексте статьи."}</p>
@@ -94,16 +81,74 @@ export default function WhatsNew({ open, onClose }: { open: boolean; onClose: ()
             </div>
             {touch ? <TapAnimation /> : <TrackpadAnimation />}
           </div>
-        </section>
-        <section>
-          <h3><span className="whatsNewNumber">2</span> Вид</h3>
-          <p>Настройте показ под себя: режим «По реплике» или «Весь лист», что показывать (оригинал, объяснение, Раши, Тосафот, огласовки) и готовые виды. Кнопка «Вид» находится над статьёй.</p>
+    </>
+  );
+}
+
+function ModesLesson() {
+  return (
+    <>
+          <p>Настройте показ под себя: что показывать (оригинал, объяснение, Раши, Тосфот, огласовки) (кнопка «Вид» рядом с названием листа). Два значка в полосе листа переключают режим: «Лист» — перевод всего листа, «Фраза» — статья выбранной фразы.</p>
           <div className="whatsNewFigure" aria-hidden="true">
             <span className="whatsNewTitleMock">Хулин <b>40а</b></span>
             <span className="whatsNewViewMock">{SLIDERS}<span>Вид</span></span>
           </div>
-        </section>
-        <button type="button" className="whatsNewClose" onClick={close} autoFocus>Понятно</button>
+    </>
+  );
+}
+
+/** Содержание и анимации «Как мне…?» пока в разработке: видны только после захода по адресу с ?howto. У остальных прежнее окно «Новое!». */
+function howtoPreview(): boolean {
+  try { return window.localStorage.getItem("daf-ru:howto") === "1"; } catch { return false; }
+}
+/** Только для проверки: ?howto=mobile / ?howto=desktop принудительно выбирает вариант (запоминается; ?howto=auto сбрасывает). */
+function forcedDevice(): Device | null {
+  try { const v = window.localStorage.getItem("daf-ru:howto-device"); return v === "mobile" || v === "desktop" ? v : null; } catch { return null; }
+}
+// Адрес с ?howto включает предпросмотр на этом устройстве, ?howto=0 выключает. Читаем при загрузке модуля: позже приложение переписывает адрес.
+if (typeof window !== "undefined") {
+  try {
+    const flag = new URLSearchParams(window.location.search).get("howto");
+    if (flag === "0") window.localStorage.removeItem("daf-ru:howto");
+    else if (flag !== null) window.localStorage.setItem("daf-ru:howto", "1");
+    if (flag === "mobile" || flag === "desktop") window.localStorage.setItem("daf-ru:howto-device", flag);
+    else if (flag === "auto" || flag === "0") window.localStorage.removeItem("daf-ru:howto-device");
+  } catch { /* хранилище недоступно: предпросмотр не включится */ }
+}
+
+export default function WhatsNew({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [touch, setTouch] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [device, setDevice] = useState<Device>("desktop");
+  useEffect(() => { setTouch(coarsePointer()); setDevice(forcedDevice() ?? (coarsePointer() || window.innerWidth <= 640 ? "mobile" : "desktop")); setPreview(howtoPreview()); }, [open]);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open && !element.open) { element.showModal(); requestAnimationFrame(() => element.querySelector(".whatsNewBody")?.scrollTo(0, 0)); }
+    if (!open && element.open) element.close();
+  }, [open]);
+  const close = () => { markSeen(); onClose(); };
+  return (
+    <dialog ref={dialog} className="whatsNew" aria-labelledby="whatsNewTitle" onClose={close} onClick={(event) => { if (event.target === dialog.current) close(); }}>
+      <div className="whatsNewBody">
+        {!preview ? (
+          <>
+            <h2 id="whatsNewTitle">Новое на сайте!</h2>
+            <section><h3><span className="whatsNewNumber">1</span> Словарь</h3><DictionaryLesson touch={touch} /></section>
+            <section><h3><span className="whatsNewNumber">2</span> Вид</h3><ModesLesson /></section>
+            <button type="button" className="whatsNewClose" onClick={close} autoFocus>Понятно</button>
+          </>
+        ) : (
+          <>
+            <div className="whatsNewTop">
+              <h2 id="whatsNewTitle">Как мне…?</h2>
+              <button type="button" className="whatsNewX" onClick={close} aria-label="Закрыть">×</button>
+            </div>
+            <HowToFilm device={device} />
+            <button type="button" className="whatsNewClose" onClick={close}>Закрыть</button>
+          </>
+        )}
       </div>
     </dialog>
   );

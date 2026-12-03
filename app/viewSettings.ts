@@ -5,7 +5,7 @@
  */
 export type ViewMode = "reply" | "page";
 export type ViewSettings = {
-  /** reply — одна статья выбранной реплики; page — перевод всего листа сплошным текстом. */
+  /** reply — одна статья выбранной фразы; page — перевод всего листа сплошным текстом. */
   mode: ViewMode;
   original: boolean;
   /** Огласовки оригинала: включено — показывать, если есть данные; выключено — снимать. */
@@ -15,12 +15,14 @@ export type ViewSettings = {
   explanation: boolean;
   rashi: boolean;
   tosafot: boolean;
+  /** Связка листа и перевода: выбор фразы в одном месте подстраивает другое. Выключено — ничего само не двигается. */
+  link: boolean;
 };
 export type ViewFlag = Exclude<keyof ViewSettings, "mode">;
 
 export const VIEW_KEY = "daf-ru-view-v1";
-export const VIEW_FLAGS: readonly ViewFlag[] = ["original", "niqqud", "title", "translation", "explanation", "rashi", "tosafot"];
-export const DEFAULT_VIEW: ViewSettings = { mode: "reply", original: true, niqqud: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true };
+export const VIEW_FLAGS: readonly ViewFlag[] = ["original", "niqqud", "title", "translation", "explanation", "rashi", "tosafot", "link"];
+export const DEFAULT_VIEW: ViewSettings = { mode: "reply", original: true, niqqud: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true, link: false };
 
 export function normalizeView(raw: unknown): ViewSettings {
   const view: ViewSettings = { ...DEFAULT_VIEW };
@@ -49,7 +51,7 @@ export const VIEW_PRESETS: readonly { id: string; label: string; blocks: Partial
   { id: "all", label: "Всё", blocks: { original: true, title: true, translation: true, explanation: true, rashi: true, tosafot: true } },
   { id: "translation", label: "Только перевод", blocks: { original: false, title: false, translation: true, explanation: false, rashi: false, tosafot: false } },
   { id: "original-translation", label: "Оригинал и перевод", blocks: { original: true, title: false, translation: true, explanation: false, rashi: false, tosafot: false } },
-  { id: "no-commentary", label: "Без Раши и Тосафот", blocks: { original: true, title: true, translation: true, explanation: true, rashi: false, tosafot: false } },
+  { id: "no-commentary", label: "Без Раши и Тосфот", blocks: { original: true, title: true, translation: true, explanation: true, rashi: false, tosafot: false } },
 ];
 
 export function applyPreset(view: ViewSettings, id: string): ViewSettings {

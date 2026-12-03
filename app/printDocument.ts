@@ -1,7 +1,7 @@
 export type PrintBlock = "original" | "translation" | "explanation" | "rashi" | "tosafot";
 export const PRINT_BLOCKS: {key: PrintBlock; label: string}[] = [
   {key:"original",label:"Оригинал"},{key:"translation",label:"Перевод"},
-  {key:"explanation",label:"Объяснение"},{key:"rashi",label:"Раши"},{key:"tosafot",label:"Тосафот"},
+  {key:"explanation",label:"Объяснение"},{key:"rashi",label:"Раши"},{key:"tosafot",label:"Тосфот"},
 ];
 export type PrintSettings = {blocks: Record<PrintBlock,boolean>; order:"articles"|"blocks"; pair:boolean; stamps:boolean; fontSize:number};
 export type SavedPrintComment = {ref:string;translation:string;explanation:string};

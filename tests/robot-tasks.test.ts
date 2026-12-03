@@ -300,7 +300,7 @@ test("ближайший перек с работой: дальше в трак�
   const { db, sqlite } = database();
   const p = (n: number, start: string, end: string): Perek => ({ n, he: "", en: "", start, end });
   const catalog: WorkCatalogItem[] = [
-    { name: "Arakhin", label: "Арахин", perakim: [p(1, "2a:1", "2a:2"), p(2, "2b:1", "2b:2")], pages: { "2a": ["2a:1", "2a:2"], "2b": ["2b:1", "2b:2"] } },
+    { name: "Arakhin", label: "Эрхин", perakim: [p(1, "2a:1", "2a:2"), p(2, "2b:1", "2b:2")], pages: { "2a": ["2a:1", "2a:2"], "2b": ["2b:1", "2b:2"] } },
     { name: "Bekhorot", label: "Бехорот", perakim: [p(1, "2a:1", "2a:1")], pages: { "2a": ["2a:1"] } },
   ];
   const add = (tractate: string, ref: string, status: string) => sqlite.exec(`INSERT INTO articles (tractate,ref,title,translation,explanation,provider,author_user_id,created_at,updated_at,status) VALUES ('${tractate}','${ref}','Т','П','О','Р','u','n','n','${status}')`);

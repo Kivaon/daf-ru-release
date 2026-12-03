@@ -2,7 +2,7 @@
 
 import CheckPanel from "./CheckPanel";
 import { BARS, EDGE, LEFT_PAGE, PAPER, RIGHT_PAGE, SPINE_CAP, STACK, STACK_STEP, VIEW_BOX } from "./brandMark";
-import {sourceComments} from "./sefariaLinks";
+import {sourceComments,authorOfRef,AUTHOR_RU,slotHeading} from "./sefariaLinks";
 import {boundaryFlags,clean,fetchCommentSnapshot,fetchSideSnapshot,flagsContinue,flagsOf,linksFromCommentSnapshot,type BoundaryFlags} from "./sefariaSnapshot";
 import PrintedCommentary from "./PrintedCommentary";
 import {commentaryLabel} from './printedSources';
@@ -22,6 +22,9 @@ import {editorLocation} from "./translationMapModel";
 import AboutProject from "./AboutProject";
 import PrintPage from "./PrintPage";
 import ViewSettingsPanel from "./ViewSettingsPanel";
+import LinkToggle from "./LinkToggle";
+import ViewModeToggle from "./ViewModeToggle";
+import { createPortal } from "react-dom";
 import WhatsNew, { whatsNewSeen } from "./WhatsNew";
 import PageFlow from "./PageFlow";
 import { DEFAULT_VIEW, loadView, saveView, originalText, type ViewSettings } from "./viewSettings";
@@ -33,10 +36,11 @@ import { wordAtPoint, cleanWord, type WordBox } from "./wordAtPoint";
 import WordCard from "./WordCard";
 import { loadLexiconBundle, resetLexiconCache } from "./lexiconLoad";
 import { FORMULA_FILES, formulasAround, formulasEqual, isFormulaFile, mergeFormulas, draftTermsVisible, publishedFormulas, type Formula, type FormulaFile } from "./formulas";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PdfDafViewer, DafSegment } from "./PdfDafViewer";
+import { useCallback, useEffect, useMemo, useRef, useState, cloneElement } from "react";
+import { PdfDafViewer, DafSegment, BASE_ZOOM } from "./PdfDafViewer";
 import { PanZoom, type PanZoomApi } from "./PanZoom";
 import PencilIcon from "./PencilIcon";
+import FeedbackPointer from "./FeedbackPointer";
 import { CommentaryLink } from "./bekhorot2aCommentary";
 import { TRACTATES, tractateBySefaria } from "./talmudCatalog";
 
@@ -107,7 +111,7 @@ const loadSideText=(sefaria:string,key:string)=>cachedSefaria(`t|${sefaria}|${ke
   return{pageKey:key,segments:pageSegments,flags:boundaryFlags(davidson.he||[],davidson.text||[])};
 });
 const loadSideLinks=(sefaria:string,key:string)=>cachedSefaria(`l|${sefaria}|${key}`,async():Promise<unknown>=>{
-  // Снимок Раши и Тосафот на нашем сервере (в сотни раз легче полного списка links); нет файла — живой запрос к Sefaria.
+  // Снимок Раши и Тосфот на нашем сервере (в сотни раз легче полного списка links); нет файла — живой запрос к Sefaria.
   const snapshot=await fetchCommentSnapshot(sefaria,key);
   if(snapshot)return linksFromCommentSnapshot(snapshot);
   const response=await fetch(`https://www.sefaria.org/api/links/${encodeURIComponent(`${sefaria}.${key}`)}?with_text=1`);
@@ -130,7 +134,7 @@ type SiteTool = {
 };
 
 type ModelContext = { registerTool:(tool:SiteTool, options?:{signal?:AbortSignal})=>Promise<void> };
-type UserRole = "guest"|"reader"|"editor"|"admin";
+type UserRole = "guest"|"reader"|"commenter"|"editor"|"admin";
 
 // Знак сайта — раскрытая книга; рисунок и размеры в app/brandMark.ts (оттуда же строятся значки вкладки и телефона).
 function BrandPages() {
@@ -150,6 +154,8 @@ function BrandPages() {
   );
 }
 
+const shortRef=(ref:string)=>ref.replace(/^(\d+)([ab])/,(_,n:string,s:string)=>n+(s==="a"?"а":"б"));
+
 export default function HomeClient({user,signInHref,signOutHref}:{user:{name:string;email:string;role:UserRole}|null;signInHref:string;signOutHref:string}) {
   const [tractateTitle, setTractateTitle] = useState("Bekhorot");
   const [daf, setDaf] = useState(2);
@@ -164,15 +170,81 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const pendingBlock = useRef<string | null>(null);
   const [blockLocated, setBlockLocated] = useState(false);
-  const [zoom, setZoom] = useState(1.5);
+  const [zoom, setZoom] = useState(BASE_ZOOM);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   // phone layout (max-width 640px): the menu behind the burger, the sheet in a frame that is moved and enlarged with the fingers
   const [isMobile, setIsMobile] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [articlePopup, setArticlePopup] = useState(false);
+  const [popupPos, setPopupPos] = useState({ x: 0, y: 0 });
+  const popupRef = useRef<HTMLElement>(null);
+  const popupDrag = useRef<{ x0: number; y0: number; px: number; py: number } | null>(null);
+  const popupLive = useRef({ x: 0, y: 0 });
   // the "what is new" window opens once per version for a visitor who has not seen it
   useEffect(() => { if (!whatsNewSeen()) setWhatsNewOpen(true); }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHidden, setHeaderHidden] = useState(false);
+  // нижняя шторка с переводом: основной вид на телефоне; прежний вид можно вернуть адресом ?sheet=0 (а ?sheet=1 снова включает шторку)
+  // Правило: размер шторки меняет только жест читателя; положение и масштаб листа — только сам читатель (пальцем или кнопками над листом).
+  type SheetState = "peek" | "half" | "full";
+  const [sheetFlag, setSheetFlag] = useState(true);
+  const [sheetState, setSheetState] = useState<SheetState>("peek");
+  const [viewportH, setViewportH] = useState(800);
+  const [stripBottom, setStripBottom] = useState(104);
+  const replySwipe = useRef<{ x: number; y: number; t: number } | null>(null);
+  const replySlide = useRef<{ dx: number } | null>(null);
+  const slideDir = useRef<1 | -1 | 0>(0);
+  const slidClick = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const swipeScroll = useRef(false);
+  const studyRef = useRef<HTMLElement>(null);
+  const sheetModeRef = useRef(false);
+  const selSource = useRef<"pdf" | "text" | null>(null);
+  const focusBlock = useRef<((blockId: string) => void) | null>(null);
+  const linkFocus = useRef(false);
+  const programmaticScrollUntil = useRef(0);
+  const lastFollowed = useRef("");
+  const slideEnter = useRef<{ dir: 1 | -1; from: string; to: string | null } | null>(null);
+  const zoomTarget = useRef<((x: number, y: number) => { left: number; top: number; width: number; height: number } | null) | null>(null);
+  const boxRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const landedFor = useRef("");
+  const sheetDrag = useRef<{ y0: number; v0: number; y: number; t: number; vel: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    try {
+      const flag = new URLSearchParams(window.location.search).get("sheet");
+      if (flag === "1" || flag === "0") window.localStorage.setItem("daf-ru:sheet", flag);
+      setSheetFlag(window.localStorage.getItem("daf-ru:sheet") !== "0");
+    } catch { /* хранилище недоступно: шторка выключена */ }
+    // Высота реально видимой области: на некоторых Android-браузерах (Xiaomi) innerHeight больше неё
+    const resize = () => setViewportH(Math.round(Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight, window.visualViewport?.height || window.innerHeight)));
+    resize();
+    window.addEventListener("resize", resize);
+    window.visualViewport?.addEventListener("resize", resize);
+    return () => { window.removeEventListener("resize", resize); window.visualViewport?.removeEventListener("resize", resize); };
+  }, []);
+  const sheetMode = isMobile && sheetFlag;
+  // свёрнутая шторка — одна строка реплики; развёрнутая занимает всё под главной полосой; лист виден под шторкой всё время
+  // в развёрнутом виде шторка не доходит до верха: остаётся строка «трактат, страница, Вид» и узкая полоска листа (видно, что под шторкой есть лист)
+  const visibleOf = (state: SheetState) => state === "peek" ? 58 : state === "half" ? Math.round(viewportH * 0.5) : viewportH - stripBottom - 14;
+  const sheetVisible = visibleOf(sheetState);
+  useEffect(() => {
+    if (!sheetMode) return;
+    const measure = () => { const top = document.querySelector<HTMLElement>(".dafViewport")?.getBoundingClientRect().top; if (top && Math.abs(top - stripBottom) > 1) setStripBottom(Math.round(top)); };
+    const frame = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(frame);
+  }, [sheetMode, viewportH, stripBottom]);
+  const changeSheet = useCallback((next: SheetState) => setSheetState(next), []);
+  useEffect(() => { sheetModeRef.current = sheetMode; }, [sheetMode]);
+  useEffect(() => {
+    if (!sheetMode) return;
+    document.body.classList.add("sheetMode");
+    return () => document.body.classList.remove("sheetMode");
+  }, [sheetMode]);
+  useEffect(() => {
+    if (!sheetMode) return;
+    document.documentElement.style.setProperty("--sheet-visible", `${sheetVisible}px`);
+    return () => { document.documentElement.style.removeProperty("--sheet-visible"); };
+  }, [sheetMode, sheetVisible]);
   const [words, setWords] = useState<string[]>([]);
   const [generatedArticle, setGeneratedArticle] = useState<GeneratedArticle | null>(null);
   const [articleLoad, setArticleLoad] = useState<{tractate:string;ref:string;status:"ready"|"error"}|null>(null);
@@ -191,7 +263,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const [dictLoaded, setDictLoaded] = useState(false);
   // Комментарии всех трёх сторон загружены (до этого статья уже показана).
   const [linksReady, setLinksReady] = useState(false);
-  // Комментарии текущей стороны пришли (нужны, чтобы показать Раши и Тосафот к реплике).
+  // Комментарии текущей стороны пришли (нужны, чтобы показать Раши и Тосфот к реплике).
   const [commentsReady, setCommentsReady] = useState(false);
   const [pageArticles, setPageArticles] = useState<{key:string;items:FlowArticle[];error:boolean}|null>(null);
   // Огласованный текст Гемары (Dicta) для текущей стороны листа; null — данных нет.
@@ -296,12 +368,12 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
         setSelectedBlock(chosen);
         setStatus("ready");
         const fail=(reason:unknown)=>{ if (!controller.signal.aborted) { setStatus("error"); setError(reason instanceof Error ? reason.message : String(reason)); } };
-        // Раши и Тосафот текущей стороны появляются сразу, как придут links, не дожидаясь соседей.
+        // Раши и Тосфот текущей стороны появляются сразу, как придут links, не дожидаясь соседей.
         void currentRaw.then(raw=>{ const own=sourceComments(raw,sefaria,idsOf(current)); if (controller.signal.aborted) return; setComments(own); setCommentsReady(true); }).catch(fail);
         const [previous,next]=await Promise.all([previousText,nextText]);
         if (controller.signal.aborted) return;
         setBoundaries(stitched(previous,next));
-        // Фоновая волна: комментарии. Статья показана без них; Раши и Тосафот появляются, когда придут links.
+        // Фоновая волна: комментарии. Статья показана без них; Раши и Тосфот появляются, когда придут links.
         try {
           await currentRaw;
           const [previousComments,nextComments]=await Promise.all([
@@ -323,9 +395,120 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     if (direction < 0) { if (isFirst) return; setLandingEdge("end"); if (side === "b") setSide("a"); else { setDaf((value) => value - 1); setSide("b"); } }
     else { if (isLast) return; setLandingEdge("start"); if (side === "a") setSide("b"); else { setDaf((value) => value + 1); setSide("a"); } }
   };
-  const selectWord = useCallback((blockId:string, word:string) => { setSelectedBlock(blockId); setSelectedWord(word); }, []);
+  const selectWord = useCallback((blockId:string, word:string) => { selSource.current = "pdf"; setSelectedBlock(blockId); setSelectedWord(word); }, []);
   const located = useCallback((locatedBlock?:string) => { setBlockLocated(true); }, []);
+  const selectedRef = useRef(selectedBlock);
+  selectedRef.current = selectedBlock;
   const selected = useMemo(() => segments.find((item) => item.id === selectedBlock), [segments, selectedBlock]);
+  const flowMode = view.mode === "page" && view.translation && status === "ready" && !!selected;
+  // новая реплика въезжает с той стороны, откуда её «потянули»
+  useEffect(() => {
+    const dir = slideDir.current;
+    if (!dir) return;
+    slideDir.current = 0;
+    const el = bodyRef.current;
+    if (!el) return;
+    el.style.transition = "none"; el.style.transform = "";
+    el.animate([{ translate: `${dir * 100}vw 0` }, { translate: "0 0" }], { duration: 260, easing: "ease-out" });
+  }, [selectedBlock, pageKey]);
+  // подвести перевод листа к выбранной реплике (по связке или после свайпа); собственную прокрутку читателя это не трогает
+  const scrollToReply = () => {
+    const item = document.querySelector<HTMLElement>(`.flowItem[data-ref="${CSS.escape(selectedBlock)}"]`);
+    if (!item) return;
+    programmaticScrollUntil.current = Date.now() + 900;
+    item.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  // связка листа и перевода: выбор реплики в одном месте подстраивает другое (выключена — ничего само не двигается)
+  useEffect(() => {
+    const source = selSource.current;
+    if (!source) return;
+    selSource.current = null;
+    if (!view.link) return;
+    if (source === "pdf") { if (view.mode === "page" && view.translation) window.setTimeout(scrollToReply, 60); }
+    else { linkFocus.current = true; focusBlock.current?.(selectedBlock); window.setTimeout(() => { linkFocus.current = false; }, 500); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBlock]);
+  // при включённой связке прокрутка сплошного перевода в шторке подвигает лист к реплике у верхнего края; выбранная реплика при этом не меняется
+  useEffect(() => {
+    if (!sheetMode || !view.link || view.mode !== "page") return;
+    const root = studyRef.current;
+    if (!root) return;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (Date.now() < programmaticScrollUntil.current) return;
+        const head = root.querySelector<HTMLElement>(".sheetHead");
+        const edge = root.getBoundingClientRect().top + (head?.offsetHeight ?? 60) + 6;
+        for (const item of root.querySelectorAll<HTMLElement>(".flowItem[data-ref]")) {
+          if (item.getBoundingClientRect().bottom > edge) {
+            // выделение статьи не меняется: за позицией обзора в переводе следует только лист
+            const ref = item.dataset.ref;
+            if (ref && ref !== lastFollowed.current) {
+              lastFollowed.current = ref;
+              linkFocus.current = true; focusBlock.current?.(ref);
+              window.setTimeout(() => { linkFocus.current = false; }, 300);
+            }
+            break;
+          }
+        }
+      });
+    };
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => { root.removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
+  }, [sheetMode, view.link, view.mode]);
+  // окно статьи можно двигать за любое место, кроме текста; положение запоминается; край окна всегда остаётся на экране
+  useEffect(() => {
+    try { const saved = JSON.parse(window.localStorage.getItem("daf-ru-article-popup") || "null"); if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) { setPopupPos({ x: saved.x, y: saved.y }); popupLive.current = { x: saved.x, y: saved.y }; } } catch { /* положение по умолчанию */ }
+  }, []);
+  const clampPopup = (x: number, y: number) => {
+    const el = popupRef.current;
+    if (!el) return { x, y };
+    const rect = el.getBoundingClientRect(), baseLeft = rect.left - popupLive.current.x, baseTop = rect.top - popupLive.current.y;
+    const left = Math.min(window.innerWidth - 80, Math.max(80 - rect.width, baseLeft + x)), top = Math.min(window.innerHeight - 44, Math.max(0, baseTop + y));
+    return { x: left - baseLeft, y: top - baseTop };
+  };
+  useEffect(() => {
+    if (!articlePopup) return;
+    const timer = window.setTimeout(() => { const next = clampPopup(popupPos.x, popupPos.y); if (next.x !== popupPos.x || next.y !== popupPos.y) { popupLive.current = next; setPopupPos(next); } }, 0);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [articlePopup]);
+  const ownText = (el: HTMLElement) => [...el.childNodes].some((node) => node.nodeType === 3 && (node.textContent || "").trim() !== "");
+  const popupDown = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (event.button !== 0 || target.closest("button, a, input, select, textarea, label, [contenteditable]") || ownText(target)) return;
+    popupDrag.current = { x0: event.clientX, y0: event.clientY, px: popupLive.current.x, py: popupLive.current.y };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* указатель уже снят */ }
+  };
+  const popupMove = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = popupDrag.current, el = popupRef.current;
+    if (!drag || !el) return;
+    const next = clampPopup(drag.px + event.clientX - drag.x0, drag.py + event.clientY - drag.y0);
+    popupLive.current = next;
+    el.style.transform = `translate(${next.x}px, ${next.y}px)`;
+  };
+  const popupUp = () => {
+    if (!popupDrag.current) return;
+    popupDrag.current = null;
+    setPopupPos({ ...popupLive.current });
+    try { window.localStorage.setItem("daf-ru-article-popup", JSON.stringify(popupLive.current)); } catch { /* не сохранилось — не страшно */ }
+  };
+  // окно закрывается, только если режим «Лист» выключен; при смене страницы оно остаётся и показывается снова, когда страница готова
+  useEffect(() => { if (!(view.mode === "page" && view.translation)) setArticlePopup(false); }, [view.mode, view.translation]);
+  useEffect(() => { if (articlePopup) popupRef.current?.querySelector(".articlePopupBody")?.scrollTo(0, 0); }, [selectedBlock, articlePopup]);
+  useEffect(() => {
+    if (!articlePopup) return;
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setArticlePopup(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [articlePopup]);
+  useEffect(() => {
+    if (!swipeScroll.current) return;
+    swipeScroll.current = false;
+    if (sheetMode && view.mode === "page") window.setTimeout(() => scrollToReply(), 50);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBlock]);
   const linked = useMemo(() => comments.filter((item) => item.base === selectedBlock), [comments, selectedBlock]);
   const rashi = useMemo(() => linked.filter((item) => item.commentator === "Rashi"), [linked]);
   const tosafot = useMemo(() => linked.filter((item) => item.commentator === "Tosafot"), [linked]);
@@ -355,7 +538,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   },[wordsNow,pageKey,segments,boundaries]);
   const vocalOf=(id:string)=>{const key=id.split(":")[0];return alignedSides[key]??(key===pageKey?vocalSide:null);};
   const currentVocal=alignedSides[pageKey]??vocalSide;
-  const showCardTranslation=view.translation&&view.mode==="reply";
+  const showCardTranslation=view.translation&&(view.mode==="reply"||flowMode);
   const cardHasContent=view.title||view.original||showCardTranslation||view.explanation;
   const unitRef=isSpanningUnit?`${tractate.sefaria} ${unitSegments[0].id}-${unitSegments[1].id}`:undefined;
   const commentsForRef = useCallback((ref:string) => {
@@ -378,7 +561,25 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const selectedIndex=segments.findIndex((item)=>item.id===selectedBlock);
   const previousReply=selectedIndex>0?segments[selectedIndex-1]?.id:boundaries.previous?.segments.at(-1)?.id;
   const nextReply=selectedIndex>=0&&selectedIndex<segments.length-1?segments[selectedIndex+1]?.id:boundaries.next?.segments[0]?.id;
-  const openReply=(ref:string|undefined,direction:"previous"|"next")=>{if(!ref)return;const key=ref.split(":")[0];if(key===pageKey){setSelectedBlock(ref);setSelectedWord(null);return;}setLandingEdge(direction==="previous"?"end":"start");setDaf(Number(key.slice(0,-1)));setSide(key.endsWith("b")?"b":"a");};
+  const openReply=(ref:string|undefined,direction:"previous"|"next")=>{if(!ref)return;selSource.current="text";const key=ref.split(":")[0];if(key===pageKey){setSelectedBlock(ref);setSelectedWord(null);return;}setLandingEdge(direction==="previous"?"end":"start");setDaf(Number(key.slice(0,-1)));setSide(key.endsWith("b")?"b":"a");};
+  // компьютер: PgUp/PgDn листают страницы, ↑/↓ переходят между фразами; свайп двумя пальцами у края листа листает страницы
+  const deskNav = useRef({ move, isFirst, isLast, openReply, previousReply, nextReply, sheetMode, popupOpen: articlePopup });
+  deskNav.current = { move, isFirst, isLast, openReply, previousReply, nextReply, sheetMode, popupOpen: articlePopup };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const n = deskNav.current;
+      if (n.sheetMode || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, select, textarea, [contenteditable]") || document.querySelector("dialog[open]")) return;
+      if (n.popupOpen && (event.key === "PageDown" || event.key === "PageUp")) return;
+      if (event.key === "PageDown" && !n.isLast) { event.preventDefault(); n.move(1); }
+      else if (event.key === "PageUp" && !n.isFirst) { event.preventDefault(); n.move(-1); }
+      else if (event.key === "ArrowDown" && n.nextReply) { event.preventDefault(); n.openReply(n.nextReply, "next"); }
+      else if (event.key === "ArrowUp" && n.previousReply) { event.preventDefault(); n.openReply(n.previousReply, "previous"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); };
+  }, []);
 
   useEffect(() => {
     if(!selected || status!=="ready") return;
@@ -513,7 +714,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const promptForAI = () => {
     if(!selected)return "";
     const instruction="Ты готовишь учебную статью Daf-Ru на русском языке. Используй только переданные оригиналы, не изменяй и не дополняй их. Дай точный, близкий к тексту перевод и короткое ясное объяснение. Для каждого комментария верни отдельный перевод и объяснение. Ответь ТОЛЬКО JSON без markdown.";
-    if(!isSpanningUnit)return `${instruction}\nСхема: {"title":"...","translation":"...","explanation":"...","rashi":[{"ref":"...","translation":"...","explanation":"..."}],"tosafot":[{"ref":"...","translation":"...","explanation":"..."}]}\n\nТрактат: ${tractate.ru}\nРеплика: ${selectedBlock}\nГемара: ${selected.text}\nРаши: ${JSON.stringify(rashi.map(x=>({ref:x.ref,original:x.text})))}\nТосафот: ${JSON.stringify(tosafot.map(x=>({ref:x.ref,original:x.text})))}`;
+    if(!isSpanningUnit)return `${instruction}\nСхема: {"title":"...","translation":"...","explanation":"...","rashi":[{"ref":"...","translation":"...","explanation":"..."}],"tosafot":[{"ref":"...","translation":"...","explanation":"..."}]}\n\nТрактат: ${tractate.ru}\nРеплика: ${selectedBlock}\nГемара: ${selected.text}\nРаши: ${JSON.stringify(rashi.map(x=>({ref:x.ref,original:x.text})))}\nТосфот: ${JSON.stringify(tosafot.map(x=>({ref:x.ref,original:x.text})))}`;
     const sourcePages=unitPages.map((entry)=>({ref:entry.ref,rashi:entry.rashi.map(x=>({ref:x.ref,original:x.text})),tosafot:entry.tosafot.map(x=>({ref:x.ref,original:x.text}))}));
     return `${instruction}\nЭто одна реплика, физически рассечённая границей двух листов. Переведи её как единое целое, но верни отдельный перевод каждой части. Объяснение общее. Комментарии привязаны к соответствующей части Гемары независимо от того, на каком печатном листе они расположены.\nСхема: {"title":"...","parts":[{"ref":"${unitSegments[0].id}","translation":"..."},{"ref":"${unitSegments[1].id}","translation":"..."}],"explanation":"...","pages":[{"ref":"${unitSegments[0].id}","rashi":[],"tosafot":[]},{"ref":"${unitSegments[1].id}","rashi":[],"tosafot":[]}]}\n\nТрактат: ${tractate.ru}\nСоставная реплика: ${unitRef}\nЧасти Гемары: ${JSON.stringify(unitSegments.map(x=>({ref:x.id,original:x.text})))}\nКомментарии по страницам: ${JSON.stringify(sourcePages)}`;
   };
@@ -541,7 +742,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
   const saveArticle = async () => { if(!draft)return; setSaving(true);setEditorMessage(""); try { const response=await fetch("/api/articles",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...draft,tractate:draft.tractate,ref:draft.ref,asDraft:draft.draft===true})}); const data=await response.json() as {error?:string;article:GeneratedArticle}; if(!response.ok)throw new Error(data.error||"Ошибка сохранения"); setGeneratedArticle({...data.article,tractate:draft.tractate,generatedAt:data.article.updatedAt||draft.generatedAt,draft:draft.draft});setEditorOpen(false); } catch(reason){setEditorMessage(reason instanceof Error?reason.message:String(reason));} finally{setSaving(false);} };
   const robotAction=async(action:"approve"|"reject")=>{
     const article=activeGeneratedArticle; if(!article?.draft)return;
-    if(action==="reject"&&!window.confirm("Отклонить черновик? Он будет удалён, а реплика вернётся в очередь заданий."))return;
+    if(action==="reject"&&!window.confirm("Отклонить черновик? Он будет удалён, а фраза вернётся в очередь заданий."))return;
     try{const response=await fetch("/api/robot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action,tractate:article.tractate,ref:article.ref})});const data=await response.json() as {error?:string};if(!response.ok)throw new Error(data.error||"Не удалось выполнить действие");setGeneratedArticle(null);setArticleRetry(value=>value+1);}
     catch(reason){window.alert(reason instanceof Error?reason.message:String(reason));}
   };
@@ -555,7 +756,7 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     const register = async () => {
       await context.registerTool({
         name:"get_selected_talmud_fragment",
-        description:"Получить выбранную сейчас реплику Талмуда и связанные с ней оригинальные комментарии Раши и Тосафот из проверенного корпуса Sefaria. Используйте перед созданием русской учебной статьи.",
+        description:"Получить выбранную сейчас реплику Талмуда и связанные с ней оригинальные комментарии Раши и Тосфот из проверенного корпуса Sefaria. Используйте перед созданием русской учебной статьи.",
         inputSchema:{type:"object",properties:{},additionalProperties:false},
         annotations:{readOnlyHint:true},
         execute:async () => ({
@@ -677,25 +878,115 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
     window.addEventListener("pointerdown", outside);
     return () => { window.removeEventListener("keydown", close); window.removeEventListener("pointerdown", outside); };
   }, [menuOpen]);
-  const sheetViewer = (sheetZoom: number, onFocus?: (box: { left: number; top: number; width: number; height: number }) => void) => <PdfDafViewer zoom={sheetZoom} onFocus={onFocus} selectedBlock={selectedBlock} landingEdge={landingEdge} onSelect={selectWord} onBlockLocated={located} pdfUrl={pdfUrl} label={label} segments={status==="ready"?segments:EMPTY_SEGMENTS} commentary={status==="ready"&&commentsReady?comments:EMPTY_COMMENTS} neighborComments={status==="ready"&&linksReady?neighborComments:EMPTY_COMMENTS} onOpenPage={openComment} onWordClick={(hit)=>openWordCard(hit.word,hit.box,hit.blockId,"pdf")} openBy={dict} dataReady={status==="error"||(status==="ready"&&commentsReady&&(segments.length===0||segments[0].id.startsWith(`${pageKey}:`)))}/>;
+  // листание реплик в шторке скольжением: перевод едет за пальцем (влево — следующая реплика, вправо — предыдущая),
+  // затем уезжает, а новая реплика въезжает с другой стороны. У края экрана жест «назад» браузера не трогаем.
+  const springBack = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    el.style.transition = "transform .2s ease-out";
+    el.style.transform = "";
+    window.setTimeout(() => { el.style.transition = ""; }, 220);
+  };
+  // в режиме «Весь лист» все реплики страницы уже на экране, поэтому скольжение и боковые кнопки листают страницы; в режиме «По реплике» — реплики
+  const pageTurn = view.mode === "page" && view.translation;
+  const canTurn = (dir: 1 | -1) => pageTurn ? !(dir < 0 ? isFirst : isLast) : !!(dir > 0 ? nextReply : previousReply);
+  const turnReply = (dir: 1 | -1) => {
+    if (!canTurn(dir)) { springBack(); return; }
+    const target = dir > 0 ? nextReply : previousReply;
+    const el = bodyRef.current;
+    slideDir.current = dir; swipeScroll.current = !pageTurn;
+    if (el) { el.style.transition = "transform .18s ease-in"; el.style.transform = `translateX(${-dir * window.innerWidth}px)`; }
+    window.setTimeout(() => { if (pageTurn) move(dir); else openReply(target, dir > 0 ? "next" : "previous"); }, el ? 180 : 0);
+  };
+  // «Весь лист»: боковые кнопки переходят к соседней фразе (реплике) перевода; перевод подводится к ней, а лист следует по связке
+  const stepReply = (dir: 1 | -1) => {
+    const target = dir > 0 ? nextReply : previousReply;
+    if (!target) return;
+    swipeScroll.current = true;
+    openReply(target, dir > 0 ? "next" : "previous");
+  };
+  const replySwipeStart = (event: React.PointerEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    replySlide.current = null;
+    replySwipe.current = event.pointerType === "mouse" || event.clientX < 28 || event.clientX > window.innerWidth - 28 || target.closest("button, select, input, a, label, dialog, .sheetHead, .viewSettingsPanel, .pagePicker") ? null : { x: event.clientX, y: event.clientY, t: Date.now() };
+  };
+  const replySwipeMove = (event: React.PointerEvent<HTMLElement>) => {
+    const start = replySwipe.current;
+    if (!start) return;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    if (!replySlide.current) {
+      if (Math.abs(dx) <= 10 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;
+      // выделение текста самого перевода не принимаем за свайп; выделение на листе не мешает
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.anchorNode && studyRef.current?.contains(selection.anchorNode)) { replySwipe.current = null; return; }
+      replySlide.current = { dx };
+    }
+    replySlide.current.dx = dx;
+    const el = bodyRef.current;
+    if (el) { el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`; }
+  };
+  const replySwipeEnd = (event: React.PointerEvent<HTMLElement>) => {
+    const start = replySwipe.current, sliding = replySlide.current;
+    replySwipe.current = null; replySlide.current = null;
+    if (!start) return;
+    if (sliding) slidClick.current = true;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    if (Math.abs(dx) >= Math.max(60, window.innerWidth * 0.18) && Math.abs(dy) <= Math.abs(dx) * 0.55 && Date.now() - start.t < 900) turnReply(dx < 0 ? 1 : -1);
+    else if (sliding) springBack();
+  };
+  const sheetDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button, select, input, label, a, dialog, .viewSettingsPanel, .pagePicker")) return;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* указатель уже снят: перетаскивание всё равно начнётся */ }
+    sheetDrag.current = { y0: event.clientY, v0: sheetVisible, y: event.clientY, t: Date.now(), vel: 0, moved: false };
+    studyRef.current?.classList.remove("sheetSnap");
+  };
+  const sheetMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag || !studyRef.current) return;
+    const now = Date.now();
+    drag.vel = (drag.y - event.clientY) / Math.max(1, now - drag.t); drag.y = event.clientY; drag.t = now;
+    if (Math.abs(event.clientY - drag.y0) > 4) drag.moved = true;
+    const visible = Math.min(visibleOf("full"), Math.max(visibleOf("peek"), drag.v0 + drag.y0 - event.clientY));
+    studyRef.current.style.height = `${visible}px`;
+  };
+  const sheetUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDrag.current;
+    sheetDrag.current = null;
+    if (!drag || !studyRef.current) return;
+    studyRef.current.classList.add("sheetSnap");
+    const order: SheetState[] = ["peek", "half", "full"];
+    let best: SheetState;
+    if (!drag.moved) best = sheetState === "peek" ? "half" : sheetState === "half" ? "full" : "half";
+    else if (Math.abs(drag.vel) > 0.5) best = order[Math.min(2, Math.max(0, order.indexOf(sheetState) + (drag.vel > 0 ? 1 : -1)))];
+    else {
+      const visible = drag.v0 + drag.y0 - event.clientY;
+      best = order.reduce((a, b) => Math.abs(visibleOf(a) - visible) <= Math.abs(visibleOf(b) - visible) ? a : b);
+    }
+    studyRef.current.style.height = `${visibleOf(best)}px`;
+    changeSheet(best);
+  };
+  const sheetViewer = (sheetZoom: number, onFocus?: (box: { left: number; top: number; width: number; height: number }) => void) => <PdfDafViewer zoom={sheetZoom} slideNav={sheetMode?undefined:{canTurn:(dir)=>dir>0?!isLast:!isFirst,urlFor:(dir)=>{const d=dir>0?(side==="a"?[daf,"b"]:[daf+1,"a"]):(side==="b"?[daf,"a"]:[daf-1,"b"]);return `/api/daf-pdf?masechta=${tractate.shas}&daf=${d[0]}&amud=${d[1]}`},onTurn:(dir)=>move(dir)}} onFocus={onFocus} selectedBlock={selectedBlock} landingEdge={landingEdge} onSelect={selectWord} onBlockLocated={located} pdfUrl={pdfUrl} label={label} segments={status==="ready"?segments:EMPTY_SEGMENTS} commentary={status==="ready"&&commentsReady?comments:EMPTY_COMMENTS} neighborComments={status==="ready"&&linksReady?neighborComments:EMPTY_COMMENTS} onOpenPage={openComment} onWordClick={(hit)=>openWordCard(hit.word,hit.box,hit.blockId,"pdf")} openBy={dict} zoomTargetRef={zoomTarget} focusBlockRef={focusBlock} onZoom={isMobile?undefined:setZoom} dataReady={status==="error"||(status==="ready"&&commentsReady&&(segments.length===0||segments[0].id.startsWith(`${pageKey}:`)))}/>;
 
-  return <main className={canEditArticles?"editorMode":"readerMode"}>
-    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><BrandPages /><span>Daf-Ru</span></a><div className="mobileActions"><button type="button" className="whatsNewButton" onClick={()=>setWhatsNewOpen(true)}>Новое!</button>{user?<><span className="mobileEmail" title={user.email}>{user.email}</span><a className="mobileIcon" href={signOutHref} target="_top" aria-label="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M16 8l4 4-4 4M20 12H9"/></svg></a></>:<a className="mobileIcon" href={signInHref} target="_top" aria-label="Войти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h11"/></svg></a>}<button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}>{user?<><span title={user.email}>{user.name}</span>{user.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}<a className="accountLink" href={signOutHref} target="_top">Выйти</a></>:<a className="signInButton" href={signInHref} target="_top">Войти</a>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<SettingsMenu dict={dict} onDictChange={setDict}/><AboutProject /></div></header><WhatsNew open={whatsNewOpen} onClose={()=>setWhatsNewOpen(false)} />
-    <section className="workspace"><aside className="sourcePane dafPane">
-      <nav className="dafNavigation compactNavigation" aria-label="Навигация по Талмуду"><button disabled={isFirst} onClick={()=>move(-1)} aria-label="Предыдущая страница">←</button><label><select value={tractateTitle} aria-label="Трактат" onChange={(e)=>{setLandingEdge("start");setTractateTitle(e.target.value);setDaf(2);setSide("a");}}>{TRACTATES.map((item)=><option key={item.sefaria} value={item.sefaria}>{item.ru}</option>)}</select></label><label><select value={pageKey} aria-label="Страница" onChange={(e)=>choosePage(e.target.value)}>{pageOptions.map((value)=><option key={value} value={value}>{value.replace("a","а").replace("b","б")}</option>)}</select></label><button disabled={isLast} onClick={()=>move(1)} aria-label="Следующая страница">→</button><div className="zoomControls"><button onClick={()=>isMobile?panApi.current?.zoomBy(1/1.25):setZoom(v=>Math.max(.6,v-.15))} aria-label="Уменьшить">−</button><button className="zoomValue" onClick={()=>{if(isMobile)panApi.current?.fit();}} aria-label={isMobile?"Показать лист по ширине":undefined} title={isMobile?"Показать лист по ширине":undefined} disabled={!isMobile}>{isMobile?panPercent:Math.round(zoom*100)}%</button><button onClick={()=>isMobile?panApi.current?.zoomBy(1.25):setZoom(v=>Math.min(1.8,v+.15))} aria-label="Увеличить">+</button></div><a className="originalPdfPrint" href={pdfUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF оригинала страницы для печати" title="Печать оригинала страницы (PDF)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/></svg><span>PDF</span></a></nav>
-      <div className="dafViewport">{isMobile?<PanZoom key={pdfUrl} apiRef={panApi} onScale={setPanPercent}>{(focus)=>sheetViewer(1.6,focus)}</PanZoom>:sheetViewer(zoom)}</div>
-    </aside><article className="studyPane" onClick={onStudyClick} onDoubleClick={onStudyDoubleClick} onContextMenu={onStudyContextMenu}>
-      <div className="studyNavigation"><div><span>{tractate.ru}</span><b>{daf}{side==="a"?"а":"б"}</b><ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/>{canEditArticles&&<BatchEditor key={`batch-${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} page={pageKey} label={label} autoOpen={prepareTarget===`${tractate.sefaria}|${pageKey}`} ready={status==="ready"&&segments.length>0} onSaved={()=>setArticleRetry(value=>value+1)}/>}<PrintPage key={`${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} label={label} segments={segments} context={[...(boundaries.previous?.segments||[]),...segments,...(boundaries.next?.segments||[])]} comments={[...(boundaries.previous?.comments||[]),...comments,...(boundaries.next?.comments||[])]} ready={status==="ready"} /></div><nav aria-label="Соседние страницы">{nearbyPages.map((value)=><button key={value} className={value===pageKey?"active":""} disabled={value===pageKey} onClick={()=>choosePage(value)}>{value.replace("a","а").replace("b","б")}</button>)}</nav></div>
-      <PrintedCommentary tractate={tractate.sefaria} page={pageKey}/>
-      <nav className="replyNavigation" aria-label="Соседние реплики"><button disabled={!previousReply} onClick={()=>openReply(previousReply,"previous")}>← <span>Предыдущая реплика</span><b>{previousReply||""}</b></button>{status==="ready"&&segments.length>0&&<select className="replyPicker" aria-label="Реплика Sefaria" value={selectedBlock} onChange={e=>setSelectedBlock(e.target.value)}>{segments.map(s=><option key={s.id} value={s.id}>{s.id}</option>)}</select>}<button disabled={!nextReply} onClick={()=>openReply(nextReply,"next")}><span>Следующая реплика</span><b>{nextReply||""}</b> →</button></nav>
-      {status!=="ready"?<div className="studyWaiting"><span>{label}</span><h2>Получаем текст и комментарии Sefaria…</h2><p>{error||"PDF доступен независимо от загрузки текста. Геометрия не влияет на состав материалов."}</p></div>:!selected?<div className="analysisCard"><h2>На этой стороне нет реплик Гемары</h2><p>В выбранном источнике Sefaria текст Гемары отсутствует. Оригинальный PDF доступен слева; найденные продолжения комментариев показаны отдельно.</p></div>:<>
+  // «Весь лист»: перевод листа сплошным текстом; статья выбранной реплики открывается двойным щелчком во всплывающем окне
+  const pageFlowNode = <PageFlow label={label} items={flowItems} ready={pageArticles?.key===pageKeyForFlow} error={pageArticles?.key===pageKeyForFlow&&pageArticles.error} onSelect={(ref)=>{selSource.current="text";setSelectedBlock(ref)}} onOpen={(ref)=>{selSource.current="text";setSelectedBlock(ref);setArticlePopup(true)}}/>;
+  const articleNodes = (status!=="ready"?<div className="studyWaiting"><span>{label}</span><h2>Получаем текст и комментарии Sefaria…</h2><p>{error||"PDF доступен независимо от загрузки текста. Геометрия не влияет на состав материалов."}</p></div>:!selected?<div className="analysisCard"><h2>На этой стороне нет фраз Гемары</h2><p>В выбранном источнике Sefaria текст Гемары отсутствует. Оригинальный PDF доступен слева; найденные продолжения комментариев показаны отдельно.</p></div>:<>
       {currentArticleLoad?.status==="error"?<div className="articleLoadNotice" role="alert">Не удалось загрузить сохранённый разбор. <button onClick={()=>setArticleRetry(value=>value+1)}>Повторить загрузку</button></div>:!currentArticleLoad&&loadingNote&&<p role="status">Загружаем сохранённый разбор…</p>}
-      {view.mode==="page"&&view.translation&&<PageFlow label={label} items={flowItems} ready={pageArticles?.key===pageKeyForFlow} error={pageArticles?.key===pageKeyForFlow&&pageArticles.error} onSelect={setSelectedBlock}/>}
+      
       {activeGeneratedArticle?.draft&&user?.role==="admin"&&<div className="robotBanner" role="status"><b>Черновик РОБОТА</b><span>Не виден читателям и редакторам. Исправьте текст в обычном редакторе, затем разрешите.</span><button onClick={()=>void robotAction("approve")}>Разрешить</button><button className="robotReject" onClick={()=>void robotAction("reject")}>Отклонить</button></div>}
       {canEditArticles&&activeGeneratedArticle&&<CheckPanel tractate={tractate.sefaria} refId={selectedBlock} onOpen={(ref)=>{const key=ref.split(":")[0];if(key===pageKey){setSelectedBlock(ref);setSelectedWord(null);}else openComment(key,ref);}} onApplied={()=>setArticleRetry((n)=>n+1)} />}
-      {cardHasContent&&<section className="analysisCard gemaraCard">{canEditArticles&&<button className="editArticleButton editIconButton" aria-label={activeGeneratedArticle?"Редактировать статью":"Создать статью"} title={activeGeneratedArticle?"Редактировать статью":"Создать статью"} disabled={currentArticleLoad?.status!=="ready"||!linksReady} onClick={openEditor}><PencilIcon/></button>}{view.title&&<div className="cardTitle"><span>{savedArticle?"01":"•"}</span><div><h2>{activeGeneratedArticle?.title || (savedArticle?"Почему необходимы оба случая?":currentArticleLoad?.status==="ready"?"Разбор пока не сохранён":"Разбор")}</h2></div></div>}{view.original&&<div className={`spanningOriginal ${isSpanningUnit?"isSpanning":""}`} style={wordsPending?{visibility:"hidden"}:undefined}>{unitSegments.map((part)=><div key={part.id} className={`hebrew spanningPart ${part.id===selectedBlock?"active":"inactive"}`} lang="he" dir="rtl" data-ref={part.id}><small>{part.id===selectedBlock?"НА ЭТОМ ЛИСТЕ":part.id.split(":")[0]===boundaries.previous?.pageKey?"ПРОШЛЫЙ ЛИСТ":"СЛЕДУЮЩИЙ ЛИСТ"}</small><span>{boldService(originalText(part.text,view,vocalizedSegment(vocalOf(part.id),part.id,part.text)))}</span>{part.id!==selectedBlock&&<button type="button" className="unitPartNavigation" lang="ru" dir="ltr" onClick={()=>openUnitPart(part.id)}>Перейти к листу {part.id.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>}{activeGeneratedArticle?<>{(showCardTranslation||view.explanation)&&<div className="rule"/>}{showCardTranslation&&<><h3>Точный перевод</h3>{activeGeneratedArticle.parts?.length?<div className="spanningTranslation">{activeGeneratedArticle.parts.map((part)=><div key={part.ref} className={`translationPart ${part.ref===selectedBlock?"active":"inactive"}`}><small>{part.ref}</small><span>{boldTranslationService(part.translation)}</span>{part.ref!==selectedBlock&&<button type="button" className="unitPartNavigation" onClick={()=>openUnitPart(part.ref)}>Перейти к листу {part.ref.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>:<p>{boldTranslationService(activeGeneratedArticle.translation)}</p>}</>}{view.explanation&&<div className="explanation"><span>Объяснение</span><p>{activeGeneratedArticle.explanation}</p></div>}</>:savedArticle?(showCardTranslation?<><div className="rule"/><h3>Точный перевод</h3><p>Они необходимы. Ведь если бы учили только о покупающем, я бы сказал: это потому, что он приводит её к святости. Но продающий, который выводит её из святости, — можно было бы сказать: оштрафуем его. Поэтому сообщается нам, что это не так.</p></>:null):currentArticleLoad?<div className="explanation"><span>Источник</span><p>Проверенный оригинал из Sefaria. Нажмите «Создать статью».</p></div>:<div className="explanation"><span>Разбор</span><p>Загружаем сохранённый разбор…</p></div>}</section>}
-      {view.rashi&&rashi.length>0&&<><div className="commentaryHeading"><span>Раши к этой реплике</span><i>{rashi.length}</i></div>{rashi.map((item)=>{const article=activeGeneratedArticle?.rashi.find((entry)=>entry.ref===item.ref);return <section className="analysisCard sourceCommentCard rashiSourceCard" key={item.ref}><div className="commentMeta"><b>РАШИ</b><PrintedLocation tractate={tractate.sefaria} sourceRef={item.ref}/></div>{view.original&&<div className="hebrew" lang="he" dir="rtl">{boldDibur(item.text,item.dibur)}</div>}{article&&(view.translation||view.explanation)&&<>{view.original&&<div className="rule"/>}{view.translation&&<><h3>Точный перевод</h3><p>{boldTranslatedDibur(article.translation)}</p></>}{view.explanation&&<div className="explanation"><span>Объяснение</span><p>{article.explanation}</p></div>}</>}</section>})}</>}{view.tosafot&&tosafot.length>0&&<><div className="commentaryHeading tosafotHeading"><span>Тосафот к этой реплике</span><i>{tosafot.length}</i></div>{tosafot.map((item)=>{const article=activeGeneratedArticle?.tosafot.find((entry)=>entry.ref===item.ref);return <section className="analysisCard sourceCommentCard tosafotCard" key={item.ref}><div className="commentMeta"><b>ТОСАФОТ</b><PrintedLocation tractate={tractate.sefaria} sourceRef={item.ref}/></div>{view.original&&<div className="hebrew" lang="he" dir="rtl">{boldDibur(item.text,item.dibur)}</div>}{article&&(view.translation||view.explanation)&&<>{view.original&&<div className="rule"/>}{view.translation&&<><h3>Точный перевод</h3><p>{boldTranslatedDibur(article.translation)}</p></>}{view.explanation&&<div className="explanation"><span>Объяснение</span><p>{article.explanation}</p></div>}</>}</section>})}</>}{!commentsReady&&(view.rashi||view.tosafot)&&<div className="noCommentary">Загружаем комментарии Раши и Тосафот…</div>}{commentsReady&&linked.length===0&&(view.rashi||view.tosafot)&&<div className="noCommentary">Sefaria не связывает с этой репликой комментарии Раши или Тосафот.</div>}<div className="articleFooter"><strong>{tractate.ru} {isSpanningUnit?unitSegments.map((part)=>part.id).join(" + "):selectedBlock}</strong>{savedArticle&&!activeGeneratedArticle&&<div className="sourceBadge"><b>DAF-RU</b><span>редакционная версия</span><time>22.09.2026</time></div>}{activeGeneratedArticle&&<div className="sourceBadge aiBadge"><b>AI</b><span>{activeGeneratedArticle.provider||"AI"}</span><time>{new Date(activeGeneratedArticle.generatedAt).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time></div>}</div></>}
-    </article></section>
+      {cardHasContent&&<section className="analysisCard gemaraCard">{canEditArticles&&<button className="editArticleButton editIconButton" aria-label={activeGeneratedArticle?"Редактировать статью":"Создать статью"} title={activeGeneratedArticle?"Редактировать статью":"Создать статью"} disabled={currentArticleLoad?.status!=="ready"||!linksReady} onClick={openEditor}><PencilIcon/></button>}{view.title&&<div className="cardTitle"><span>{savedArticle?"01":"•"}</span><div><h2>{activeGeneratedArticle?.title || (savedArticle?"Почему необходимы оба случая?":currentArticleLoad?.status==="ready"?"Разбор пока не сохранён":"Разбор")}</h2></div></div>}{view.original&&<div className={`spanningOriginal ${isSpanningUnit?"isSpanning":""}`} style={wordsPending?{visibility:"hidden"}:undefined}>{unitSegments.map((part)=><div key={part.id} className={`hebrew spanningPart ${part.id===selectedBlock?"active":"inactive"}`} lang="he" dir="rtl" data-ref={part.id}><small>{part.id===selectedBlock?"НА ЭТОМ ЛИСТЕ":part.id.split(":")[0]===boundaries.previous?.pageKey?"ПРОШЛЫЙ ЛИСТ":"СЛЕДУЮЩИЙ ЛИСТ"}</small><span>{boldService(originalText(part.text,view,vocalizedSegment(vocalOf(part.id),part.id,part.text)))}</span>{part.id!==selectedBlock&&<button type="button" className="unitPartNavigation" lang="ru" dir="ltr" onClick={()=>openUnitPart(part.id)}>Перейти к листу {part.id.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>}{activeGeneratedArticle?<>{(showCardTranslation||view.explanation)&&<div className="rule"/>}{showCardTranslation&&<><h3>Точный перевод</h3>{activeGeneratedArticle.parts?.length?<div className="spanningTranslation">{activeGeneratedArticle.parts.map((part)=><div key={part.ref} className={`translationPart ${part.ref===selectedBlock?"active":"inactive"}`}><small>{part.ref}</small><span>{boldTranslationService(part.translation)}</span>{part.ref!==selectedBlock&&<button type="button" className="unitPartNavigation" onClick={()=>openUnitPart(part.ref)}>Перейти к листу {part.ref.split(":")[0].replace("a","а").replace("b","б")}</button>}</div>)}</div>:<p>{boldTranslationService(activeGeneratedArticle.translation)}</p>}</>}{view.explanation&&<div className="explanation"><span className="explLabel">Объяснение<small>Daf-Ru</small></span><p>{activeGeneratedArticle.explanation}</p></div>}</>:savedArticle?(showCardTranslation?<><div className="rule"/><h3>Точный перевод</h3><p>Они необходимы. Ведь если бы учили только о покупающем, я бы сказал: это потому, что он приводит её к святости. Но продающий, который выводит её из святости, — можно было бы сказать: оштрафуем его. Поэтому сообщается нам, что это не так.</p></>:null):currentArticleLoad?<div className="explanation"><span>Источник</span><p>Проверенный оригинал из Sefaria. Нажмите «Создать статью».</p></div>:<div className="explanation"><span>Разбор</span><p>Загружаем сохранённый разбор…</p></div>}</section>}
+      {view.rashi&&rashi.length>0&&<><div className="commentaryHeading"><span>{slotHeading(rashi.map((item)=>item.ref))} к этой фразе</span><i>{rashi.length}</i></div>{rashi.map((item)=>{const article=activeGeneratedArticle?.rashi.find((entry)=>entry.ref===item.ref);return <section className="analysisCard sourceCommentCard rashiSourceCard" key={item.ref}><div className="commentMeta"><b>{AUTHOR_RU[authorOfRef(item.ref)].toUpperCase()}</b><PrintedLocation tractate={tractate.sefaria} sourceRef={item.ref}/></div>{view.original&&<div className="hebrew" lang="he" dir="rtl">{boldDibur(item.text,item.dibur)}</div>}{article&&(view.translation||view.explanation)&&<>{view.original&&<div className="rule"/>}{view.translation&&<><h3>Точный перевод</h3><p>{boldTranslatedDibur(article.translation)}</p></>}{view.explanation&&<div className="explanation"><span className="explLabel">Объяснение<small>Daf-Ru</small></span><p>{article.explanation}</p></div>}</>}</section>})}</>}{view.tosafot&&tosafot.length>0&&<><div className="commentaryHeading tosafotHeading"><span>Тосфот к этой фразе</span><i>{tosafot.length}</i></div>{tosafot.map((item)=>{const article=activeGeneratedArticle?.tosafot.find((entry)=>entry.ref===item.ref);return <section className="analysisCard sourceCommentCard tosafotCard" key={item.ref}><div className="commentMeta"><b>ТОСФОТ</b><PrintedLocation tractate={tractate.sefaria} sourceRef={item.ref}/></div>{view.original&&<div className="hebrew" lang="he" dir="rtl">{boldDibur(item.text,item.dibur)}</div>}{article&&(view.translation||view.explanation)&&<>{view.original&&<div className="rule"/>}{view.translation&&<><h3>Точный перевод</h3><p>{boldTranslatedDibur(article.translation)}</p></>}{view.explanation&&<div className="explanation"><span className="explLabel">Объяснение<small>Daf-Ru</small></span><p>{article.explanation}</p></div>}</>}</section>})}</>}{!commentsReady&&(view.rashi||view.tosafot)&&<div className="noCommentary">Загружаем комментарии Раши и Тосфот…</div>}{commentsReady&&linked.length===0&&(view.rashi||view.tosafot)&&<div className="noCommentary">Sefaria не связывает с этой фразой комментарии Раши или Тосфот.</div>}<div className="articleFooter"><strong>{tractate.ru} {isSpanningUnit?unitSegments.map((part)=>part.id).join(" + "):selectedBlock}</strong>{savedArticle&&!activeGeneratedArticle&&<div className="sourceBadge"><b>DAF-RU</b><span>редакционная версия</span><time>22.09.2026</time></div>}{activeGeneratedArticle&&<div className="sourceBadge aiBadge"><b>AI</b><span>{activeGeneratedArticle.provider||"AI"}</span><time>{new Date(activeGeneratedArticle.generatedAt).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time></div>}</div></>);
+  const phraseNavNode = <span className="phraseNav"><button type="button" className="phraseStep" disabled={!previousReply} onClick={()=>openReply(previousReply,"previous")} aria-label="Предыдущая фраза" title="Предыдущая фраза">←<i>{previousReply?shortRef(previousReply):""}</i></button><label className="phraseTitle" title="Выбрать фразу"><span className="phraseBox"><em className="phraseGhost" aria-hidden="true"><u>{tractate.ru} </u>{tractate.lastDaf}б:88</em><em className="phraseText"><u>{tractate.ru} </u>{shortRef(selectedBlock)}</em></span>{status==="ready"&&segments.length>0&&<select aria-label="Фраза Sefaria" value={selectedBlock} onChange={e=>setSelectedBlock(e.target.value)}>{segments.map(s=><option key={s.id} value={s.id}>{shortRef(s.id)}</option>)}</select>}</label><button type="button" className="phraseStep" disabled={!nextReply} onClick={()=>openReply(nextReply,"next")} aria-label="Следующая фраза" title="Следующая фраза"><i>{nextReply?shortRef(nextReply):""}</i>→</button></span>;
+  const batchNode = canEditArticles?<BatchEditor key={`batch-${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} page={pageKey} label={label} autoOpen={prepareTarget===`${tractate.sefaria}|${pageKey}`} ready={status==="ready"&&segments.length>0} onSaved={()=>setArticleRetry(value=>value+1)}/> : null;
+  return <main className={canEditArticles?"editorMode":"readerMode"}>
+    <header className={`topbar${headerHidden&&!menuOpen?" topbarHidden":""}`}><a className="brand" href="/" aria-label="Обновить страницу" title="Обновить страницу" onClick={(event)=>{event.preventDefault();window.location.reload();}}><BrandPages /><span>Daf-Ru</span></a><div className="mobileActions">{(user?.role==="commenter"||user?.role==="editor"||user?.role==="admin")&&<FeedbackPointer tractate={tractate.sefaria} selectedRef={selectedBlock} mode={view.mode}/>}<button type="button" className="whatsNewButton" onClick={()=>setWhatsNewOpen(true)}>Новое!</button><button className="menuToggle" aria-label="Меню" aria-expanded={menuOpen} aria-controls="mainMenu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?"✕":"☰"}</button></div><div className={`account${menuOpen?" open":""}`} id="mainMenu" onClick={(event)=>{const target=event.target as HTMLElement;if(target.closest(".aboutProjectButton"))return;if(target.closest("a,button"))setMenuOpen(false);}}><AboutProject />{!isMobile&&<SettingsMenu dict={dict} onDictChange={setDict}/>}{user?<div className="accountRow"><span title={user.email}>{user.name}</span><a className="signOutIcon" href={signOutHref} target="_top" aria-label="Выйти" title="Выйти"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></a></div>:<a className="signInButton" href={signInHref} target="_top">ВОЙТИ</a>}{user?.role==="admin"&&<button className="iconButton" onClick={openUsers}>Пользователи</button>}{PERSONAL_DICTIONARY&&<button className="iconButton" onClick={()=>setDictionaryOpen(true)} aria-label="Открыть словарь">⌘ <span>Словарь</span>{words.length>0&&<b>{words.length}</b>}</button>}{canEditArticles&&<a className="mapNavLink" href="/translation-map">Карта перевода</a>}{user?.role==="admin"&&<a className="mapNavLink" href="/robot">Робот</a>}<a className="mapNavLink contactsLink" href="mailto:info@daf-ru.com">СВЯЗАТЬСЯ</a></div></header><WhatsNew open={whatsNewOpen} onClose={()=>setWhatsNewOpen(false)} />
+    <section className="workspace"><aside className="sourcePane dafPane">
+      <nav className="dafNavigation compactNavigation" aria-label="Навигация по Талмуду"><button disabled={isFirst} onClick={()=>move(-1)} aria-label="Предыдущая страница">←</button><label><select value={tractateTitle} aria-label="Трактат" onChange={(e)=>{setLandingEdge("start");setTractateTitle(e.target.value);setDaf(2);setSide("a");}}>{TRACTATES.map((item)=><option key={item.sefaria} value={item.sefaria}>{item.ru}</option>)}</select></label><label><select value={pageKey} aria-label="Страница" onChange={(e)=>choosePage(e.target.value)}>{pageOptions.map((value)=><option key={value} value={value}>{value.replace("a","а").replace("b","б")}</option>)}</select></label><button disabled={isLast} onClick={()=>move(1)} aria-label="Следующая страница">→</button>{!isMobile&&<nav className="nearbyPages" aria-label="Соседние страницы">{nearbyPages.map((value)=><button key={value} className={value===pageKey?"active":""} disabled={value===pageKey} onClick={()=>choosePage(value)}>{value.replace("a","а").replace("b","б")}</button>)}</nav>}{isMobile&&!sheetMode&&<div className="zoomControls"><button onClick={()=>isMobile?panApi.current?.zoomBy(1/1.25):setZoom(v=>Math.max(.6,v-.15))} aria-label="Уменьшить">−</button><button className="zoomValue" onClick={()=>{if(isMobile)panApi.current?.fit();}} aria-label={isMobile?"Показать лист по ширине":undefined} title={isMobile?"Показать лист по ширине":undefined} disabled={!isMobile}>{isMobile?panPercent:Math.round(zoom*100)}%</button><button onClick={()=>isMobile?panApi.current?.zoomBy(1.25):setZoom(v=>Math.min(1.8,v+.15))} aria-label="Увеличить">+</button></div>}{!isMobile&&<button type="button" className="zoomTarget" aria-label="Масштаб листа 150% и лист по центру" title="Масштаб листа 150% и лист по центру" onClick={()=>{setZoom(BASE_ZOOM);window.setTimeout(()=>focusBlock.current?.(selectedRef.current),80)}}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></button>}<span className="exportSlot"><LinkToggle on={view.link} onChange={(value)=>setView({...view,link:value})}/><PrintPage key={`${tractate.sefaria}-${pageKey}`} tractate={tractate.sefaria} label={label} segments={segments} context={[...(boundaries.previous?.segments||[]),...segments,...(boundaries.next?.segments||[])]} comments={[...(boundaries.previous?.comments||[]),...comments,...(boundaries.next?.comments||[])]} ready={status==="ready"} /></span><a className="originalPdfPrint" href={pdfUrl} target="_blank" rel="noopener noreferrer" aria-label="Открыть PDF оригинала страницы для печати" title="Печать оригинала страницы (PDF)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M6 14h12v7H6z"/><path d="M17 11h1"/></svg><span>PDF</span></a></nav>
+      <div className="dafViewport">{sheetMode&&panPercent>101&&<button type="button" className="fitTarget" aria-label="Показать лист целиком" title="Показать лист целиком" onClick={()=>panApi.current?.fit()}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg></button>}{isMobile?<PanZoom key={pdfUrl} apiRef={panApi} onScale={setPanPercent} onSwipe={sheetMode?(direction)=>{slideEnter.current={dir:direction,from:pdfUrl,to:null};move(direction)}:undefined} canSwipe={sheetMode?(direction)=>!(direction<0&&isFirst)&&!(direction>0&&isLast):undefined} enterFrom={(()=>{const e=slideEnter.current;if(!sheetMode||!e||e.from===pdfUrl)return 0;if(e.to===null)e.to=pdfUrl;return e.to===pdfUrl?e.dir:0;})()} inset={sheetMode?sheetVisible:0} doubleTapZoom={sheetMode?{ below: 200, to: 400, resolve: (x, y) => zoomTarget.current?.(x, y) ?? null }:undefined}>{(focus)=>sheetViewer(1.6,(box)=>{boxRef.current=box;if(!sheetModeRef.current||landedFor.current!==pdfUrl||linkFocus.current){landedFor.current=pdfUrl;focus(box)}})}</PanZoom>:sheetViewer(zoom)}</div>
+    </aside><article ref={studyRef} className={`studyPane${sheetMode?" sheetSnap":""}`} data-sheet={sheetMode?sheetState:undefined} style={sheetMode?{top:"auto",height:sheetVisible}:undefined} onPointerDown={sheetMode?replySwipeStart:undefined} onPointerMove={sheetMode?replySwipeMove:undefined} onPointerUp={sheetMode?replySwipeEnd:undefined} onPointerCancel={sheetMode?()=>{replySwipe.current=null;if(replySlide.current){replySlide.current=null;springBack()}}:undefined} onClickCapture={sheetMode?(event)=>{if(slidClick.current){slidClick.current=false;event.stopPropagation();event.preventDefault()}}:undefined} onClick={onStudyClick} onDoubleClick={onStudyDoubleClick} onContextMenu={onStudyContextMenu}>{sheetMode&&<div className="sheetHead" onPointerDown={sheetDown} onPointerMove={sheetMove} onPointerUp={sheetUp} onPointerCancel={sheetUp}><div className="sheetGrab"/><div className="sheetNav"><div className="sheetTitle"><b>{tractate.ru} {selectedBlock}</b></div><div className="sheetBtns"><ViewModeToggle view={view} onChange={setView}/><ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/></div></div></div>}{sheetMode&&sheetState!=="peek"&&<><button type="button" className="sideReply sideLeft" style={{bottom:sheetVisible/2,top:"auto"}} disabled={!previousReply} onClick={()=>pageTurn?stepReply(-1):turnReply(-1)} aria-label={pageTurn?"Предыдущая фраза":"Предыдущая фраза"}>‹</button><button type="button" className="sideReply sideRight" style={{bottom:sheetVisible/2,top:"auto"}} disabled={!nextReply} onClick={()=>pageTurn?stepReply(1):turnReply(1)} aria-label={pageTurn?"Следующая фраза":"Следующая фраза"}>›</button></>}<div className="studyContents" ref={bodyRef}>{!sheetMode&&<div className="studyNavigation"><div>{phraseNavNode}{batchNode}<span className="studyTools"><ViewModeToggle view={view} onChange={setView}/><ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/></span></div></div>}
+      <PrintedCommentary tractate={tractate.sefaria} page={pageKey}/>
+      {flowMode?pageFlowNode:articleNodes}{flowMode&&articlePopup&&createPortal(<div className="articlePopupBackdrop" onClick={()=>setArticlePopup(false)}><section ref={popupRef} className="articlePopup" role="dialog" aria-label="Статья фразы" style={{transform:`translate(${popupPos.x}px, ${popupPos.y}px)`}} onPointerDown={popupDown} onPointerMove={popupMove} onPointerUp={popupUp} onPointerCancel={popupUp} onClick={(event)=>event.stopPropagation()}><header>{sheetMode?<div className="sheetNav popupSheetNav"><div className="sheetTitle"><b>{tractate.ru} {selectedBlock}</b></div><div className="sheetBtns"><ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/></div></div>:<div className="studyNavigation popupNav"><div>{phraseNavNode}{batchNode?cloneElement(batchNode,{autoOpen:false,key:"popup-batch"}):null}<span className="studyTools"><ViewSettingsPanel view={view} onChange={setView} niqqudAvailable={vocalAvailable(currentVocal)}/></span></div></div>}<button type="button" className="articlePopupClose" aria-label="Закрыть" onClick={()=>setArticlePopup(false)}>×</button></header><div className="articlePopupBody">{articleNodes}</div></section>{sheetMode&&<><button type="button" className="sideReply sideLeft popupSide" style={{bottom:sheetVisible/2,top:"auto"}} disabled={!previousReply} onClick={(event)=>{event.stopPropagation();stepReply(-1)}} aria-label="Предыдущая фраза">‹</button><button type="button" className="sideReply sideRight popupSide" style={{bottom:sheetVisible/2,top:"auto"}} disabled={!nextReply} onClick={(event)=>{event.stopPropagation();stepReply(1)}} aria-label="Следующая фраза">›</button></>}</div>,document.body)}
+    </div></article></section>
     {wordCard&&(()=>{
       const hit=lexIndex?lookupWord(lexIndex,wordCard.word):{letters:letters(wordCard.word),entries:[],via:null};
       const around=formulasAround(segments.find((item)=>item.id===wordCard.ref)?.text??"",wordCard.word,visibleFormulas);
@@ -708,6 +999,6 @@ export default function HomeClient({user,signInHref,signOutHref}:{user:{name:str
       return <WordCard card={{word:wordCard.word,box:wordCard.box,ref:wordCard.ref,source:wordCard.source,tractate:tractate.sefaria,context:segments.find((item)=>item.id===wordCard.ref)?.text,hit,vocalForms:vocalFormsFor(currentVocal,letters(wordCard.word),wordCard.ref),formulas,extraEntries,abbrFor:(text:string)=>abbreviationMap.get(expansionKey(text))??[]}} loading={!lexIndex} saved={words.includes(wordCard.word)} onSave={PERSONAL_DICTIONARY?saveWordToCollection:undefined} onClose={closeWordCard} admin={user?.role==="admin"?{onSaved:reloadLexicon}:undefined}/>;
     })()}
     {dictionaryOpen&&<div className="drawerBackdrop" onClick={()=>setDictionaryOpen(false)}><aside className="drawer" onClick={(e)=>e.stopPropagation()}><div className="drawerHead"><div><small>ЛИЧНАЯ КОЛЛЕКЦИЯ</small><h2>Словарь</h2></div><button onClick={()=>setDictionaryOpen(false)}>×</button></div>{words.length?<div className="wordList">{words.map((word)=><div className="word" key={word}><span dir="rtl">{word}</span><small>{label}</small><button onClick={()=>{const next=words.filter((item)=>item!==word);setWords(next);localStorage.setItem("havruta-dictionary",JSON.stringify(next));}}>Удалить</button></div>)}</div>:<div className="empty"><b>Пока пусто</b><p>Выделите выражение и сохраните его.</p></div>}</aside></div>}
-    {editorOpen&&draft&&<div className="editorBackdrop"><section className="articleEditor"><div className="editorHead"><div><small>{tractate.ru} · {draft.unitRef||selectedBlock}</small><h2>{"Черновик статьи"}</h2></div><button onClick={()=>setEditorOpen(false)}>×</button></div><div className="editorSteps"><button className={copied?"copied":""} onClick={copyPrompt}>{copied?"✓ Задание скопировано":"1. Скопировать задание для AI"}</button><select value={draft.provider||"ChatGPT"} onChange={(e)=>setDraft({...draft,provider:e.target.value})}><option>ChatGPT</option><option>Claude</option><option>Gemini</option><option>Другой AI</option></select></div><label className="wideField"><span>2. Вставьте JSON-ответ AI</span><textarea value={importText} onChange={(e)=>{setImportText(e.target.value);setImportMessage("");}} placeholder={draft.parts?.length?'{"title":"…","parts":[…],"pages":[…]}':'{"title":"…","translation":"…"}'}/><button onClick={()=>parseImport()}>Разобрать ответ</button></label>{importMessage&&<p className="editorMessage" role="alert">{importMessage}</p>}<div className="editorFields"><label><span>Заголовок</span><input value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})}/></label>{draft.parts?.length?draft.parts.map((part,index)=><label key={part.ref}><span>Точный перевод части {part.ref}</span><textarea value={part.translation} onChange={(e)=>setDraft({...draft,parts:draft.parts!.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/></label>):<label><span>Точный перевод</span><textarea value={draft.translation} onChange={(e)=>setDraft({...draft,translation:e.target.value})}/></label>}<label><span>Краткое объяснение всей реплики</span><textarea value={draft.explanation} onChange={(e)=>setDraft({...draft,explanation:e.target.value})}/></label></div>{draft.pages?.length?draft.pages.map((page,pageIndex)=><div className="pageCommentEdits" key={page.ref}><h3>Комментарии на листе · {page.ref}</h3>{page.rashi.map((item,index)=><div className="commentEdit" key={item.ref}><b>Раши · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,rashi:p.rashi.map((x,i)=>i===index?{...x,translation:e.target.value}:x)}:p)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,rashi:p.rashi.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)}:p)})}/></div>)}{page.tosafot.map((item,index)=><div className="commentEdit" key={item.ref}><b>Тосафот · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,tosafot:p.tosafot.map((x,i)=>i===index?{...x,translation:e.target.value}:x)}:p)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,tosafot:p.tosafot.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)}:p)})}/></div>)}</div>):<>{draft.rashi.map((item,index)=><div className="commentEdit" key={item.ref}><b>Раши · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,rashi:draft.rashi.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,rashi:draft.rashi.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)})}/></div>)}{draft.tosafot.map((item,index)=><div className="commentEdit" key={item.ref}><b>Тосафот · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,tosafot:draft.tosafot.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,tosafot:draft.tosafot.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)})}/></div>)}</>}{editorMessage&&<p className="editorMessage">{editorMessage}</p>}<div className="editorActions"><button onClick={()=>setEditorOpen(false)}>Отмена</button><button className="primary" disabled={saving} onClick={saveArticle}>{saving?"Сохраняем…":"Сохранить статью"}</button></div></section></div>}
+    {editorOpen&&draft&&<div className="editorBackdrop"><section className="articleEditor"><div className="editorHead"><div><small>{tractate.ru} · {draft.unitRef||selectedBlock}</small><h2>{"Черновик статьи"}</h2></div><button onClick={()=>setEditorOpen(false)}>×</button></div><div className="editorSteps"><button className={copied?"copied":""} onClick={copyPrompt}>{copied?"✓ Задание скопировано":"1. Скопировать задание для AI"}</button><select value={draft.provider||"ChatGPT"} onChange={(e)=>setDraft({...draft,provider:e.target.value})}><option>ChatGPT</option><option>Claude</option><option>Gemini</option><option>Другой AI</option></select></div><label className="wideField"><span>2. Вставьте JSON-ответ AI</span><textarea value={importText} onChange={(e)=>{setImportText(e.target.value);setImportMessage("");}} placeholder={draft.parts?.length?'{"title":"…","parts":[…],"pages":[…]}':'{"title":"…","translation":"…"}'}/><button onClick={()=>parseImport()}>Разобрать ответ</button></label>{importMessage&&<p className="editorMessage" role="alert">{importMessage}</p>}<div className="editorFields"><label><span>Заголовок</span><input value={draft.title} onChange={(e)=>setDraft({...draft,title:e.target.value})}/></label>{draft.parts?.length?draft.parts.map((part,index)=><label key={part.ref}><span>Точный перевод части {part.ref}</span><textarea value={part.translation} onChange={(e)=>setDraft({...draft,parts:draft.parts!.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/></label>):<label><span>Точный перевод</span><textarea value={draft.translation} onChange={(e)=>setDraft({...draft,translation:e.target.value})}/></label>}<label><span>Краткое объяснение всей фразы</span><textarea value={draft.explanation} onChange={(e)=>setDraft({...draft,explanation:e.target.value})}/></label></div>{draft.pages?.length?draft.pages.map((page,pageIndex)=><div className="pageCommentEdits" key={page.ref}><h3>Комментарии на листе · {page.ref}</h3>{page.rashi.map((item,index)=><div className="commentEdit" key={item.ref}><b>Раши · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,rashi:p.rashi.map((x,i)=>i===index?{...x,translation:e.target.value}:x)}:p)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,rashi:p.rashi.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)}:p)})}/></div>)}{page.tosafot.map((item,index)=><div className="commentEdit" key={item.ref}><b>Тосфот · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,tosafot:p.tosafot.map((x,i)=>i===index?{...x,translation:e.target.value}:x)}:p)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,pages:draft.pages!.map((p,pi)=>pi===pageIndex?{...p,tosafot:p.tosafot.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)}:p)})}/></div>)}</div>):<>{draft.rashi.map((item,index)=><div className="commentEdit" key={item.ref}><b>Раши · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,rashi:draft.rashi.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,rashi:draft.rashi.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)})}/></div>)}{draft.tosafot.map((item,index)=><div className="commentEdit" key={item.ref}><b>Тосфот · {commentaryLabel(tractate.sefaria,item.ref)}</b><textarea placeholder="Перевод" value={item.translation} onChange={(e)=>setDraft({...draft,tosafot:draft.tosafot.map((x,i)=>i===index?{...x,translation:e.target.value}:x)})}/><textarea placeholder="Объяснение" value={item.explanation} onChange={(e)=>setDraft({...draft,tosafot:draft.tosafot.map((x,i)=>i===index?{...x,explanation:e.target.value}:x)})}/></div>)}</>}{editorMessage&&<p className="editorMessage">{editorMessage}</p>}<div className="editorActions"><button onClick={()=>setEditorOpen(false)}>Отмена</button><button className="primary" disabled={saving} onClick={saveArticle}>{saving?"Сохраняем…":"Сохранить статью"}</button></div></section></div>}
   </main>;
 }

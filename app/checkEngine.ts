@@ -23,6 +23,14 @@ export function checkEnv(env: Record<string, unknown>): Record<string, unknown> 
   return next;
 }
 
+/** Есть ли что двигать в проверках (без таблиц — нет). */
+export async function checksBusy(db: D1Database): Promise<boolean> {
+  try {
+    const open = await db.prepare(`SELECT EXISTS(SELECT 1 FROM article_checks WHERE status IN ('queued','processing')) AS q, EXISTS(SELECT 1 FROM check_batches WHERE status IN ${OPEN}) AS b`).first<{ q: number; b: number }>();
+    return Boolean(open?.q || open?.b);
+  } catch { return false; }
+}
+
 export type CheckTick = { submitted: number; completed: number; failed: number };
 export async function checkTick(db: D1Database, ctx: { provider: BatchProvider; load: LoadUnits; now?: Date }): Promise<CheckTick> {
   const nowDate = ctx.now ?? new Date(), now = nowDate.toISOString(), summary: CheckTick = { submitted: 0, completed: 0, failed: 0 };

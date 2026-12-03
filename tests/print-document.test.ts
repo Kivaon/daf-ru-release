@@ -86,7 +86,7 @@ test('absent commentaries have no headings or missing placeholders in either lay
  const noComments=articles.map(a=>({...a,rashi:[],tosafot:[]}));
  for(const order of ['articles','blocks'] as const){
  const html=createPrintDocument('Бехорот 2а',noComments,{...defaults,order});
- assert.doesNotMatch(html,/Раши|Тосафот/);assert.doesNotMatch(html,/\[отсутствует\]/);
+ assert.doesNotMatch(html,/Раши|Тосфот/);assert.doesNotMatch(html,/\[отсутствует\]/);
  }
 });
 test('commentary-only output skips empty articles and distinguishes absent content',()=>{

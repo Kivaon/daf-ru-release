@@ -20,9 +20,12 @@ const pageKey = (page: string) => Number(page.slice(0, -1)) * 2 + (page.endsWith
 
 /** Робот: карта, общее «Задание» (из очереди перека или вручную по стороне), общий «Ответ». Одобрение черновиков — на листе или кнопкой стороны. */
 const WAVE = 10; // заданий в одной волне запуска перека
+const PACK_KEY = "daf-ru-robot-pack", ARTICLE_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10, 12], CHAR_OPTIONS = [3000, 6000, 9000, 12000, 20000];
 export default function Pipeline({ tractate, onTractate, labels = {}, initialPerek }: { tractate: string; onTractate: (name: string) => void; labels?: Record<string, string>; initialPerek?: number }) {
   const [perakim, setPerakim] = useState<Perek[]>([]);
   const [runs, setRuns] = useState<RunInfo[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
+  const [picks, setPicks] = useState<Set<number>>(new Set());
   const [provider, setProvider] = useState<{ name: string; label: string; dryRun: boolean } | null>(null);
   const [logRows, setLogRows] = useState<LogEntry[]>([]);
   const [ask, setAsk] = useState<{ text: string; yes: () => void } | null>(null); // подтверждение прямо на странице (системные окна Safari могут быть заблокированы)
@@ -35,8 +38,17 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
   const [checks, setChecks] = useState<CheckState>({});
   const [checksReady, setChecksReady] = useState(false);
   const [perek, setPerek] = useState(1);
-  const [maxArticles, setMaxArticles] = useState(3);
-  const [maxChars, setMaxChars] = useState(6000);
+  // размер задания запоминается в браузере: по умолчанию 5 статей и 9000 букв источников (так переводилось без ошибок)
+  const [maxArticles, setMaxArticles] = useState(5);
+  const [maxChars, setMaxChars] = useState(9000);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PACK_KEY) || "null") as { maxArticles?: number; maxChars?: number } | null;
+      if (saved && ARTICLE_OPTIONS.includes(saved.maxArticles ?? 0)) setMaxArticles(saved.maxArticles!);
+      if (saved && CHAR_OPTIONS.includes(saved.maxChars ?? 0)) setMaxChars(saved.maxChars!);
+    } catch { /* хранилище недоступно — остаются значения по умолчанию */ }
+  }, []);
+  const savePack = (next: { maxArticles: number; maxChars: number }) => { try { localStorage.setItem(PACK_KEY, JSON.stringify(next)); } catch { /* не страшно */ } };
   const [queueTask, setQueueTask] = useState<Copied | null>(null); // очередное ждущее задание перека (показывается сразу)
   const [upcoming, setUpcoming] = useState<Copied | null>(null); // задание после очередного: подгружено заранее, чтобы положить в буфер в момент вставки ответа
   const [custom, setCustom] = useState<Copied | null>(null); // задание, собранное по выделению или вручную
@@ -72,11 +84,11 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     let stopped = false, timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        const data = await call<{ provider: { name: string; label: string; dryRun: boolean }; runs: RunInfo[]; log: LogEntry[] }>({ action: "monitor", tractate, sinceLogId: logSince.current });
+        const data = await call<{ provider: { name: string; label: string; dryRun: boolean }; runs: RunInfo[]; queue?: { paused: boolean }; log: LogEntry[] }>({ action: "monitor", tractate, sinceLogId: logSince.current });
         if (stopped) return;
-        setProvider(data.provider); setRuns(data.runs);
+        setProvider(data.provider); setRuns(data.runs); setQueuePaused(Boolean(data.queue?.paused));
         if (data.log.length) { logSince.current = data.log[data.log.length - 1].id; setLogRows((prev) => [...prev, ...data.log].slice(-500)); }
-        const active = data.runs.some((item) => item.status === "active" || item.status === "stopping");
+        const active = data.runs.some((item) => item.status === "active" || item.status === "stopping" || item.status === "queued");
         polls.current++;
         if (data.log.length || active !== wasActive.current || (active && polls.current % 6 === 0)) void reload(); // карта обновляется по событиям журнала и изредка, а не при каждом опросе: каждое обновление читает сотни строк базы
         wasActive.current = active;
@@ -143,20 +155,57 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     setPerek(p.n); setAsk(null); setMessage(`Готовим сводку по переку ${p.n}…`);
     void run(async () => {
       const pre = await call<{ need: number; queuedTasks: number; queuedChars: number; running: boolean; provider: { label: string; dryRun: boolean } }>({ action: "runPreview", tractate, perek: p.n });
-      if (pre.running) { setMessage("Для этого перека запуск уже идёт."); return; }
+      if (pre.running) { setMessage("Для этого перека запуск уже идёт или он стоит в очереди."); return; }
       if (!pre.need && !pre.queuedTasks) { setMessage("В этом переке нечего запускать."); return; }
       setMessage("");
       setAsk({
-        text: `Запустить перек ${p.n} на сервере?\nПровайдер: ${pre.provider.label}.\nРеплик без перевода: ${pre.need}. Заданий уже в очереди: ${pre.queuedTasks} (≈ ${Math.round(pre.queuedChars / 3000)} тыс. токенов на входе).\nНедостающие задания подготовятся сами; отправка волнами по ${WAVE} заданий.${runLimit ? `\nПРОБНЫЙ ЗАПУСК: уйдут только первые ${runLimit} заданий.` : ""}`,
+        text: `Запустить перек ${p.n} на сервере?\nПровайдер: ${pre.provider.label}.\nРеплик без перевода: ${pre.need}. Заданий уже в очереди: ${pre.queuedTasks} (≈ ${Math.round(pre.queuedChars / 3000)} тыс. токенов на входе).\nНедостающие задания подготовятся сами (статей в задании ≤ ${maxArticles}, букв источников ≤ ${maxChars}); отправка волнами по ${WAVE} заданий.${runLimit ? `\nПРОБНЫЙ ЗАПУСК: уйдут только первые ${runLimit} заданий.` : ""}`,
         yes: () => { setAsk(null); void run(async () => {
           if (pre.need > 0) { let from: number | null = 0; while (from !== null) { const part: { next: number | null } = await call({ action: "plan", tractate, perek: p.n, from, maxArticles, maxChars }); from = part.next; setMessage("Готовим задания…"); } }
-          const started = await call<{ runId: number; tasks: number }>({ action: "runStart", tractate, perek: p.n, waveSize: WAVE, limit: runLimit || undefined });
-          setMessage(`Запущено заданий: ${started.tasks}. Ход — в логе внизу.`);
+          const started = await call<{ runId: number; tasks: number; queued?: boolean }>({ action: "runStart", tractate, perek: p.n, waveSize: WAVE, limit: runLimit || undefined });
+          setMessage(started.queued ? `Перек ${p.n} поставлен в очередь: заданий ${started.tasks}. Он начнётся, когда закончится идущий.` : `Запущено заданий: ${started.tasks}. Ход — в логе внизу.`);
           await reload(); setKick((n) => n + 1);
         }); },
       });
     });
   };
+  /** Очередь переков: выбранные флажками переки идут по одному, по возрастанию номера. */
+  const startQueue = () => {
+    if (busy) { setMessage("Подождите: сейчас выполняется другая операция."); return; }
+    const chosenPerakim = [...picks].sort((a, b) => a - b);
+    if (!chosenPerakim.length) return;
+    setAsk(null); setMessage(`Готовим сводку по перекам ${chosenPerakim.join(", ")}…`);
+    void run(async () => {
+      const lines: string[] = [], todo: { n: number; need: number }[] = [];
+      for (const n of chosenPerakim) {
+        const pre = await call<{ need: number; queuedTasks: number; running: boolean }>({ action: "runPreview", tractate, perek: n });
+        if (pre.running) lines.push(`перек ${n}: уже идёт или в очереди, пропущен`);
+        else if (!pre.need && !pre.queuedTasks) lines.push(`перек ${n}: нечего запускать, пропущен`);
+        else { todo.push({ n, need: pre.need }); lines.push(`перек ${n}: реплик без перевода ${pre.need}, заданий в очереди ${pre.queuedTasks}`); }
+      }
+      setMessage("");
+      if (!todo.length) { setMessage(lines.join("; ") || "Нечего ставить в очередь."); return; }
+      setAsk({
+        text: `Поставить в очередь переки: ${todo.map((item) => item.n).join(" → ")}?\nОни пойдут по одному, по возрастанию номера; следующий начнётся, когда закончится предыдущий. Недостающие задания подготовятся сами: статей в задании ≤ ${maxArticles}, букв источников ≤ ${maxChars}.\n${lines.join("\n")}\nПровайдер: ${provider?.label ?? "?"}.`,
+        yes: () => { setAsk(null); void run(async () => {
+          let first = 0, queuedCount = 0;
+          for (const item of todo) {
+            if (item.need > 0) { let from: number | null = 0; while (from !== null) { const part: { next: number | null } = await call({ action: "plan", tractate, perek: item.n, from, maxArticles, maxChars }); from = part.next; setMessage(`Готовим задания перека ${item.n}…`); } }
+            const started = await call<{ tasks: number; queued?: boolean }>({ action: "runStart", tractate, perek: item.n, waveSize: WAVE });
+            if (started.queued) queuedCount++; else first = item.n;
+          }
+          setPicks(new Set());
+          setMessage(`Переков в очереди: ${todo.length}${first ? ` (перек ${first} уже идёт, остальные ждут)` : ` (ждут: ${queuedCount})`}. Ход — в логе внизу.`);
+          await reload(); setKick((n) => n + 1);
+        }); },
+      });
+    });
+  };
+  const queueAction = (action: "queuePause" | "queueResume" | "queueStop", text: string) => run(async () => {
+    if (action === "queueStop" && !window.confirm("Снять с очереди все ещё не начатые переки? Их задания вернутся в ручную очередь; идущий перек дорабатывает.")) return;
+    await call({ action, tractate });
+    setMessage(text); await reload(); setKick((n) => n + 1);
+  });
   const stopPerek = (runId: number) => {
     setAsk({ text: "Остановить запуск?\nЕщё не отправленные задания вернутся в ручную очередь, уже отправленные доработают.", yes: () => { setAsk(null); void run(async () => {
       await call({ action: "runStop", runId });
@@ -312,8 +361,8 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
   const controls = (
     <div className="robotControls">
       <label>Перек <select value={perek} onChange={(event) => setPerek(Number(event.target.value))}>{perakim.map((p) => <option key={p.n} value={p.n}>{p.n}. {p.he} ({p.start}–{p.end})</option>)}</select></label>
-      <label>Статей в задании ≤ <select value={maxArticles} onChange={(event) => setMaxArticles(Number(event.target.value))}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}</select></label>
-      <label>Букв источников ≤ <select value={maxChars} onChange={(event) => setMaxChars(Number(event.target.value))}>{[3000, 6000, 9000, 12000, 20000].map((n) => <option key={n}>{n}</option>)}</select></label>
+      <label>Статей в задании ≤ <select value={maxArticles} onChange={(event) => { const n = Number(event.target.value); setMaxArticles(n); savePack({ maxArticles: n, maxChars }); }}>{ARTICLE_OPTIONS.map((n) => <option key={n}>{n}</option>)}</select></label>
+      <label>Букв источников ≤ <select value={maxChars} onChange={(event) => { const n = Number(event.target.value); setMaxChars(n); savePack({ maxArticles, maxChars: n }); }}>{CHAR_OPTIONS.map((n) => <option key={n}>{n}</option>)}</select></label>
       <button disabled={busy} onClick={() => void plan()}>Подготовить задания</button>
       <button disabled={busy} onClick={() => void cancel()}>Убрать ждущие</button>
       <button disabled={busy} onClick={() => void releaseAll()}>Вернуть взятые в очередь</button>
@@ -351,7 +400,13 @@ export default function Pipeline({ tractate, onTractate, labels = {}, initialPer
     <p className="robotHint">▶ у перека запускает: <select value={runLimit} onChange={(event) => setRunLimit(Number(event.target.value))}><option value={0}>весь перек</option><option value={3}>пробно: первые 3 задания</option><option value={10}>пробно: первые 10 заданий</option><option value={20}>пробно: первые 20 заданий</option></select>{provider && <> · провайдер: {provider.label} <button disabled={busy} onClick={() => void checkProvider()}>Проверить подключение</button></>}</p>
     {provider?.dryRun && <p className="robotSim"><b>Режим имитации.</b> Кнопка ▶ у перека запускает сервер «понарошку»: волны отправляются и принимаются, точки мигают, лог идёт, но ответы лишь проверяются и не сохраняются, а задания возвращаются в ручную очередь. Настоящий перевод включится после подключения провайдера.</p>}
     {linksNote && <p className="robotHint" role="status">{linksNote}</p>}
-    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} runs={runs} onRun={startPerek} onStop={stopPerek} busy={busy} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} checks={checks} />}
+    {(runs.some((item) => item.status === "queued") || queuePaused || picks.size > 0) && <div className="robotQueue" role="status">
+      {picks.size > 0 && <span>Выбрано переков: <b>{[...picks].sort((a, b) => a - b).join(", ")}</b> <button disabled={busy} onClick={startQueue}>Поставить в очередь</button> <button disabled={busy} onClick={() => setPicks(new Set())}>Снять выбор</button></span>}
+      {(runs.some((item) => item.status === "queued") || queuePaused) && <span>Очередь: <b>{runs.filter((item) => item.status === "queued").sort((a, b) => a.id - b.id).map((item) => `${labels[item.tractate] ?? item.tractate} ${item.perek}`).join(" → ") || "пуста"}</b>{queuePaused ? " — на паузе" : ""}{" "}
+        {queuePaused ? <button disabled={busy} onClick={() => void queueAction("queueResume", "Очередь продолжена.")}>Продолжить очередь</button> : <button disabled={busy} onClick={() => void queueAction("queuePause", "Очередь на паузе: идущий перек дорабатывает, следующий не начнётся.")}>Пауза</button>}{" "}
+        {runs.some((item) => item.status === "queued") && <button disabled={busy} onClick={() => void queueAction("queueStop", "Очередь очищена.")}>Очистить очередь</button>}</span>}
+    </div>}
+    {perakim.length > 0 && <RobotMap tractate={tractate} perakim={perakim} pages={pages} states={states} notes={notes} perek={perek} onPerek={setPerek} runs={runs} onRun={startPerek} onStop={stopPerek} busy={busy} highlight={shown?.refs ?? []} selected={selected} onSelect={setSelected} links={Object.values(linksByPerek).flat()} checks={checks} picks={picks} onPick={(n) => setPicks((prev) => { const next = new Set(prev); if (next.has(n)) next.delete(n); else next.add(n); return next; })} />}
     {chosen.length > 0 && <div className="robotActions">{renderActions()}</div>}
 
     <div className="robotStep" ref={card}>
