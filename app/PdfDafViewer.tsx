@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { CommentaryLink } from "./bekhorot2aCommentary";
+import { setPdfProbe } from "./feedbackProbe";
 import { abbreviationMate, LETTER_BOTTOM, LETTER_TOP, letterBand, mergeSplitWords, tokenLeft } from "./pdfWordOrder";
 import { addOpeningWords as addDiburOpening, commentAreas, decodeWord, restoreDroppedNuns, editionWords, normalizeHebrew, sameEditionWord, splitColumns } from "./pdfCommentary";
 import { locateCommentary } from "./pdfLocate";
@@ -641,6 +642,19 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
     const x = (event.clientX - box.left) / scale, y = (event.clientY - box.top) / scale;
     return { x, y, scale, zone: commentaryZones.find((rect) => x >= rect.left - 1 && x <= rect.left + rect.width + 1 && y >= rect.top - 1 && y <= rect.top + rect.height + 1) };
   };
+  // «Указка» для отзывов спрашивает у листа, что находится под точкой: реплика Гемары, Раши, Тосафот или другое место листа.
+  useEffect(() => {
+    setPdfProbe((clientX, clientY) => {
+      const pad = stageRef.current?.querySelector<HTMLElement>(".commentaryPad");
+      if (!pad) return null;
+      const at = zoneAt({ clientX, clientY, currentTarget: pad }), word = wordAt(at.x, at.y)?.word ?? "";
+      const comment = at.zone ? allComments.find((item) => item.ref === at.zone!.ref) : undefined;
+      if (comment) return { part: comment.commentator === "Rashi" ? "rashi" : "tosafot", ref: comment.base, commentRef: comment.ref, label: comment.commentator === "Rashi" ? "Раши" : "Тосафот", quote: word };
+      const hit = Object.entries(blocks).find(([, block]) => block.words.some((item) => at.x >= item.left - 1 && at.x <= item.left + item.width + 1 && at.y >= item.top - 1 && at.y <= item.top + item.height + 1));
+      return hit ? { part: "gemara", ref: hit[0], commentRef: "", label: "Оригинал", quote: word } : { part: "pdf", ref: "", commentRef: "", label: "Лист PDF", quote: word };
+    });
+    return () => setPdfProbe(null);
+  });
   // A sheet that has just been opened is shown with the active reply in the middle of the view,
   // not at the place where the previous sheet was left (in a frame that moves the sheet, the frame is told).
   useEffect(() => {

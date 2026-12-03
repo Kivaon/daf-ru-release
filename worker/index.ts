@@ -1,5 +1,6 @@
 import {deliverMail} from '../db/mailDelivery';
 import {deliverUserMail} from '../db/userMail';
+import {deliverFeedbackMail} from '../db/feedbackStore';
 // Адрес сайта для ссылок в письмах: основной домен, а не workers.dev и не адрес, с которого пришёл запрос
 const SITE_ORIGIN='https://daf-ru.com';
 import {burstFromEnv,DEFAULT_TICK_TASKS,robotBusy,runBurst,runTick} from '../app/robotEngine';
@@ -56,7 +57,7 @@ const worker = {
 
     const response=await handler.fetch(request, env, ctx);
     // частые опросы экрана Робота письма не доставляют (их доставляет Cron раз в минуту): иначе каждый опрос читал бы очередь писем
-    if((url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/robot'))||url.pathname==='/translation-map'||url.pathname==='/')ctx.waitUntil(deliverMail(env.DB,env,SITE_ORIGIN).catch(()=>console.error('Mail queue unavailable')).then(()=>deliverUserMail(env.DB,env,SITE_ORIGIN)).catch(()=>console.error('User mail queue unavailable')));
+    if((url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/robot'))||url.pathname==='/translation-map'||url.pathname==='/')ctx.waitUntil(deliverMail(env.DB,env,SITE_ORIGIN).catch(()=>console.error('Mail queue unavailable')).then(()=>deliverUserMail(env.DB,env,SITE_ORIGIN)).catch(()=>console.error('User mail queue unavailable')).then(()=>deliverFeedbackMail(env.DB,env,SITE_ORIGIN)).catch(()=>console.error('Feedback mail queue unavailable')));
     return response;
   },
   // Cron: двигает запуски переков (волны заданий) даже когда экран /robot закрыт
