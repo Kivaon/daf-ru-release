@@ -14,6 +14,7 @@ import { createOpenGate } from "./openGate";
 import { neighbourPdfs } from "./pdfNeighbours";
 import { commentarySizes, sizeOf } from "./pdfSizes";
 import { lineBoxAt } from "./pdfZoomTarget";
+import { AUTHOR_RU, authorOfRef } from "./sefariaLinks";
 
 const RENDER_ZOOM = 2.5;
 /** Базовый масштаб листа на компьютере. */
@@ -254,6 +255,9 @@ function addOpeningWords(blocks:Record<string,LocatedBlock>, candidates:WordRect
 
 export type PdfWordHit = { word: string; blockId?: string; box: TextRect };
 
+// Рашбам печатается в своей колонке рядом с Раши (Псахим с 99б): при поиске по листу он отдельный «комментатор».
+const ownColumn = <T extends { commentator: string; ref: string }>(comment: T): T => /^Rashbam on /.test(comment.ref) ? { ...comment, commentator: "Rashbam" } : comment;
+
 export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "start", onSelect, onBlockLocated, pdfUrl = "/bekhorot-2a.pdf", label = "Бехорот 2а", segments = [], commentary = [], neighborComments = [], onOpenPage, dataReady = true, onFocus, onWordClick, openBy = { open: "twoFinger" }, zoomTargetRef, focusBlockRef, onZoom, slideNav }: {
   zoom: number; selectedBlock: string; onSelect: (blockId: string, word: string) => void; onBlockLocated: (blockId?: string) => void;
   landingEdge?: "start"|"end";
@@ -429,7 +433,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
           if (segments.length) alignCache.current = { pdfUrl, zoom, segments, alignment };
           locatedBlocks = addOpeningWords(alignment.blocks, openingCandidates, segments, zoom);
           mappingNotice = alignment.warnings.join(" · ");
-          const located = locateCommentary(commentaryColumns, commentary, neighborComments);
+          const located = locateCommentary(commentaryColumns, commentary.map(ownColumn), neighborComments.map(ownColumn));
           const opened = addDiburOpening(located.diburs, makeWords((item) => isOnPage(item)), zoom);
           locatedCommentary = asBlocks(opened);
           located.zones.forEach((ref, word) => locatedZones.push({ ref, left: word.left, top: word.top, width: word.width, height: word.height }));
@@ -824,7 +828,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
         const { zone, x, y } = zoneAt(event);
         setHoveredComment(zone?.ref ?? null);
         const comment = zone ? allComments.find((item) => item.ref === zone.ref) : undefined;
-        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${comment.commentator === "Rashi" ? "Раши" : "Тосфот"} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
+        if (zone && comment && neighborRefs.has(zone.ref)) setPageTip({ x: x + 12, y: y + 16, text: `${AUTHOR_RU[authorOfRef(comment.ref)]} · см. ${comment.base.split(":")[0].replace(/a$/, "а").replace(/b$/, "б")}` });
         else setPageTip(null);
       }} onPointerLeave={() => { setHoveredComment(null); setPageTip(null); }} onClick={(event) => {
         // the place is taken from the click itself: a finger moves nothing before it touches
@@ -853,7 +857,7 @@ export function PdfDafViewer({ zoom: zoomProp, selectedBlock, landingEdge = "sta
       {pageTip && <div className="pageTip" style={{ left: pageTip.x, top: pageTip.y }}>{pageTip.text}</div>}
       {jump && (() => {
         const { comment } = jump, pageKey = comment.base.split(":")[0], sheet = sheetLabel(pageKey);
-        const who = comment.commentator === "Rashi" ? "Раши" : "Тосфот";
+        const who = AUTHOR_RU[authorOfRef(comment.ref)];
         const here = new URL(pdfUrl, "http://x").searchParams;
         const where = beginningPlace(pageKey, `${here.get("daf")}${here.get("amud")}`);
         return <div className={`jumpNote ${comment.commentator === "Rashi" ? "jumpRashi" : "jumpTosafot"}`} role="dialog" aria-label={`${who}: комментарий, начало ${where}`} style={{ left: Math.max(8, Math.min(jump.x, size.width - 268)), top: Math.max(8, Math.min(jump.y + 14, size.height - 170)) }}>
