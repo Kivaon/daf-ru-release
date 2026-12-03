@@ -1135,3 +1135,11 @@ translation_map_sources подтверждён как восстанавлива
 - Не проверено вживую: Mailjet с вложением и письмо комментатору, телефон, вход отдельным пользователем.
 - Собрано из ветки `rights-deploy` (коммит `63e21e2`); «Как мне…?» на проде нет.
 - Откат: `npx wrangler rollback --config dist/server/wrangler.json`; роли вернуть из копии (reader были все, кроме 5 редакторов и админа, у остальных 2 — см. копию).
+
+## Подпись «Объяснение / DAF-RU» (03.12.2026, ВЫЛОЖЕНО)
+
+- Версия Worker `a1cd947a-8bbc-4784-b189-64c7da250114`; предыдущая `fbbfc341-2b80-4d1a-9474-3fb7e190134b`.
+- Собрано из `rights-deploy`: cherry-pick `3573081` из `test-vocalized` (коммит `61007ee`), только `app/HomeClient.tsx` и `app/globals.css`. «Как мне…?» и ветка `prod-merge` на прод не попали.
+- Тесты 343, tsc чисто. Миграций нет. Копия боевой D1 до выкладки: `~/Documents/daf-ru-backups/daf-ru-before-signature-20261203-0226.sql` (вне репозитория).
+- Проверено: `/` и `/api/lexicon` 200, `/admin/feedback` без входа 307, гостевой `POST /api/feedback` 401, боевой `HomeClient-DXleaAiF.js` побайтно равен сборке. Вид подписи на компьютере и телефоне глазами не смотрели.
+- Откат: `npx wrangler rollback --config dist/server/wrangler.json`.
